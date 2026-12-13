@@ -22,9 +22,7 @@ export function toDto(row: Row): MealDayDto {
       ? (row.cookingTime as CookingTime)
       : "normal",
     absentMemberIds: row.absentMemberIds,
-    offers: row.offers,
     ingredients: row.ingredients,
-    addedToList: row.addedToListAt !== null,
   };
 }
 

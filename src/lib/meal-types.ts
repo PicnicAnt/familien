@@ -18,6 +18,14 @@ export type MealOffer = {
   priceOre: number;
 };
 
+/** Something to buy for a dish, with the offer it can be bought on (if any). */
+export type MealIngredient = {
+  name: string;
+  offer: MealOffer | null;
+  /** Already put on the shopping list from this day. */
+  onList: boolean;
+};
+
 export type MealDayDto = {
   /** "YYYY-MM-DD" */
   date: string;
@@ -26,9 +34,7 @@ export type MealDayDto = {
   cookingTime: CookingTime;
   /** Family members who are not home for dinner. Empty = everyone is home. */
   absentMemberIds: string[];
-  offers: MealOffer[];
-  ingredients: string[];
-  addedToList: boolean;
+  ingredients: MealIngredient[];
 };
 
 /** How many days the planner shows, starting today. */
@@ -41,8 +47,6 @@ export function emptyDay(date: string): MealDayDto {
     description: "",
     cookingTime: "normal",
     absentMemberIds: [],
-    offers: [],
     ingredients: [],
-    addedToList: false,
   };
 }

@@ -3,7 +3,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { getClaude } from "@/lib/claude";
 import { formatWeekday } from "@/lib/dates";
-import { COOKING_MINUTES, type MealDayDto, type MealOffer } from "@/lib/meal-types";
+import { COOKING_MINUTES, type MealDayDto, type MealIngredient } from "@/lib/meal-types";
 import { formatPrice, storeName, type OfferDto } from "@/lib/stores";
 
 /** Meal planning is a judgement-heavy task, run about once a week: use the most capable default model. */
@@ -15,8 +15,12 @@ const MealSchema = z.object({
       date: z.string(),
       dish: z.string(),
       description: z.string(),
-      offerIndexes: z.array(z.number().int()),
-      ingredients: z.array(z.string()),
+      ingredients: z.array(
+        z.object({
+          name: z.string(),
+          offerIndex: z.number().int().nullable(),
+        }),
+      ),
     }),
   ),
 });
@@ -34,8 +38,7 @@ export type Suggestion = {
   date: string;
   dish: string;
   description: string;
-  offers: MealOffer[];
-  ingredients: string[];
+  ingredients: MealIngredient[];
 };
 
 const SYSTEM_PROMPT = `Du er madplanlægger for en dansk familie og foreslår aftensmad til de dage, du bliver bedt om.
@@ -44,14 +47,15 @@ Sådan vælger du retter:
 - Alle, der er hjemme den dag, skal kunne spise retten. Overhold det, de enkelte ikke spiser, nøjagtigt, også undtagelserne (fx "ikke svinekød, undtagen medisterpølse"). Er det ikke muligt med én ret, så vælg en ret, hvor en lille variation løser det, og skriv variationen i beskrivelsen.
 - Tag hensyn til det, de hjemmeværende kan lide, og til børnene. Livretter må gerne komme med en gang imellem.
 - Hold dig inden for tiden for hver dag (forberedelse plus tilberedning).
-- Brug ugens tilbud, især på varer, der normalt er dyre (kød, fisk, ost). Nævn kun tilbud, retten faktisk bruger, med deres index-numre. Tilbud gælder kun i deres periode.
+- Brug ugens tilbud, især på varer, der normalt er dyre (kød, fisk, ost). Tilbud gælder kun i deres periode.
 - Variér: ikke samme ret eller samme hovedingrediens flere dage i træk, og undgå retter fra de seneste uger.
 - Almindelig dansk hverdagsmad, som en travl familie kan lave. Ingen eksotiske ingredienser, der er svære at skaffe.
 
 For hver dag:
 - dish: rettens navn, kort (fx "Kylling i karry med ris").
 - description: én-to sætninger: hvad det er, hvorfor den passer (fx tilbud), og en eventuel variation for en person.
-- ingredients: det, der skal købes, skrevet som på en indkøbsliste, uden mængder (fx "kyllingebryst", "ris", "karry"). Udelad basisvarer som salt, peber, olie, smør, mel og sukker.`;
+- ingredients: det, der skal købes. name skrives som på en indkøbsliste, uden mængder (fx "kyllingebryst", "ris", "karry"). Udelad basisvarer som salt, peber, olie, smør, mel og sukker.
+  offerIndex: index-nummeret på det tilbud, ingrediensen kan købes på (det billigste passende, gerne i samme butik som de andre tilbud), eller null, hvis ingen tilbud passer. Et tilbud passer kun, hvis det er den samme slags vare.`;
 
 function describePeople(people: Person[]): string {
   return people
@@ -143,16 +147,34 @@ export async function suggestDinners({
       date: meal.date,
       dish: meal.dish.trim().slice(0, 120),
       description: meal.description.trim().slice(0, 600),
-      offers: meal.offerIndexes
-        .map((index) => offers[index])
-        .filter((offer): offer is OfferDto => offer !== undefined)
-        .slice(0, 4)
-        .map((offer) => ({
-          storeId: offer.storeId,
-          heading: offer.heading,
-          quantity: offer.quantity,
-          priceOre: offer.priceOre,
-        })),
-      ingredients: [...new Set(meal.ingredients.map((item) => item.trim()).filter(Boolean))].slice(0, 25),
+      ingredients: uniqueIngredients(
+        meal.ingredients.map((item) => {
+          const offer = item.offerIndex === null ? undefined : offers[item.offerIndex];
+          return {
+            name: item.name.trim(),
+            offer: offer
+              ? {
+                  storeId: offer.storeId,
+                  heading: offer.heading,
+                  quantity: offer.quantity,
+                  priceOre: offer.priceOre,
+                }
+              : null,
+            onList: false,
+          };
+        }),
+      ),
     }));
+}
+
+function uniqueIngredients(items: MealIngredient[]): MealIngredient[] {
+  const seen = new Set<string>();
+  return items
+    .filter((item) => {
+      const key = item.name.toLocaleLowerCase("da-DK");
+      if (!item.name || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, 25);
 }

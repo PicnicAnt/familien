@@ -26,15 +26,13 @@ async function readDay(date: string): Promise<MealDayDto> {
   return row ? toDto(row) : emptyDay(date);
 }
 
-async function writeDay(day: MealDayDto, addedToListAt?: Date | null): Promise<MealDayDto> {
+async function writeDay(day: MealDayDto): Promise<MealDayDto> {
   const values = {
     dish: day.dish,
     description: day.description,
     cookingTime: day.cookingTime,
     absentMemberIds: day.absentMemberIds,
-    offers: day.offers,
     ingredients: day.ingredients,
-    ...(addedToListAt !== undefined ? { addedToListAt } : {}),
     updatedAt: new Date(),
   };
   const [row] = await db
@@ -57,14 +55,11 @@ export async function saveMealDay(
   const day = await readDay(isoDate.parse(date));
   const changes = dayPatch.parse(patch);
   const dishChanged = changes.dish !== undefined && changes.dish !== day.dish;
-  return writeDay(
-    {
-      ...day,
-      ...changes,
-      ...(dishChanged ? { description: "", offers: [], ingredients: [] } : {}),
-    },
-    dishChanged ? null : undefined,
-  );
+  return writeDay({
+    ...day,
+    ...changes,
+    ...(dishChanged ? { description: "", ingredients: [] } : {}),
+  });
 }
 
 export type SuggestResult = { ok: true; days: MealDayDto[] } | { ok: false };
@@ -107,7 +102,7 @@ export async function suggestMeals(dates: string[]): Promise<SuggestResult> {
     for (const suggestion of suggestions) {
       const day = days.find((entry) => entry.date === suggestion.date);
       if (!day) continue;
-      updated.push(await writeDay({ ...day, ...suggestion }, null));
+      updated.push(await writeDay({ ...day, ...suggestion }));
     }
     return { ok: true, days: updated };
   } catch (error) {
@@ -116,27 +111,37 @@ export async function suggestMeals(dates: string[]): Promise<SuggestResult> {
   }
 }
 
-/** Puts a day's ingredients on the first shopping list (skipping what is already on it). */
-export async function addMealToShoppingList(date: string): Promise<MealDayDto> {
+/** Puts the chosen ingredients of a day on the main shopping list (skipping what is already on it). */
+export async function addIngredientsToShoppingList(
+  date: string,
+  names: string[],
+): Promise<MealDayDto> {
   const user = await requireUser();
   const day = await readDay(isoDate.parse(date));
+  const chosen = new Set(z.array(z.string().max(200)).max(50).parse(names));
   const listId = await getMainShoppingListId();
   if (!listId) throw new Error("There is no shopping list");
 
-  if (day.ingredients.length > 0) {
+  const toAdd = day.ingredients.filter((item) => chosen.has(item.name));
+  if (toAdd.length > 0) {
     await insertItems(
       listId,
-      day.ingredients.map((text) => ({ id: crypto.randomUUID(), text })),
+      toAdd.map((item) => ({ id: crypto.randomUUID(), text: item.name })),
       user.id,
     );
   }
-  return writeDay(day, new Date());
+  return writeDay({
+    ...day,
+    ingredients: day.ingredients.map((item) =>
+      chosen.has(item.name) ? { ...item, onList: true } : item,
+    ),
+  });
 }
 
 /** Empties a day's dish (keeps who's home and the cooking time). */
 export async function clearMealDay(date: string): Promise<MealDayDto> {
   await requireUser();
   const day = await readDay(isoDate.parse(date));
-  return writeDay({ ...day, dish: "", description: "", offers: [], ingredients: [] }, null);
+  return writeDay({ ...day, dish: "", description: "", ingredients: [] });
 }
 

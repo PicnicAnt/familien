@@ -88,10 +88,18 @@ export const strings = {
     nobodyHome: "Ingen hjemme",
     newSuggestion: "Nyt forslag",
     clear: "Ryd",
-    onOffer: "På tilbud",
-    ingredients: (count: number) => `Ingredienser (${count})`,
-    addToList: "Læg på indkøbslisten",
-    addedToList: "Lagt på indkøbslisten",
+    ingredientsTitle: "Ingredienser",
+    ingredientsLegend: "Vælg ingredienser til indkøbslisten",
+    chooseAll: "Vælg alle",
+    chooseNone: "Fravælg alle",
+    onList: "på listen",
+    offerAt: (store: string, price: string) => `${store} ${price}`,
+    addChosen: (count: number) =>
+      count === 0
+        ? "Vælg ingredienser"
+        : count === 1
+          ? "Læg 1 ingrediens på indkøbslisten"
+          : `Læg ${count} ingredienser på indkøbslisten`,
     saveError: "Kunne ikke gemme. Prøv igen.",
   },
 

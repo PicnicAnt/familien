@@ -2,11 +2,16 @@
 
 import { useId, useState } from "react";
 import { addDaysIso, formatWeekday } from "@/lib/dates";
-import { COOKING_TIMES, type CookingTime, type MealDayDto } from "@/lib/meal-types";
+import {
+  COOKING_TIMES,
+  type CookingTime,
+  type MealDayDto,
+  type MealIngredient,
+} from "@/lib/meal-types";
 import { formatPrice, storeColor, storeName } from "@/lib/stores";
 import { strings } from "@/lib/strings";
 import {
-  addMealToShoppingList,
+  addIngredientsToShoppingList,
   clearMealDay,
   saveMealDay,
   suggestMeals,
@@ -116,8 +121,10 @@ export function MealPlanner({
               onChange={(patch) => update(day.date, patch)}
               onSuggest={() => suggest([day.date])}
               onClear={() => void run([day.date], async () => [await clearMealDay(day.date)])}
-              onAddToList={() =>
-                void run([day.date], async () => [await addMealToShoppingList(day.date)])
+              onAddToList={(names) =>
+                void run([day.date], async () => [
+                  await addIngredientsToShoppingList(day.date, names),
+                ])
               }
             />
           </li>
@@ -154,7 +161,7 @@ function DayCard({
   onChange: (patch: Parameters<typeof saveMealDay>[1]) => void;
   onSuggest: () => void;
   onClear: () => void;
-  onAddToList: () => void;
+  onAddToList: (names: string[]) => void;
 }) {
   const id = useId();
   const noCooking = day.cookingTime === "none";
@@ -243,45 +250,16 @@ function DayCard({
 
           {day.description && <p className="text-sm text-stone-600">{day.description}</p>}
 
-          {day.offers.length > 0 && (
-            <div>
-              <p className="mb-1 text-xs font-medium text-stone-500">{strings.meals.onOffer}</p>
-              <ul className="flex flex-wrap gap-1">
-                {day.offers.map((offer, index) => (
-                  <li
-                    key={index}
-                    className="flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-900 ring-1 ring-amber-200"
-                  >
-                    <span aria-hidden className="size-2 rounded-full" style={{ background: storeColor(offer.storeId) }} />
-                    <span className="font-medium">{storeName(offer.storeId)}</span>
-                    {offer.heading}
-                    {offer.quantity ? ` (${offer.quantity})` : ""}, {formatPrice(offer.priceOre)}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
           {day.ingredients.length > 0 && (
-            <details className="text-sm">
-              <summary className="cursor-pointer font-medium text-stone-600">
-                {strings.meals.ingredients(day.ingredients.length)}
-              </summary>
-              <p className="mt-1 text-stone-600">{day.ingredients.join(", ")}</p>
-            </details>
+            <IngredientList
+              key={day.ingredients.map((item) => `${item.name}:${item.onList}`).join("|")}
+              ingredients={day.ingredients}
+              disabled={isBusy}
+              onAdd={onAddToList}
+            />
           )}
 
           <div className="flex flex-wrap gap-2">
-            {day.ingredients.length > 0 && (
-              <button
-                type="button"
-                onClick={onAddToList}
-                disabled={isBusy || day.addedToList}
-                className="rounded-lg bg-stone-100 px-3 py-2 text-sm font-medium text-stone-800 hover:bg-stone-200 disabled:opacity-60"
-              >
-                {day.addedToList ? `✓ ${strings.meals.addedToList}` : strings.meals.addToList}
-              </button>
-            )}
             <button
               type="button"
               onClick={onSuggest}
@@ -305,6 +283,112 @@ function DayCard({
         </>
       )}
     </section>
+  );
+}
+
+/**
+ * The day's ingredients with checkboxes. Offers are shown on the ingredient they belong to.
+ */
+function IngredientList({
+  ingredients,
+  disabled,
+  onAdd,
+}: {
+  ingredients: MealIngredient[];
+  disabled: boolean;
+  onAdd: (names: string[]) => void;
+}) {
+  const id = useId();
+  // Everything starts out chosen. Once some are on the list, the rest were left out on purpose.
+  const [chosen, setChosen] = useState(() =>
+    ingredients.some((item) => item.onList)
+      ? new Set<string>()
+      : new Set(ingredients.map((item) => item.name)),
+  );
+  const remaining = ingredients.filter((item) => !item.onList);
+
+  function toggle(name: string) {
+    setChosen((current) => {
+      const next = new Set(current);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
+    });
+  }
+
+  return (
+    <fieldset className="rounded-xl bg-stone-50 p-3">
+      <legend className="sr-only">{strings.meals.ingredientsLegend}</legend>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <p className="text-xs font-medium text-stone-500" aria-hidden>
+          {strings.meals.ingredientsTitle}
+        </p>
+        {remaining.length > 1 && (
+          <button
+            type="button"
+            onClick={() =>
+              setChosen(
+                chosen.size === remaining.length
+                  ? new Set()
+                  : new Set(remaining.map((item) => item.name)),
+              )
+            }
+            className="text-xs font-medium text-stone-500 hover:text-stone-900"
+          >
+            {chosen.size === remaining.length ? strings.meals.chooseNone : strings.meals.chooseAll}
+          </button>
+        )}
+      </div>
+      <ul className="divide-y divide-stone-200/70">
+        {ingredients.map((item, index) => {
+          const inputId = `${id}-${index}`;
+          return (
+            <li key={item.name} className="flex items-start gap-3 py-2">
+              <input
+                id={inputId}
+                type="checkbox"
+                checked={item.onList || chosen.has(item.name)}
+                disabled={item.onList || disabled}
+                onChange={() => toggle(item.name)}
+                className="mt-0.5 size-5 shrink-0 accent-stone-900"
+              />
+              <label htmlFor={inputId} className="min-w-0 flex-1 text-sm">
+                <span className={item.onList ? "text-stone-400" : "text-stone-800"}>{item.name}</span>
+                {item.onList && (
+                  <span className="ml-2 text-xs text-emerald-700">{strings.meals.onList}</span>
+                )}
+                {item.offer && (
+                  <span className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-amber-900">
+                    <span className="flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 font-medium ring-1 ring-amber-200">
+                      <span
+                        aria-hidden
+                        className="size-2 rounded-full"
+                        style={{ background: storeColor(item.offer.storeId) }}
+                      />
+                      {strings.meals.offerAt(storeName(item.offer.storeId), formatPrice(item.offer.priceOre))}
+                    </span>
+                    <span className="text-stone-500">
+                      {item.offer.heading}
+                      {item.offer.quantity ? ` (${item.offer.quantity})` : ""}
+                    </span>
+                  </span>
+                )}
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+      {remaining.length > 0 && (
+        <button
+          type="button"
+          onClick={() => onAdd(remaining.filter((item) => chosen.has(item.name)).map((item) => item.name))}
+          disabled={disabled || chosen.size === 0}
+          className="mt-2 w-full rounded-lg bg-stone-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-40"
+        >
+          {strings.meals.addChosen(chosen.size)}
+        </button>
+      )}
+    </fieldset>
   );
 }
 
