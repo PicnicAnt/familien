@@ -1,5 +1,6 @@
 import {
   boolean,
+  date,
   index,
   integer,
   pgEnum,
@@ -133,6 +134,24 @@ export const offerMatches = pgTable("offer_matches", {
   key: text("key").primaryKey(),
   offerIds: jsonb("offer_ids").$type<string[]>().notNull(),
   matchedAt: timestamp("matched_at", { withTimezone: true }).notNull(),
+});
+
+/** One dinner per day. Days without a row are empty (everyone home, normal cooking time). */
+export const mealPlanDays = pgTable("meal_plan_days", {
+  date: date("date", { mode: "string" }).primaryKey(),
+  dish: text("dish").notNull().default(""),
+  description: text("description").notNull().default(""),
+  /** quick | normal | long | none (see src/lib/meal-types.ts) */
+  cookingTime: text("cooking_time").notNull().default("normal"),
+  /** Who is NOT home, so new family members count as home by default. */
+  absentMemberIds: jsonb("absent_member_ids").$type<string[]>().notNull().default([]),
+  offers: jsonb("offers")
+    .$type<{ storeId: string; heading: string; quantity: string | null; priceOre: number }[]>()
+    .notNull()
+    .default([]),
+  ingredients: jsonb("ingredients").$type<string[]>().notNull().default([]),
+  addedToListAt: timestamp("added_to_list_at", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 export type AllowedUser = typeof allowedUsers.$inferSelect;

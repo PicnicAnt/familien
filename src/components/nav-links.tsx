@@ -8,6 +8,7 @@ const links = [
   { href: "/", label: strings.nav.overview },
   { href: "/calendar", label: strings.nav.calendar },
   { href: "/lists", label: strings.nav.lists },
+  { href: "/meals", label: strings.nav.meals },
   { href: "/stores", label: strings.nav.stores },
 ] as const;
 

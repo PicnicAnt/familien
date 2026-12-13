@@ -38,6 +38,13 @@ Shopping lists have a button that orders open items by store section (produce, b
 
 Ticking an item off records it in `list_item_history` (per list, with a count). The add field suggests those items as you type, matching the start of any word, most used first, and leaves out items already on the list.
 
+## Tilbud, madplan and preferences
+
+- **Tilbud** (`/stores`): weekly offers from Rema 1000, Netto, 365discount and Meny, fetched from Tjek's unofficial API (the one behind eTilbudsavis), cached in `store_offers` and refreshed when older than 12 hours. The stores are listed in `src/lib/stores.ts`.
+- **Shopping list**: open items get store/price tags. Claude Haiku matches item texts to offers; matches are cached in `offer_matches` until offers are fetched again.
+- **Madplan** (`/meals`): dinner for the next 7 days, with cooking time and who's home per day. "Foreslå retter" asks Claude Opus 5.5 (`claude-opus-5-5`, with server-side refusal fallback) using everyone's preferences and this week's offers. Ingredients can be put on the first shopping list.
+- **Familien** (`/family`): each person's food preferences in free text.
+
 ## If the local database won't start
 
 Killing the database process in the middle of a write can corrupt `.pglite` ("PGlite failed to initialize properly"). Move the folder aside and rebuild it with `npm run db:migrate` and `npm run db:seed`, then log out and in again (the old session points at a user id that no longer exists).

@@ -43,6 +43,13 @@
       "when": 1797192480413,
       "tag": "0005_food_preferences",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797192567849,
+      "tag": "0006_meal_plan",
+      "breakpoints": true
     }
   ]
 }
