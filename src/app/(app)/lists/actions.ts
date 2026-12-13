@@ -194,16 +194,28 @@ async function writeOrder(listId: string, ids: string[]): Promise<void> {
     .where(and(eq(todoItems.listId, listId), inArray(todoItems.id, ids)));
 }
 
-/** Sets each item's emoji in one statement (null clears it). */
-async function writeEmojis(listId: string, items: { id: string; emoji: string | null }[]) {
+/** "kage" becomes "Kage". Texts starting with a digit or a capital are left alone. */
+function capitalize(text: string): string {
+  return text.charAt(0).toLocaleUpperCase("da-DK") + text.slice(1);
+}
+
+/** Sets each item's text and emoji (null clears it), in one statement. */
+async function writeTextAndEmojis(
+  listId: string,
+  items: { id: string; text: string; emoji: string | null }[],
+) {
   if (items.length === 0) return;
-  const cases = sql.join(
-    items.map((item) => sql`when ${todoItems.id} = ${item.id} then ${item.emoji}::text`),
-    sql` `,
-  );
+  const caseOf = (value: (item: (typeof items)[number]) => string | null) =>
+    sql.join(
+      items.map((item) => sql`when ${todoItems.id} = ${item.id} then ${value(item)}::text`),
+      sql` `,
+    );
   await db
     .update(todoItems)
-    .set({ emoji: sql`case ${cases} else ${todoItems.emoji} end` })
+    .set({
+      text: sql`case ${caseOf((item) => item.text)} else ${todoItems.text} end`,
+      emoji: sql`case ${caseOf((item) => item.emoji)} else ${todoItems.emoji} end`,
+    })
     .where(and(eq(todoItems.listId, listId), inArray(todoItems.id, items.map((item) => item.id))));
 }
 
@@ -231,6 +243,7 @@ export async function autoSortItems(listId: string): Promise<AutoSortResult> {
           const known = info.get(categoryKey(item.text));
           return {
             id: item.id,
+            text: capitalize(item.text),
             emoji: known?.emoji || null,
             rank: sectionRank(known?.section),
             position,
@@ -239,7 +252,7 @@ export async function autoSortItems(listId: string): Promise<AutoSortResult> {
         .sort((a, b) => a.rank - b.rank || a.position - b.position);
 
       await writeOrder(list, ordered.map((item) => item.id));
-      await writeEmojis(list, ordered);
+      await writeTextAndEmojis(list, ordered);
     });
     return { ok: true, items };
   } catch (error) {
