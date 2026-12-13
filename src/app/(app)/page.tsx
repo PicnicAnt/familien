@@ -54,7 +54,7 @@ export default async function OverviewPage() {
                   {list.preview.length > 0 && (
                     <span className="mt-1 block truncate text-sm text-stone-600">
                       {list.preview
-                        .map((item) => (item.emoji ? `${item.emoji} ${item.text}` : item.text))
+                        .map((item) => (item.emoji ? `${item.text} ${item.emoji}` : item.text))
                         .join(", ")}
                       {list.openCount > list.preview.length && " …"}
                     </span>

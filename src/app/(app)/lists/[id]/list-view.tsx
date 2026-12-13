@@ -398,14 +398,14 @@ export function ListView({ listId, type, initialItems, initialSuggestions }: Pro
                   index === activeSuggestion ? "bg-stone-100" : "hover:bg-stone-50"
                 }`}
               >
-                <span aria-hidden className="w-5 text-center">
-                  {suggestion.emoji ?? (
-                    <svg viewBox="0 0 20 20" className="inline size-4 fill-none stroke-stone-400 stroke-2">
-                      <path d="M4 10a6 6 0 1 0 2-4.5M4 4v3h3" />
-                    </svg>
+                <span className="min-w-0 flex-1 truncate">
+                  {suggestion.text}
+                  {suggestion.emoji && (
+                    <span aria-hidden className="ml-2">
+                      {suggestion.emoji}
+                    </span>
                   )}
                 </span>
-                <span className="min-w-0 flex-1 truncate">{suggestion.text}</span>
                 <span aria-hidden className="text-lg leading-none text-stone-400">+</span>
               </li>
             ))}
@@ -692,12 +692,12 @@ function ItemRow({
             item.isDone ? "text-stone-400 line-through" : ""
           }`}
         >
+          {item.text}
           {item.emoji && (
-            <span aria-hidden className="mr-2">
+            <span aria-hidden className="ml-2">
               {item.emoji}
             </span>
           )}
-          {item.text}
         </button>
       )}
 
