@@ -28,3 +28,57 @@ export type OfferDto = {
 
 const kroner = new Intl.NumberFormat("da-DK", { style: "currency", currency: "DKK" });
 export const formatPrice = (ore: number) => kroner.format(ore / 100);
+
+/** Whole kroner without decimals, e.g. "39 kr" (29,95 becomes "30 kr"). */
+export const formatKroner = (ore: number) => `${Math.round(ore / 100)} kr`;
+
+/** "400 g" becomes "400g", "12 x 33 cl" becomes "12x33cl". */
+function compactQuantity(quantity: string): string {
+  return quantity.replace(/\s*x\s*/g, "x").replace(/(\d)\s+(?=[a-zA-Zæøå])/g, "$1");
+}
+
+const PERCENT = /\d+(?:[,.]\d+)?(?:\s*-\s*\d+(?:[,.]\d+)?)?\s*%/;
+
+const words = (text: string) => text.toLocaleLowerCase("da-DK").match(/\p{L}{3,}/gu) ?? [];
+
+/** How well a part of an offer name matches the item: summed shared word beginnings. */
+function matchScore(part: string, itemText: string): number {
+  const partWords = words(part);
+  return words(itemText).reduce((score, word) => {
+    let best = 0;
+    for (const other of partWords) {
+      let length = 0;
+      while (length < word.length && word[length] === other[length]) length++;
+      best = Math.max(best, length);
+    }
+    return score + (best >= 4 ? best : 0);
+  }, 0);
+}
+
+/**
+ * Fat percentage or similar grade, e.g. "8-12%". Offers like "kyllingebrystfilet eller
+ * hakket oksekød 15-18%" cover several products: then the grade is only used when it
+ * belongs to the part that matches `itemText` best.
+ */
+function grade(offer: OfferDto, itemText?: string): string | null {
+  const parts = offer.heading.split(/\s+eller\s+|,\s*/i);
+  let part = parts.find((candidate) => PERCENT.test(candidate));
+  if (!part) return null;
+  if (parts.length > 1) {
+    if (!itemText) return null;
+    const scores = parts.map((candidate) => matchScore(candidate, itemText));
+    const best = Math.max(...scores);
+    const winners = parts.filter((_, index) => scores[index] === best);
+    if (best === 0 || winners.length !== 1) return null;
+    part = winners[0];
+  }
+  return part.match(PERCENT)?.[0].replace(/\s+/g, "") ?? null;
+}
+
+/** Size and grade of an offer for a compact tag, e.g. "400g 8-12%", or null if unknown. */
+export function offerDetail(offer: OfferDto, itemText?: string): string | null {
+  const parts = [offer.quantity ? compactQuantity(offer.quantity) : null, grade(offer, itemText)].filter(
+    Boolean,
+  );
+  return parts.length > 0 ? parts.join(" ") : null;
+}

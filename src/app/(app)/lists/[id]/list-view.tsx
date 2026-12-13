@@ -32,7 +32,7 @@ import {
   type ReactNode,
 } from "react";
 import { categoryKey } from "@/lib/grocery-sections";
-import { formatPrice, storeColor, storeName, type OfferDto } from "@/lib/stores";
+import { formatKroner, offerDetail, storeColor, storeName, type OfferDto } from "@/lib/stores";
 import {
   MAX_ITEM_LENGTH,
   newId,
@@ -728,7 +728,7 @@ function ItemRow({
               </span>
             )}
           </button>
-          {!item.isDone && offers && offers.length > 0 && <OfferTags offers={offers} />}
+          {!item.isDone && offers && offers.length > 0 && <OfferTags offers={offers} itemText={item.text} />}
         </div>
       )}
 
@@ -747,8 +747,11 @@ function ItemRow({
 }
 
 /** Small store/price tags under an item; tapping them shows which offer it is. */
-function OfferTags({ offers }: { offers: OfferDto[] }) {
+function OfferTags({ offers, itemText }: { offers: OfferDto[]; itemText: string }) {
   const [open, setOpen] = useState(false);
+  // Size and grade (e.g. "400g 8-12%") only matter when the offers differ in them.
+  const details = offers.map((offer) => offerDetail(offer, itemText));
+  const showDetails = new Set(details).size > 1;
   return (
     <div className="-mt-1 pb-2">
       <button
@@ -758,13 +761,16 @@ function OfferTags({ offers }: { offers: OfferDto[] }) {
         aria-label={strings.lists.onOffer(offers.length)}
         className="flex flex-wrap gap-1 text-left"
       >
-        {offers.map((offer) => (
+        {offers.map((offer, index) => (
           <span
             key={offer.id}
             className="flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900 ring-1 ring-amber-200"
           >
             <span aria-hidden className="size-2 rounded-full" style={{ background: storeColor(offer.storeId) }} />
-            {storeName(offer.storeId)} {formatPrice(offer.priceOre)}
+            {storeName(offer.storeId)} {formatKroner(offer.priceOre)}
+            {showDetails && details[index] && (
+              <span className="font-normal text-amber-800"> ({details[index]})</span>
+            )}
           </span>
         ))}
       </button>
@@ -774,7 +780,7 @@ function OfferTags({ offers }: { offers: OfferDto[] }) {
             <li key={offer.id}>
               {strings.lists.offerTag(
                 storeName(offer.storeId),
-                formatPrice(offer.priceOre),
+                formatKroner(offer.priceOre),
                 [offer.heading, offer.quantity].filter(Boolean).join(", "),
               )}
             </li>
