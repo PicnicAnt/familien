@@ -1,0 +1,63 @@
+import {
+  boolean,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+export const familyRole = pgEnum("family_role", ["adult", "child"]);
+export const listType = pgEnum("list_type", ["shopping", "todo"]);
+
+/** Emails that are allowed to log in. Checked on every Google sign-in. */
+export const allowedUsers = pgTable("allowed_users", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  email: text("email").notNull().unique(),
+  displayName: text("display_name").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const familyMembers = pgTable("family_members", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  role: familyRole("role").notNull(),
+  /** Hex colour used to tag the member in the UI, e.g. "#2563eb". */
+  color: text("color").notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+});
+
+export const todoLists = pgTable("todo_lists", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  type: listType("type").notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const todoItems = pgTable(
+  "todo_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    listId: uuid("list_id")
+      .notNull()
+      .references(() => todoLists.id, { onDelete: "cascade" }),
+    text: text("text").notNull(),
+    isDone: boolean("is_done").notNull().default(false),
+    createdBy: uuid("created_by").references(() => allowedUsers.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    sortOrder: integer("sort_order").notNull().default(0),
+  },
+  (table) => [index("todo_items_list_id_idx").on(table.listId)],
+);
+
+export type AllowedUser = typeof allowedUsers.$inferSelect;
+export type FamilyMember = typeof familyMembers.$inferSelect;
+export type TodoList = typeof todoLists.$inferSelect;
+export type TodoItem = typeof todoItems.$inferSelect;

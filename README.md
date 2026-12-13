@@ -1,0 +1,47 @@
+# Familien
+
+The family's calendar and lists. Next.js on Vercel, Postgres (Neon) with Drizzle, Google login via Auth.js.
+UI text is Danish; code and URL paths are English. See [PLAN.md](PLAN.md) for the roadmap.
+
+## Local development
+
+No Docker needed: locally the database is PGlite, an embedded Postgres stored in `./.pglite`.
+
+```powershell
+npm install
+copy .env.example .env.local   # then set AUTH_SECRET (npx auth secret) and SEED_ALLOWED_USERS
+npm run db:migrate
+npm run db:seed
+npm run dev
+```
+
+Open http://localhost:3000.
+
+- Without a Google OAuth client yet, set `AUTH_DEV_LOGIN=true` in `.env.local` and log in with one of the emails in `SEED_ALLOWED_USERS`.
+- PGlite allows one process at a time: stop `npm run dev` before running `db:migrate`, `db:seed` or `db:studio`.
+
+### Testing on a phone
+
+The dev server listens on all network interfaces, and `next.config.ts` allows this PC's LAN addresses. On a phone on the same Wi-Fi, open `http://<pc-lan-ip>:3000` (the "Network" address `npm run dev` prints).
+
+- Windows Firewall blocks this by default. Allow port 3000 on private networks once, from an administrator PowerShell:
+  `New-NetFirewallRule -DisplayName "Familien dev server (port 3000)" -Direction Inbound -Protocol TCP -LocalPort 3000 -Action Allow -Profile Private -RemoteAddress LocalSubnet`
+- Use the developer login there. Google login can't work on a LAN IP: Google only accepts `localhost` or HTTPS addresses on a public domain as redirect URIs. Test Google login on the phone through the Vercel deployment.
+
+## Database changes
+
+1. Edit `src/lib/db/schema.ts`.
+2. `npm run db:generate -- --name <what-changed>` creates a migration in `drizzle/`.
+3. `npm run db:migrate` applies it locally. On Vercel, `vercel-build` applies migrations before building.
+
+## Deploying to Vercel
+
+1. Push the repository to GitHub and import it in Vercel.
+2. Add Neon from the Vercel Marketplace (Storage → Neon). It sets `DATABASE_URL`.
+3. Set `AUTH_SECRET`, `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET` in the project's environment variables.
+4. Add `https://<your-domain>/api/auth/callback/google` to the OAuth client's redirect URIs in Google Cloud.
+5. Deploy, then seed the allowlist once against Neon: put the Neon `DATABASE_URL` in `.env.local` temporarily and run `npm run db:seed`.
+
+## Who can log in
+
+Only active rows in the `allowed_users` table. Add someone with `npm run db:seed` (via `SEED_ALLOWED_USERS`) or with `npm run db:studio`.
