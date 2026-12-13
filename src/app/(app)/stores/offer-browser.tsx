@@ -1,13 +1,14 @@
 "use client";
 
 import Image from "next/image";
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { categoryKey } from "@/lib/grocery-sections";
+import { MAX_ITEM_LENGTH } from "@/lib/list-types";
 import { formatShortDate, formatStamp } from "@/lib/dates";
 import type { StoreStatus } from "@/lib/offers";
 import { STORES, formatPrice, storeColor, storeName, type OfferDto } from "@/lib/stores";
 import { strings } from "@/lib/strings";
-import { refreshAllOffers } from "./actions";
+import { addOfferToShoppingList, refreshAllOffers } from "./actions";
 
 const PAGE_SIZE = 60;
 
@@ -142,43 +143,129 @@ function FilterChip({
   );
 }
 
+type AddState = "idle" | "editing" | "saving" | "added" | "failed" | "noList";
+
 function OfferRow({ offer }: { offer: OfferDto }) {
   const startsLater = new Date(offer.runFrom) > new Date();
+  const [state, setState] = useState<AddState>("idle");
+  const [text, setText] = useState(offer.heading);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  async function add() {
+    const value = text.trim();
+    if (!value) return;
+    setState("saving");
+    try {
+      setState((await addOfferToShoppingList(value)) ? "added" : "noList");
+    } catch {
+      setState("failed");
+    }
+  }
+
   return (
-    <li className="flex gap-3 px-4 py-3">
-      <div className="size-14 shrink-0 overflow-hidden rounded-lg bg-stone-100">
-        {offer.imageUrl && (
-          <Image
-            src={offer.imageUrl}
-            alt=""
-            width={56}
-            height={56}
-            unoptimized
-            loading="lazy"
-            className="size-14 object-contain"
-          />
-        )}
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-start justify-between gap-3">
-          <p className="font-medium">{offer.heading}</p>
-          <p className="shrink-0 font-semibold">{formatPrice(offer.priceOre)}</p>
+    <li className="px-4 py-3">
+      <div className="flex gap-3">
+        <div className="size-14 shrink-0 overflow-hidden rounded-lg bg-stone-100">
+          {offer.imageUrl && (
+            <Image
+              src={offer.imageUrl}
+              alt=""
+              width={56}
+              height={56}
+              unoptimized
+              loading="lazy"
+              className="size-14 object-contain"
+            />
+          )}
         </div>
-        <p className="line-clamp-2 text-sm text-stone-500">
-          {[offer.quantity, offer.description].filter(Boolean).join(" · ")}
-        </p>
-        <p className="mt-1 flex items-center gap-2 text-xs text-stone-500">
-          <span className="flex items-center gap-1">
-            <span aria-hidden className="size-2 rounded-full" style={{ background: storeColor(offer.storeId) }} />
-            {storeName(offer.storeId)}
-          </span>
-          <span>
-            {startsLater
-              ? strings.stores.validFrom(formatShortDate(offer.runFrom))
-              : strings.stores.validUntil(formatShortDate(offer.runTill))}
-          </span>
-        </p>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-3">
+            <p className="font-medium">{offer.heading}</p>
+            <p className="shrink-0 font-semibold">{formatPrice(offer.priceOre)}</p>
+          </div>
+          <p className="line-clamp-2 text-sm text-stone-500">
+            {[offer.quantity, offer.description].filter(Boolean).join(" · ")}
+          </p>
+          <div className="mt-1 flex items-center justify-between gap-2">
+            <p className="flex items-center gap-2 text-xs text-stone-500">
+              <span className="flex items-center gap-1">
+                <span aria-hidden className="size-2 rounded-full" style={{ background: storeColor(offer.storeId) }} />
+                {storeName(offer.storeId)}
+              </span>
+              <span>
+                {startsLater
+                  ? strings.stores.validFrom(formatShortDate(offer.runFrom))
+                  : strings.stores.validUntil(formatShortDate(offer.runTill))}
+              </span>
+            </p>
+            {state === "added" ? (
+              <span className="shrink-0 text-sm font-medium text-emerald-700" role="status">
+                ✓ {strings.stores.added}
+              </span>
+            ) : (
+              state !== "editing" &&
+              state !== "saving" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setState("editing");
+                    // Select the text so it can be replaced by typing (e.g. a shorter name).
+                    requestAnimationFrame(() => inputRef.current?.select());
+                  }}
+                  aria-label={strings.stores.addToList(offer.heading)}
+                  className="flex size-9 shrink-0 items-center justify-center rounded-full bg-stone-100 text-xl leading-none text-stone-700 hover:bg-stone-200"
+                >
+                  <span aria-hidden>+</span>
+                </button>
+              )
+            )}
+          </div>
+        </div>
       </div>
+
+      {(state === "editing" || state === "saving") && (
+        <form
+          className="mt-2 flex gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void add();
+          }}
+        >
+          <input
+            ref={inputRef}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setState("idle");
+            }}
+            maxLength={MAX_ITEM_LENGTH}
+            enterKeyHint="done"
+            aria-label={strings.stores.addTextLabel}
+            disabled={state === "saving"}
+            className="min-w-0 flex-1 rounded-xl border border-stone-300 px-3 py-2 text-base outline-none focus:border-stone-500 focus:ring-2 focus:ring-stone-200"
+          />
+          <button
+            type="submit"
+            disabled={!text.trim() || state === "saving"}
+            className="rounded-xl bg-stone-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-40"
+          >
+            {strings.stores.add}
+          </button>
+          <button
+            type="button"
+            onClick={() => setState("idle")}
+            className="rounded-xl px-2 py-2 text-sm text-stone-500 hover:bg-stone-100"
+          >
+            {strings.stores.cancel}
+          </button>
+        </form>
+      )}
+
+      {(state === "failed" || state === "noList") && (
+        <p role="alert" className="mt-2 text-sm text-amber-900">
+          {state === "noList" ? strings.stores.noShoppingList : strings.stores.addFailed}
+        </p>
+      )}
     </li>
   );
 }

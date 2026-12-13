@@ -4,14 +4,14 @@ import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { todayIso } from "@/lib/dates";
 import { db, schema } from "@/lib/db";
-import { insertItems } from "@/lib/list-mutations";
+import { getMainShoppingListId, insertItems } from "@/lib/list-mutations";
 import { suggestDinners, type Person } from "@/lib/meal-planner";
 import { COOKING_TIMES, emptyDay, PLAN_DAYS, type MealDayDto } from "@/lib/meal-types";
 import { getMealPlan, getRecentDishes, toDto } from "@/lib/meals";
 import { getOffers, refreshOffers } from "@/lib/offers";
 import { requireUser } from "@/lib/session";
 
-const { familyMembers, mealPlanDays, todoLists } = schema;
+const { familyMembers, mealPlanDays } = schema;
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
@@ -120,17 +120,12 @@ export async function suggestMeals(dates: string[]): Promise<SuggestResult> {
 export async function addMealToShoppingList(date: string): Promise<MealDayDto> {
   const user = await requireUser();
   const day = await readDay(isoDate.parse(date));
-  const [list] = await db
-    .select({ id: todoLists.id })
-    .from(todoLists)
-    .where(eq(todoLists.type, "shopping"))
-    .orderBy(asc(todoLists.sortOrder), asc(todoLists.createdAt))
-    .limit(1);
-  if (!list) throw new Error("There is no shopping list");
+  const listId = await getMainShoppingListId();
+  if (!listId) throw new Error("There is no shopping list");
 
   if (day.ingredients.length > 0) {
     await insertItems(
-      list.id,
+      listId,
       day.ingredients.map((text) => ({ id: crypto.randomUUID(), text })),
       user.id,
     );

@@ -49,9 +49,10 @@ async function fetchDealerOffers(dealerId: string): Promise<TjekOffer[]> {
   return offers;
 }
 
-/** "JULIANE FRITGÅENDE AND" becomes "Juliane fritgående and"; normal text is left alone. */
+/** "JULIANE FRITGÅENDE AND*" becomes "Juliane fritgående and"; normal text is left alone. */
 function tidyHeading(text: string): string {
-  const trimmed = text.trim().replace(/\s+/g, " ");
+  // Catalogues mark footnotes with a trailing "*" ("Andebryst*").
+  const trimmed = text.trim().replace(/\s+/g, " ").replace(/\s*\*+$/, "");
   const hasLetters = /\p{L}/u.test(trimmed);
   if (!hasLetters || trimmed !== trimmed.toLocaleUpperCase("da-DK")) return trimmed;
   const lower = trimmed.toLocaleLowerCase("da-DK");

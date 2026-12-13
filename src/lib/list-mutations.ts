@@ -1,5 +1,5 @@
 import "server-only";
-import { eq, max } from "drizzle-orm";
+import { asc, eq, max } from "drizzle-orm";
 import { getCachedInfo } from "@/lib/categorize";
 import { db, schema } from "@/lib/db";
 import { categoryKey } from "@/lib/grocery-sections";
@@ -77,4 +77,15 @@ export async function insertItems(
       byText.set(normalize(item.text), { id: item.id, text: item.text, isDone: false });
     }
   }
+}
+
+/** The family's main shopping list (the first one), or null if there is none. */
+export async function getMainShoppingListId(): Promise<string | null> {
+  const [list] = await db
+    .select({ id: todoLists.id })
+    .from(todoLists)
+    .where(eq(todoLists.type, "shopping"))
+    .orderBy(asc(todoLists.sortOrder), asc(todoLists.createdAt))
+    .limit(1);
+  return list?.id ?? null;
 }

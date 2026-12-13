@@ -26,6 +26,13 @@ export const strings = {
     validFrom: (date: string) => `Fra ${date}`,
     count: (count: number) => (count === 1 ? "1 tilbud" : `${count} tilbud`),
     showMore: (count: number) => `Vis ${count} mere`,
+    addToList: (heading: string) => `Læg ${heading} på indkøbslisten`,
+    addTextLabel: "Tekst på indkøbslisten",
+    add: "Tilføj",
+    cancel: "Annullér",
+    added: "På listen",
+    addFailed: "Kunne ikke lægge varen på indkøbslisten.",
+    noShoppingList: "Der er ingen indkøbsliste.",
   },
 
   auth: {
