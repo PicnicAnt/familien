@@ -2,10 +2,10 @@ import "server-only";
 import { and, asc, count, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/lib/db";
-import type { ListItemDto } from "@/lib/list-types";
+import type { ListItemDto, SuggestionDto } from "@/lib/list-types";
 import { requireUser } from "@/lib/session";
 
-const { todoItems, todoLists } = schema;
+const { listItemHistory, todoItems, todoLists } = schema;
 
 export const isUuid = (value: string) => z.uuid().safeParse(value).success;
 
@@ -34,6 +34,7 @@ export async function queryListItems(listId: string): Promise<ListItemDto[]> {
     .select({
       id: todoItems.id,
       text: todoItems.text,
+      emoji: todoItems.emoji,
       isDone: todoItems.isDone,
       sortOrder: todoItems.sortOrder,
     })
@@ -65,7 +66,23 @@ export async function getListWithItems(id: string) {
   const [list] = await db.select().from(todoLists).where(eq(todoLists.id, id)).limit(1);
   if (!list) return null;
 
-  return { id: list.id, name: list.name, type: list.type, items: await queryListItems(id) };
+  const [items, suggestions] = await Promise.all([queryListItems(id), getSuggestions(id)]);
+  return { id: list.id, name: list.name, type: list.type, items, suggestions };
+}
+
+/** Items ticked off on this list before, most used first. Callers must have checked the user. */
+export async function getSuggestions(listId: string, limit = 500): Promise<SuggestionDto[]> {
+  return db
+    .select({
+      key: listItemHistory.key,
+      text: listItemHistory.text,
+      emoji: listItemHistory.emoji,
+      timesCompleted: listItemHistory.timesCompleted,
+    })
+    .from(listItemHistory)
+    .where(eq(listItemHistory.listId, listId))
+    .orderBy(desc(listItemHistory.timesCompleted), desc(listItemHistory.lastCompletedAt))
+    .limit(limit);
 }
 
 /** Shopping lists with their first few open items, for the overview page. */
@@ -74,7 +91,7 @@ export async function getShoppingOverview(previewCount = 5) {
   return Promise.all(
     lists.map(async (list) => {
       const preview = await db
-        .select({ id: todoItems.id, text: todoItems.text })
+        .select({ id: todoItems.id, text: todoItems.text, emoji: todoItems.emoji })
         .from(todoItems)
         .where(and(eq(todoItems.listId, list.id), eq(todoItems.isDone, false)))
         .orderBy(asc(todoItems.sortOrder), asc(todoItems.createdAt))

@@ -56,6 +56,10 @@ export const strings = {
     autoSort: "Sortér efter butik",
     autoSorting: "Sorterer…",
     autoSortError: "Automatisk sortering virker ikke lige nu. Prøv igen senere.",
+    suggestions: "Forslag fra tidligere",
+    addSuggestion: (text: string) => `Tilføj ${text}`,
+    suggestionCount: (count: number) =>
+      count === 1 ? "1 forslag. Brug pil op og ned for at vælge." : `${count} forslag. Brug pil op og ned for at vælge.`,
     markDone: (text: string) => `Afkryds ${text}`,
     markOpen: (text: string) => `Fortryd afkrydsning af ${text}`,
     editItem: (text: string) => `Ret ${text}`,

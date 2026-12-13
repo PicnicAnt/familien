@@ -3,7 +3,7 @@
 import { and, eq, inArray, max, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { getSections } from "@/lib/categorize";
+import { getCachedInfo, getItemInfo } from "@/lib/categorize";
 import { db, schema } from "@/lib/db";
 import { categoryKey, sectionRank } from "@/lib/grocery-sections";
 import {
@@ -14,7 +14,7 @@ import {
 import { listExists, queryListItems } from "@/lib/lists";
 import { requireUser } from "@/lib/session";
 
-const { todoItems, todoLists } = schema;
+const { listItemHistory, todoItems, todoLists } = schema;
 
 const uuid = z.uuid();
 const itemText = z.string().trim().min(1).max(MAX_ITEM_LENGTH);
@@ -45,6 +45,24 @@ async function nextSortOrder(listId: string): Promise<number> {
 
 const normalize = (text: string) => text.toLocaleLowerCase("da-DK");
 
+async function isShoppingList(listId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ type: todoLists.type })
+    .from(todoLists)
+    .where(eq(todoLists.id, listId));
+  return row?.type === "shopping";
+}
+
+/** Emojis already known for these texts (from earlier auto-sorts). Never calls Claude. */
+async function knownEmojis(listId: string, texts: string[]): Promise<Map<string, string>> {
+  const emojis = new Map<string, string>();
+  if (!(await isShoppingList(listId))) return emojis;
+  for (const [key, info] of await getCachedInfo(texts)) {
+    if (info.emoji) emojis.set(key, info.emoji);
+  }
+  return emojis;
+}
+
 /**
  * Adds items to a list. An item that is already on the list is skipped;
  * one that was ticked off earlier is put back on the list instead of duplicated.
@@ -61,6 +79,7 @@ export async function addItems(
       .from(todoItems)
       .where(eq(todoItems.listId, id));
     const byText = new Map(existing.map((item) => [normalize(item.text), item]));
+    const emojis = await knownEmojis(id, parsed.map((item) => item.text));
     let sortOrder = await nextSortOrder(id);
 
     for (const item of parsed) {
@@ -76,7 +95,14 @@ export async function addItems(
       } else {
         await db
           .insert(todoItems)
-          .values({ id: item.id, listId: id, text: item.text, createdBy: userId, sortOrder: sortOrder++ })
+          .values({
+            id: item.id,
+            listId: id,
+            text: item.text,
+            emoji: emojis.get(categoryKey(item.text)) ?? null,
+            createdBy: userId,
+            sortOrder: sortOrder++,
+          })
           .onConflictDoNothing({ target: todoItems.id });
         byText.set(normalize(item.text), { id: item.id, text: item.text, isDone: false });
       }
@@ -93,6 +119,12 @@ export async function setItemDone(
   const done = z.boolean().parse(isDone);
 
   return withList(listId, async (list) => {
+    const [item] = await db
+      .select({ text: todoItems.text, emoji: todoItems.emoji, isDone: todoItems.isDone })
+      .from(todoItems)
+      .where(and(eq(todoItems.id, id), eq(todoItems.listId, list)));
+    if (item && done && !item.isDone) await rememberItem(list, item.text, item.emoji);
+
     await db
       .update(todoItems)
       .set(
@@ -114,9 +146,10 @@ export async function updateItemText(
   const value = itemText.parse(text);
 
   return withList(listId, async (list) => {
+    const emoji = (await knownEmojis(list, [value])).get(categoryKey(value)) ?? null;
     await db
       .update(todoItems)
-      .set({ text: value })
+      .set({ text: value, emoji })
       .where(and(eq(todoItems.id, id), eq(todoItems.listId, list)));
   });
 }
@@ -127,6 +160,24 @@ export async function deleteItem(listId: string, itemId: string): Promise<ListIt
   return withList(listId, async (list) => {
     await db.delete(todoItems).where(and(eq(todoItems.id, id), eq(todoItems.listId, list)));
   });
+}
+
+/** Records a ticked-off item so it can be suggested later. */
+async function rememberItem(listId: string, text: string, emoji: string | null): Promise<void> {
+  const key = categoryKey(text);
+  if (!key) return;
+  await db
+    .insert(listItemHistory)
+    .values({ listId, key, text: text.trim(), emoji })
+    .onConflictDoUpdate({
+      target: [listItemHistory.listId, listItemHistory.key],
+      set: {
+        text: sql`excluded.text`,
+        emoji: sql`coalesce(excluded.emoji, ${listItemHistory.emoji})`,
+        timesCompleted: sql`${listItemHistory.timesCompleted} + 1`,
+        lastCompletedAt: sql`now()`,
+      },
+    });
 }
 
 /** Gives the items sort orders 0, 1, 2, … in the order of the array. */
@@ -141,6 +192,19 @@ async function writeOrder(listId: string, ids: string[]): Promise<void> {
     .update(todoItems)
     .set({ sortOrder: sql`case ${cases} else ${todoItems.sortOrder} end` })
     .where(and(eq(todoItems.listId, listId), inArray(todoItems.id, ids)));
+}
+
+/** Sets each item's emoji in one statement (null clears it). */
+async function writeEmojis(listId: string, items: { id: string; emoji: string | null }[]) {
+  if (items.length === 0) return;
+  const cases = sql.join(
+    items.map((item) => sql`when ${todoItems.id} = ${item.id} then ${item.emoji}::text`),
+    sql` `,
+  );
+  await db
+    .update(todoItems)
+    .set({ emoji: sql`case ${cases} else ${todoItems.emoji} end` })
+    .where(and(eq(todoItems.listId, listId), inArray(todoItems.id, items.map((item) => item.id))));
 }
 
 /** Saves a new order for the given items (index in the array becomes the sort order). */
@@ -158,23 +222,24 @@ export type AutoSortResult = { ok: true; items: ListItemDto[] } | { ok: false };
 export async function autoSortItems(listId: string): Promise<AutoSortResult> {
   try {
     const items = await withList(listId, async (list) => {
-      const [row] = await db
-        .select({ type: todoLists.type })
-        .from(todoLists)
-        .where(eq(todoLists.id, list));
-      if (row?.type !== "shopping") throw new Error("Auto-sort is only for shopping lists");
+      if (!(await isShoppingList(list))) throw new Error("Auto-sort is only for shopping lists");
 
       const open = (await queryListItems(list)).filter((item) => !item.isDone);
-      const sections = await getSections(open.map((item) => item.text));
+      const info = await getItemInfo(open.map((item) => item.text));
       const ordered = open
-        .map((item, position) => ({
-          id: item.id,
-          rank: sectionRank(sections.get(categoryKey(item.text))),
-          position,
-        }))
+        .map((item, position) => {
+          const known = info.get(categoryKey(item.text));
+          return {
+            id: item.id,
+            emoji: known?.emoji || null,
+            rank: sectionRank(known?.section),
+            position,
+          };
+        })
         .sort((a, b) => a.rank - b.rank || a.position - b.position);
 
       await writeOrder(list, ordered.map((item) => item.id));
+      await writeEmojis(list, ordered);
     });
     return { ok: true, items };
   } catch (error) {

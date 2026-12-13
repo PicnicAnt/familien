@@ -21,7 +21,12 @@ export default async function ListPage({ params }: PageProps<"/lists/[id]">) {
         </div>
       </div>
 
-      <ListView key={list.id} listId={list.id} type={list.type} initialItems={list.items} />
+      <ListView
+        key={list.id}
+        listId={list.id}
+        type={list.type} initialItems={list.items}
+        initialSuggestions={list.suggestions}
+      />
     </div>
   );
 }

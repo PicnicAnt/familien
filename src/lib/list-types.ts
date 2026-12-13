@@ -5,8 +5,18 @@ export type ListType = "shopping" | "todo";
 export type ListItemDto = {
   id: string;
   text: string;
+  /** Set by auto-sort (or from earlier sorts) when a fitting emoji exists. */
+  emoji: string | null;
   isDone: boolean;
   sortOrder: number;
+};
+
+/** An item ticked off on this list before, offered as autocomplete. */
+export type SuggestionDto = {
+  key: string;
+  text: string;
+  emoji: string | null;
+  timesCompleted: number;
 };
 
 export const MAX_ITEM_LENGTH = 200;

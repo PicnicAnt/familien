@@ -30,7 +30,15 @@ The dev server listens on all network interfaces, and `next.config.ts` allows th
 
 ## "Sortér efter butik"
 
-Shopping lists have a button that orders open items by store section (produce, bakery, meat, dairy, pantry, snacks, drinks, frozen, household). Claude Haiku (`claude-haiku-5-5`) decides the section for item texts it hasn't seen before; answers are cached in the `grocery_categories` table, so known items sort instantly and cost nothing. Needs `ANTHROPIC_API_KEY` (locally in `.env.local`, on Vercel as an environment variable). To match your store's layout, reorder `GROCERY_SECTIONS` in `src/lib/grocery-sections.ts`.
+Shopping lists have a button that orders open items by store section (produce, bakery, meat, dairy, pantry, snacks, drinks, frozen, household). Claude Haiku (`claude-haiku-5-5`) decides the section for item texts it hasn't seen before; answers are cached in the `grocery_categories` table, so known items sort instantly and cost nothing. Needs `ANTHROPIC_API_KEY` (locally in `.env.local`, on Vercel as an environment variable). To match your store's layout, reorder `GROCERY_SECTIONS` in `src/lib/grocery-sections.ts`. The same call picks an emoji per item (cached too), so items added later show their emoji at once.
+
+## Autocomplete
+
+Ticking an item off records it in `list_item_history` (per list, with a count). The add field suggests those items as you type, matching the start of any word, most used first, and leaves out items already on the list.
+
+## If the local database won't start
+
+Stopping the dev server in the middle of a write can corrupt `.pglite` ("PGlite failed to initialize properly"). Move the folder aside and rebuild it with `npm run db:migrate` and `npm run db:seed`, then log out and in again (the old session points at a user id that no longer exists).
 
 ## Database changes
 

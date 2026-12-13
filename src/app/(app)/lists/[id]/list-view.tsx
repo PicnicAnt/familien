@@ -24,17 +24,21 @@ import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
+  useId,
   useRef,
   useState,
   type ClipboardEvent,
+  type KeyboardEvent,
   type ReactNode,
 } from "react";
+import { categoryKey } from "@/lib/grocery-sections";
 import {
   MAX_ITEM_LENGTH,
   newId,
   splitItemText,
   type ListItemDto,
   type ListType,
+  type SuggestionDto,
 } from "@/lib/list-types";
 import { strings } from "@/lib/strings";
 import {
@@ -48,14 +52,16 @@ import {
 } from "../actions";
 
 const POLL_INTERVAL_MS = 5000;
+const MAX_SUGGESTIONS = 6;
 
 type Props = {
   listId: string;
   type: ListType;
   initialItems: ListItemDto[];
+  initialSuggestions: SuggestionDto[];
 };
 
-export function ListView({ listId, type, initialItems }: Props) {
+export function ListView({ listId, type, initialItems, initialSuggestions }: Props) {
   const router = useRouter();
   const [items, setItems] = useState(initialItems);
   const [draft, setDraft] = useState("");
@@ -63,6 +69,10 @@ export function ListView({ listId, type, initialItems }: Props) {
   const [showDone, setShowDone] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isSorting, setIsSorting] = useState(false);
+  const [suggestions, setSuggestions] = useState(initialSuggestions);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [activeSuggestion, setActiveSuggestion] = useState(-1);
+  const suggestionsId = useId();
 
   // Server state must not overwrite optimistic changes that are still in flight,
   // a drag in progress, or an item being edited.
@@ -79,6 +89,8 @@ export function ListView({ listId, type, initialItems }: Props) {
 
   const openItems = items.filter((item) => !item.isDone);
   const doneItems = items.filter((item) => item.isDone);
+  const matches = matchSuggestions(suggestions, draft, openItems);
+  const suggestionsOpen = showSuggestions && matches.length > 0;
 
   const refetch = useCallback(async () => {
     const startedAt = versionRef.current;
@@ -151,6 +163,8 @@ export function ListView({ listId, type, initialItems }: Props) {
   function add(texts: string[]) {
     if (texts.length === 0) return;
     const newItems = texts.map((text) => ({ id: newId(), text }));
+    const emojiOf = (text: string) =>
+      suggestions.find((suggestion) => suggestion.key === categoryKey(text))?.emoji ?? null;
     void mutate(
       (current) => {
         const known = new Map(current.map((item) => [item.text.toLocaleLowerCase("da-DK"), item]));
@@ -164,7 +178,7 @@ export function ListView({ listId, type, initialItems }: Props) {
               existing.id === match.id ? { ...existing, isDone: false, sortOrder: next++ } : existing,
             );
           } else {
-            result.push({ ...item, isDone: false, sortOrder: next++ });
+            result.push({ ...item, emoji: emojiOf(item.text), isDone: false, sortOrder: next++ });
           }
         }
         return sortItems(result);
@@ -173,9 +187,39 @@ export function ListView({ listId, type, initialItems }: Props) {
     );
   }
 
+  function changeDraft(value: string) {
+    setDraft(value);
+    setShowSuggestions(true);
+    setActiveSuggestion(-1);
+  }
+
   function submitDraft() {
     add(splitItemText(draft));
-    setDraft("");
+    changeDraft("");
+  }
+
+  function pickSuggestion(suggestion: SuggestionDto) {
+    add([suggestion.text]);
+    changeDraft("");
+  }
+
+  function onDraftKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (!suggestionsOpen) {
+      if (event.key === "ArrowDown" && matches.length > 0) setShowSuggestions(true);
+      return;
+    }
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      // -1 means "nothing chosen": Enter then adds what was typed.
+      setActiveSuggestion((index) => ((index + 1 + step + matches.length + 1) % (matches.length + 1)) - 1);
+    } else if (event.key === "Enter" && activeSuggestion >= 0) {
+      event.preventDefault();
+      pickSuggestion(matches[activeSuggestion]);
+    } else if (event.key === "Escape") {
+      setShowSuggestions(false);
+      setActiveSuggestion(-1);
+    }
   }
 
   function onPaste(event: ClipboardEvent<HTMLInputElement>) {
@@ -189,6 +233,7 @@ export function ListView({ listId, type, initialItems }: Props) {
 
   function toggle(item: ListItemDto) {
     const isDone = !item.isDone;
+    if (isDone) setSuggestions((current) => rememberSuggestion(current, item));
     void mutate(
       (current) =>
         sortItems(
@@ -294,7 +339,7 @@ export function ListView({ listId, type, initialItems }: Props) {
   return (
     <div className="space-y-4">
       <form
-        className="flex gap-2"
+        className="relative flex gap-2"
         onSubmit={(event) => {
           event.preventDefault();
           submitDraft();
@@ -302,7 +347,19 @@ export function ListView({ listId, type, initialItems }: Props) {
       >
         <input
           value={draft}
-          onChange={(event) => setDraft(event.target.value)}
+          onChange={(event) => changeDraft(event.target.value)}
+          onKeyDown={onDraftKeyDown}
+          onFocus={() => setShowSuggestions(true)}
+          onBlur={() => setShowSuggestions(false)}
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={suggestionsOpen}
+          aria-controls={suggestionsId}
+          aria-activedescendant={
+            suggestionsOpen && activeSuggestion >= 0
+              ? `${suggestionsId}-${activeSuggestion}`
+              : undefined
+          }
           onPaste={onPaste}
           maxLength={MAX_ITEM_LENGTH}
           placeholder={strings.lists.addPlaceholder[type]}
@@ -318,6 +375,44 @@ export function ListView({ listId, type, initialItems }: Props) {
         >
           {strings.lists.addButton}
         </button>
+
+        <ul
+          id={suggestionsId}
+          role="listbox"
+          aria-label={strings.lists.suggestions}
+          hidden={!suggestionsOpen}
+          className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-xl bg-white py-1 shadow-lg ring-1 ring-stone-200"
+        >
+          {suggestionsOpen &&
+            matches.map((suggestion, index) => (
+              <li
+                key={suggestion.key}
+                id={`${suggestionsId}-${index}`}
+                role="option"
+                aria-selected={index === activeSuggestion}
+                aria-label={strings.lists.addSuggestion(suggestion.text)}
+                // Keep focus in the input, so the keyboard stays open on phones.
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => pickSuggestion(suggestion)}
+                className={`flex min-h-11 cursor-pointer items-center gap-3 px-4 py-2 ${
+                  index === activeSuggestion ? "bg-stone-100" : "hover:bg-stone-50"
+                }`}
+              >
+                <span aria-hidden className="w-5 text-center">
+                  {suggestion.emoji ?? (
+                    <svg viewBox="0 0 20 20" className="inline size-4 fill-none stroke-stone-400 stroke-2">
+                      <path d="M4 10a6 6 0 1 0 2-4.5M4 4v3h3" />
+                    </svg>
+                  )}
+                </span>
+                <span className="min-w-0 flex-1 truncate">{suggestion.text}</span>
+                <span aria-hidden className="text-lg leading-none text-stone-400">+</span>
+              </li>
+            ))}
+        </ul>
+        <p className="sr-only" aria-live="polite">
+          {suggestionsOpen ? strings.lists.suggestionCount(matches.length) : ""}
+        </p>
       </form>
 
       {type === "shopping" && openItems.length >= 2 && (
@@ -432,6 +527,41 @@ export function ListView({ listId, type, initialItems }: Props) {
         </section>
       )}
     </div>
+  );
+}
+
+/**
+ * Earlier items that match what is being typed and are not already on the list:
+ * texts starting with it first, then texts with a word starting with it; most used first.
+ */
+function matchSuggestions(
+  suggestions: SuggestionDto[],
+  draft: string,
+  openItems: ListItemDto[],
+): SuggestionDto[] {
+  const query = categoryKey(draft);
+  if (!query) return [];
+  const onList = new Set(openItems.map((item) => categoryKey(item.text)));
+  const available = suggestions.filter((suggestion) => !onList.has(suggestion.key));
+  const starts = available.filter((suggestion) => suggestion.key.startsWith(query));
+  const words = available.filter(
+    (suggestion) => !suggestion.key.startsWith(query) && suggestion.key.includes(` ${query}`),
+  );
+  return [...starts, ...words].slice(0, MAX_SUGGESTIONS);
+}
+
+/** Local copy of what the server records when an item is ticked off. */
+function rememberSuggestion(current: SuggestionDto[], item: ListItemDto): SuggestionDto[] {
+  const key = categoryKey(item.text);
+  const existing = current.find((suggestion) => suggestion.key === key);
+  const updated: SuggestionDto = {
+    key,
+    text: item.text.trim(),
+    emoji: item.emoji ?? existing?.emoji ?? null,
+    timesCompleted: (existing?.timesCompleted ?? 0) + 1,
+  };
+  return [...current.filter((suggestion) => suggestion.key !== key), updated].sort(
+    (a, b) => b.timesCompleted - a.timesCompleted,
   );
 }
 
@@ -562,6 +692,11 @@ function ItemRow({
             item.isDone ? "text-stone-400 line-through" : ""
           }`}
         >
+          {item.emoji && (
+            <span aria-hidden className="mr-2">
+              {item.emoji}
+            </span>
+          )}
           {item.text}
         </button>
       )}

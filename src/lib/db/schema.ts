@@ -4,6 +4,7 @@ import {
   integer,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uuid,
@@ -46,6 +47,8 @@ export const todoItems = pgTable(
       .notNull()
       .references(() => todoLists.id, { onDelete: "cascade" }),
     text: text("text").notNull(),
+    /** Set by auto-sort when a fitting emoji exists. */
+    emoji: text("emoji"),
     isDone: boolean("is_done").notNull().default(false),
     createdBy: uuid("created_by").references(() => allowedUsers.id, {
       onDelete: "set null",
@@ -64,8 +67,31 @@ export const todoItems = pgTable(
 export const groceryCategories = pgTable("grocery_categories", {
   key: text("key").primaryKey(),
   section: text("section").notNull(),
+  /** null = not asked yet; "" = Claude found no fitting emoji. */
+  emoji: text("emoji"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Items that have been ticked off on a list, used for autocomplete.
+ * Kept when items are deleted or cleared.
+ */
+export const listItemHistory = pgTable(
+  "list_item_history",
+  {
+    listId: uuid("list_id")
+      .notNull()
+      .references(() => todoLists.id, { onDelete: "cascade" }),
+    /** Normalised text (see itemKey). */
+    key: text("key").notNull(),
+    /** The text as last written, shown in suggestions. */
+    text: text("text").notNull(),
+    emoji: text("emoji"),
+    timesCompleted: integer("times_completed").notNull().default(1),
+    lastCompletedAt: timestamp("last_completed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.listId, table.key] })],
+);
 
 export type AllowedUser = typeof allowedUsers.$inferSelect;
 export type FamilyMember = typeof familyMembers.$inferSelect;
