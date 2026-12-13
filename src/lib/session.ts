@@ -1,6 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
-import { auth } from "@/auth";
+import { cache } from "react";
+import { auth, findAllowedUser } from "@/auth";
 
 export type CurrentUser = {
   id: string;
@@ -8,13 +9,21 @@ export type CurrentUser = {
   email: string;
 };
 
-/** Returns the logged-in user, or null. Use in route handlers that answer 401 themselves. */
-export async function getCurrentUser(): Promise<CurrentUser | null> {
+/**
+ * Returns the logged-in user, or null. Use in route handlers that answer 401 themselves.
+ *
+ * The user is looked up by email on every request (once per request), not taken from the
+ * login cookie: the cookie's id goes stale if the database is rebuilt, and a user removed
+ * from the allowlist (or made inactive) loses access at once instead of when the cookie expires.
+ */
+export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const session = await auth();
-  const user = session?.user;
-  if (!user?.id || !user.email) return null;
-  return { id: user.id, name: user.name ?? user.email, email: user.email };
-}
+  const email = session?.user?.email;
+  if (!email) return null;
+  const allowed = await findAllowedUser(email);
+  if (!allowed) return null;
+  return { id: allowed.id, name: allowed.displayName, email: allowed.email };
+});
 
 /**
  * Returns the logged-in user, or redirects to /login.

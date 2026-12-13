@@ -7,7 +7,8 @@ import { db, schema } from "@/lib/db";
 /**
  * Looks up an active allowlisted user by email (case-insensitive).
  */
-async function findAllowedUser(email: string | null | undefined) {
+/** The active allowlist entry for an email, or null. */
+export async function findAllowedUser(email: string | null | undefined) {
   if (!email) return null;
   const [user] = await db
     .select()
