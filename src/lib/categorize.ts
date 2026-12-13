@@ -1,8 +1,8 @@
 import "server-only";
-import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { inArray, sql } from "drizzle-orm";
 import { z } from "zod";
+import { getClaude } from "@/lib/claude";
 import { db, schema } from "@/lib/db";
 import {
   categoryKey,
@@ -44,19 +44,11 @@ function cleanEmoji(value: string): string {
   return segments.length === 1 && /\p{Extended_Pictographic}/u.test(trimmed) ? trimmed : "";
 }
 
-let client: Anthropic | undefined;
-
-function getClient(): Anthropic {
-  // Reads ANTHROPIC_API_KEY from the environment.
-  client ??= new Anthropic();
-  return client;
-}
-
 /** Asks Claude for the section and emoji of each text. Throws if the request fails or is refused. */
 async function classifyWithClaude(texts: string[]): Promise<Map<string, ItemInfo>> {
   const list = texts.map((text, index) => `${index}: ${text}`).join("\n");
 
-  const response = await getClient().messages.parse({
+  const response = await getClaude().messages.parse({
     model: MODEL,
     max_tokens: 8000,
     // A simple classification: low effort keeps it fast and cheap.

@@ -76,6 +76,8 @@ export const strings = {
     autoSorting: "Sorterer…",
     autoSortError: "Automatisk sortering virker ikke lige nu. Prøv igen senere.",
     suggestions: "Forslag fra tidligere",
+    onOffer: (count: number) => (count === 1 ? "På tilbud ét sted" : `På tilbud ${count} steder`),
+    offerTag: (store: string, price: string, heading: string) => `${store}: ${heading}, ${price}`,
     addSuggestion: (text: string) => `Tilføj ${text}`,
     suggestionCount: (count: number) =>
       count === 1 ? "1 forslag. Brug pil op og ned for at vælge." : `${count} forslag. Brug pil op og ned for at vælge.`,

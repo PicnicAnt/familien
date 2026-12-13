@@ -4,6 +4,7 @@ import {
   integer,
   pgEnum,
   pgTable,
+  jsonb,
   primaryKey,
   text,
   timestamp,
@@ -118,6 +119,16 @@ export const storeSyncs = pgTable("store_syncs", {
   syncedAt: timestamp("synced_at", { withTimezone: true }),
   attemptedAt: timestamp("attempted_at", { withTimezone: true }).notNull(),
   error: text("error"),
+});
+
+/**
+ * Which current offers match a shopping-list item text (by categoryKey).
+ * Valid until offers are fetched again (matched_at older than the last sync).
+ */
+export const offerMatches = pgTable("offer_matches", {
+  key: text("key").primaryKey(),
+  offerIds: jsonb("offer_ids").$type<string[]>().notNull(),
+  matchedAt: timestamp("matched_at", { withTimezone: true }).notNull(),
 });
 
 export type AllowedUser = typeof allowedUsers.$inferSelect;

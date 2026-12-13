@@ -12,6 +12,8 @@ import {
   type ListItemDto,
 } from "@/lib/list-types";
 import { listExists, queryListItems } from "@/lib/lists";
+import { getOfferMatches } from "@/lib/offer-matching";
+import type { OfferDto } from "@/lib/stores";
 import { requireUser } from "@/lib/session";
 
 const { listItemHistory, todoItems, todoLists } = schema;
@@ -257,6 +259,23 @@ export async function autoSortItems(listId: string): Promise<AutoSortResult> {
     return { ok: true, items };
   } catch (error) {
     console.error("Auto-sort failed:", error);
+    return { ok: false };
+  }
+}
+
+export type ListOffersResult = { ok: true; offers: Record<string, OfferDto[]> } | { ok: false };
+
+/** Current offers for the open items of a shopping list, keyed by categoryKey(text). */
+export async function getListOffers(listId: string): Promise<ListOffersResult> {
+  try {
+    await requireUser();
+    const id = uuid.parse(listId);
+    if (!(await isShoppingList(id))) return { ok: true, offers: {} };
+    const open = (await queryListItems(id)).filter((item) => !item.isDone);
+    const matches = await getOfferMatches(open.map((item) => item.text));
+    return { ok: true, offers: Object.fromEntries(matches) };
+  } catch (error) {
+    console.error("Offer matching failed:", error);
     return { ok: false };
   }
 }

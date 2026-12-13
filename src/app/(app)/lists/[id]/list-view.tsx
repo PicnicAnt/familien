@@ -32,6 +32,7 @@ import {
   type ReactNode,
 } from "react";
 import { categoryKey } from "@/lib/grocery-sections";
+import { formatPrice, storeColor, storeName, type OfferDto } from "@/lib/stores";
 import {
   MAX_ITEM_LENGTH,
   newId,
@@ -46,6 +47,7 @@ import {
   autoSortItems,
   clearDoneItems,
   deleteItem,
+  getListOffers,
   reorderItems,
   setItemDone,
   updateItemText,
@@ -53,6 +55,8 @@ import {
 
 const POLL_INTERVAL_MS = 5000;
 const MAX_SUGGESTIONS = 6;
+/** Wait this long after the list changes before looking up offers. */
+const OFFER_DELAY_MS = 1200;
 
 type Props = {
   listId: string;
@@ -73,6 +77,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions }: Pro
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [activeSuggestion, setActiveSuggestion] = useState(-1);
   const suggestionsId = useId();
+  const [offers, setOffers] = useState<Record<string, OfferDto[]>>({});
 
   // Server state must not overwrite optimistic changes that are still in flight,
   // a drag in progress, or an item being edited.
@@ -90,6 +95,26 @@ export function ListView({ listId, type, initialItems, initialSuggestions }: Pro
   const openItems = items.filter((item) => !item.isDone);
   const doneItems = items.filter((item) => item.isDone);
   const matches = matchSuggestions(suggestions, draft, openItems);
+  // Look up offers again only when the set of open item texts changes.
+  const openKeys = type === "shopping" ? [...new Set(openItems.map((item) => categoryKey(item.text)))].sort().join("\n") : "";
+
+  useEffect(() => {
+    if (!openKeys) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const result = await getListOffers(listId);
+        if (!cancelled && result.ok) setOffers(result.offers);
+      } catch {
+        // Offers are a bonus: ignore failures and try again on the next change.
+      }
+    }, OFFER_DELAY_MS);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [listId, openKeys]);
+
   const suggestionsOpen = showSuggestions && matches.length > 0;
 
   const refetch = useCallback(async () => {
@@ -471,6 +496,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions }: Pro
                     {(handle) => (
                       <ItemRow
                         item={item}
+                        offers={offers[categoryKey(item.text)]}
                         handle={handle}
                         isEditing={editingId === item.id}
                         onToggle={() => toggle(item)}
@@ -624,6 +650,7 @@ function SortableRow({
 
 function ItemRow({
   item,
+  offers,
   handle,
   isEditing,
   onToggle,
@@ -633,6 +660,7 @@ function ItemRow({
   onCancelEdit,
 }: {
   item: ListItemDto;
+  offers?: OfferDto[];
   handle?: ReactNode;
   isEditing: boolean;
   onToggle: () => void;
@@ -683,22 +711,25 @@ function ItemRow({
           className="min-w-0 flex-1 rounded-lg border border-stone-300 px-2 py-1.5 text-base outline-none focus:border-stone-500"
         />
       ) : (
-        <button
-          type="button"
-          onClick={onStartEdit}
-          disabled={!onStartEdit}
-          aria-label={onStartEdit ? strings.lists.editItem(item.text) : undefined}
-          className={`min-w-0 flex-1 py-2 text-left break-words ${
-            item.isDone ? "text-stone-400 line-through" : ""
-          }`}
-        >
-          {item.text}
-          {item.emoji && (
-            <span aria-hidden className="ml-2">
-              {item.emoji}
-            </span>
-          )}
-        </button>
+        <div className="min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={onStartEdit}
+            disabled={!onStartEdit}
+            aria-label={onStartEdit ? strings.lists.editItem(item.text) : undefined}
+            className={`block w-full py-2 text-left break-words ${
+              item.isDone ? "text-stone-400 line-through" : ""
+            }`}
+          >
+            {item.text}
+            {item.emoji && (
+              <span aria-hidden className="ml-2">
+                {item.emoji}
+              </span>
+            )}
+          </button>
+          {!item.isDone && offers && offers.length > 0 && <OfferTags offers={offers} />}
+        </div>
       )}
 
       <button
@@ -711,6 +742,45 @@ function ItemRow({
           <path d="M5 5l10 10M15 5L5 15" />
         </svg>
       </button>
+    </div>
+  );
+}
+
+/** Small store/price tags under an item; tapping them shows which offer it is. */
+function OfferTags({ offers }: { offers: OfferDto[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="-mt-1 pb-2">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        aria-label={strings.lists.onOffer(offers.length)}
+        className="flex flex-wrap gap-1 text-left"
+      >
+        {offers.map((offer) => (
+          <span
+            key={offer.id}
+            className="flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900 ring-1 ring-amber-200"
+          >
+            <span aria-hidden className="size-2 rounded-full" style={{ background: storeColor(offer.storeId) }} />
+            {storeName(offer.storeId)} {formatPrice(offer.priceOre)}
+          </span>
+        ))}
+      </button>
+      {open && (
+        <ul className="mt-1.5 space-y-1 text-xs text-stone-600">
+          {offers.map((offer) => (
+            <li key={offer.id}>
+              {strings.lists.offerTag(
+                storeName(offer.storeId),
+                formatPrice(offer.priceOre),
+                [offer.heading, offer.quantity].filter(Boolean).join(", "),
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
