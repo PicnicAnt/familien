@@ -6,6 +6,7 @@ import { todayIso } from "@/lib/dates";
 import { db, schema } from "@/lib/db";
 import { getMainShoppingListId, insertItems } from "@/lib/list-mutations";
 import { findIngredients, suggestDinners, type Person } from "@/lib/meal-planner";
+import { findRecipe } from "@/lib/recipe-finder";
 import { COOKING_TIMES, emptyDay, PLAN_DAYS, type MealDayDto } from "@/lib/meal-types";
 import { getMealPlan, getRecentDishes, toDto } from "@/lib/meals";
 import { getOffers, refreshOffers } from "@/lib/offers";
@@ -33,6 +34,8 @@ async function writeDay(day: MealDayDto): Promise<MealDayDto> {
     cookingTime: day.cookingTime,
     absentMemberIds: day.absentMemberIds,
     ingredients: day.ingredients,
+    recipeUrl: day.recipe?.url ?? null,
+    recipeTitle: day.recipe?.title ?? null,
     updatedAt: new Date(),
   };
   const [row] = await db
@@ -58,7 +61,7 @@ export async function saveMealDay(
   return writeDay({
     ...day,
     ...changes,
-    ...(dishChanged ? { description: "", ingredients: [] } : {}),
+    ...(dishChanged ? { description: "", ingredients: [], recipe: null } : {}),
   });
 }
 
@@ -95,7 +98,7 @@ export async function suggestMeals(dates: string[]): Promise<SuggestResult> {
     for (const suggestion of suggestions) {
       const day = days.find((entry) => entry.date === suggestion.date);
       if (!day) continue;
-      updated.push(await writeDay({ ...day, ...suggestion }));
+      updated.push(await writeDay({ ...day, ...suggestion, recipe: null }));
     }
     return { ok: true, days: updated };
   } catch (error) {
@@ -123,6 +126,23 @@ export async function findMealIngredients(date: string): Promise<SuggestResult> 
     return { ok: true, days: [await writeDay({ ...current, ...found })] };
   } catch (error) {
     console.error("Finding ingredients failed:", error);
+    return { ok: false };
+  }
+}
+
+/** Searches the web for a recipe for the day's dish. ok with an unchanged day means none was found. */
+export async function findMealRecipe(date: string): Promise<SuggestResult> {
+  try {
+    await requireUser();
+    const day = await readDay(isoDate.parse(date));
+    if (!day.dish.trim()) return { ok: true, days: [day] };
+    const recipe = await findRecipe(day);
+    // The dish may have been changed while searching: keep only a matching result.
+    const current = await readDay(day.date);
+    if (!recipe || current.dish !== day.dish) return { ok: true, days: [current] };
+    return { ok: true, days: [await writeDay({ ...current, recipe })] };
+  } catch (error) {
+    console.error("Finding a recipe failed:", error);
     return { ok: false };
   }
 }
@@ -169,6 +189,6 @@ export async function addIngredientsToShoppingList(
 export async function clearMealDay(date: string): Promise<MealDayDto> {
   await requireUser();
   const day = await readDay(isoDate.parse(date));
-  return writeDay({ ...day, dish: "", description: "", ingredients: [] });
+  return writeDay({ ...day, dish: "", description: "", ingredients: [], recipe: null });
 }
 

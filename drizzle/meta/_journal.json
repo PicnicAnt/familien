@@ -57,6 +57,13 @@
       "when": 1797193332648,
       "tag": "0007_meal_ingredients",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797195709988,
+      "tag": "0008_meal_recipe",
+      "breakpoints": true
     }
   ]
 }

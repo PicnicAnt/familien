@@ -14,6 +14,7 @@ import {
   addIngredientsToShoppingList,
   clearMealDay,
   findMealIngredients,
+  findMealRecipe,
   saveMealDay,
   suggestMeals,
 } from "./actions";
@@ -37,6 +38,31 @@ export function MealPlanner({
     setDays((current) =>
       current.map((day) => fresh.find((entry) => entry.date === day.date) ?? day),
     );
+
+  // Recipe searches run in the background and don't block the day.
+  const [recipeSearch, setRecipeSearch] = useState<Map<string, "searching" | "notFound">>(new Map());
+
+  const setRecipeState = (date: string, state: "searching" | "notFound" | null) =>
+    setRecipeSearch((current) => {
+      const next = new Map(current);
+      if (state) next.set(date, state);
+      else next.delete(date);
+      return next;
+    });
+
+  function findRecipes(fresh: MealDayDto[]) {
+    for (const day of fresh) {
+      if (!day.dish || day.recipe) continue;
+      setRecipeState(day.date, "searching");
+      void findMealRecipe(day.date)
+        .then((result) => {
+          const found = result.ok ? result.days[0] : undefined;
+          if (found) replace([found]);
+          setRecipeState(day.date, found?.recipe ? null : "notFound");
+        })
+        .catch(() => setRecipeState(day.date, "notFound"));
+    }
+  }
 
   const setBusyDates = (dates: string[], value: boolean) =>
     setBusy((current) => {
@@ -77,6 +103,7 @@ export function MealPlanner({
         setMessage(strings.meals.suggestError);
         return null;
       }
+      findRecipes(result.days);
       return result.days;
     });
   }
@@ -92,6 +119,7 @@ export function MealPlanner({
           setMessage(strings.meals.findIngredientsError);
           return null;
         }
+        findRecipes(result.days);
         return result.days;
       } finally {
         setFinding(null);
@@ -140,6 +168,8 @@ export function MealPlanner({
               onChange={(patch) => update(day.date, patch)}
               onSuggest={() => suggest([day.date])}
               isFinding={finding === day.date}
+              recipeSearch={recipeSearch.get(day.date) ?? null}
+              onFindRecipe={() => findRecipes([day])}
               onFindIngredients={() => findIngredients(day.date)}
               onClear={() => void run([day.date], async () => [await clearMealDay(day.date)])}
               onAddToList={(names) =>
@@ -172,6 +202,8 @@ function DayCard({
   onChange,
   onSuggest,
   isFinding,
+  recipeSearch,
+  onFindRecipe,
   onFindIngredients,
   onClear,
   onAddToList,
@@ -184,6 +216,8 @@ function DayCard({
   onChange: (patch: Parameters<typeof saveMealDay>[1]) => void;
   onSuggest: () => void;
   isFinding: boolean;
+  recipeSearch: "searching" | "notFound" | null;
+  onFindRecipe: () => void;
   onFindIngredients: () => void;
   onClear: () => void;
   onAddToList: (names: string[]) => void;
@@ -281,6 +315,16 @@ function DayCard({
 
           {day.description && <p className="text-sm text-stone-600">{day.description}</p>}
 
+          {day.dish && (
+            <RecipeLine
+              recipe={day.recipe}
+              dish={day.dish}
+              search={recipeSearch}
+              disabled={isBusy}
+              onFind={onFindRecipe}
+            />
+          )}
+
           {day.ingredients.length > 0 && (
             <IngredientList
               key={day.ingredients.map((item) => `${item.name}:${item.onList}`).join("|")}
@@ -325,6 +369,81 @@ function DayCard({
         </>
       )}
     </section>
+  );
+}
+
+/** The recipe link, or a way to find one. */
+function RecipeLine({
+  recipe,
+  dish,
+  search,
+  disabled,
+  onFind,
+}: {
+  recipe: MealDayDto["recipe"];
+  dish: string;
+  search: "searching" | "notFound" | null;
+  disabled: boolean;
+  onFind: () => void;
+}) {
+  const t = strings.meals;
+  if (recipe) {
+    const site = new URL(recipe.url).hostname.replace(/^www\./, "");
+    return (
+      <p className="flex items-center gap-2 text-sm">
+        <BookIcon />
+        <a
+          href={recipe.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="min-w-0 font-medium text-stone-900 underline decoration-stone-300 underline-offset-2 hover:decoration-stone-900"
+        >
+          {recipe.title}
+          <span className="sr-only"> {t.opensInNewTab}</span>
+        </a>
+        <span className="shrink-0 text-xs text-stone-500">{site}</span>
+      </p>
+    );
+  }
+  if (search === "searching") {
+    return (
+      <p role="status" className="flex animate-pulse items-center gap-2 text-sm text-stone-500">
+        <BookIcon />
+        {t.findingRecipe}
+      </p>
+    );
+  }
+  return (
+    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+      <BookIcon />
+      {search === "notFound" && <span className="text-stone-500">{t.noRecipe}</span>}
+      <button
+        type="button"
+        onClick={onFind}
+        disabled={disabled}
+        className="font-medium text-stone-700 underline decoration-stone-300 underline-offset-2 hover:decoration-stone-900 disabled:opacity-50"
+      >
+        {search === "notFound" ? t.findRecipeAgain : t.findRecipe}
+      </button>
+      {search === "notFound" && (
+        <a
+          href={`https://www.google.com/search?q=${encodeURIComponent(`opskrift ${dish}`)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-stone-500 underline decoration-stone-300 underline-offset-2"
+        >
+          {t.searchYourself}
+        </a>
+      )}
+    </p>
+  );
+}
+
+function BookIcon() {
+  return (
+    <svg aria-hidden viewBox="0 0 20 20" className="size-4 shrink-0 fill-none stroke-stone-500 stroke-[1.6]">
+      <path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H16v12H5.5A1.5 1.5 0 0 0 4 16.5v-12ZM4 16.5A1.5 1.5 0 0 0 5.5 18H16" />
+    </svg>
   );
 }
 

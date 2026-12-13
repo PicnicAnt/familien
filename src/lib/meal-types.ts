@@ -35,6 +35,7 @@ export type MealDayDto = {
   /** Family members who are not home for dinner. Empty = everyone is home. */
   absentMemberIds: string[];
   ingredients: MealIngredient[];
+  recipe: { url: string; title: string } | null;
 };
 
 /** How many days the planner shows, starting today. */
@@ -48,5 +49,6 @@ export function emptyDay(date: string): MealDayDto {
     cookingTime: "normal",
     absentMemberIds: [],
     ingredients: [],
+    recipe: null,
   };
 }

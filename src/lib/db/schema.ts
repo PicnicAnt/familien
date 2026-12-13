@@ -146,6 +146,9 @@ export const mealPlanDays = pgTable("meal_plan_days", {
   cookingTime: text("cooking_time").notNull().default("normal"),
   /** Who is NOT home, so new family members count as home by default. */
   absentMemberIds: jsonb("absent_member_ids").$type<string[]>().notNull().default([]),
+  /** A recipe found on the web for the dish (only URLs from real search results). */
+  recipeUrl: text("recipe_url"),
+  recipeTitle: text("recipe_title"),
   /** MealIngredient[] (see src/lib/meal-types.ts): name, matching offer, whether it's on the list. */
   ingredients: jsonb("ingredients")
     .$type<
