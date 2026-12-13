@@ -61,7 +61,7 @@ Next.js on Vercel
 - Share the family calendar with the service account's email ("See all event details").
 - Vercel and GitHub accounts; add Neon from the Vercel Marketplace.
 
-**Phase 1 – Skeleton**
+**Phase 1 – Skeleton** (done, except connecting Vercel)
 - Next.js, Tailwind, Drizzle with migrations, seed data (allowed emails, family members)
 - Auth.js with the allowlist and route protection
 - Danish layout and navigation
@@ -70,8 +70,11 @@ Next.js on Vercel
 **Phase 2 – Calendar**
 - "Kommende begivenheder" view, grouped by day
 
-**Phase 3 – Lists**
-- Shopping and todo lists: add, tick off, delete, reorder, clear completed
+**Phase 3 – Lists** (done)
+- Shopping and todo lists: add, tick off, edit, delete, drag to reorder, clear completed
+- Create, rename and delete lists
+- Adding an item that was ticked off puts it back; duplicates are skipped; pasting several lines adds one item per line
+- Changes from the other phone appear within 5 seconds (polling while the page is visible)
 - Phone-first quick add
 
 **Phase 4 – Polish**

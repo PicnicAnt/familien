@@ -1,0 +1,536 @@
+"use client";
+
+import {
+  closestCenter,
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type Announcements,
+  type DragEndEvent,
+  type UniqueIdentifier,
+} from "@dnd-kit/core";
+import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { useRouter } from "next/navigation";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type ReactNode,
+} from "react";
+import {
+  MAX_ITEM_LENGTH,
+  newId,
+  splitItemText,
+  type ListItemDto,
+  type ListType,
+} from "@/lib/list-types";
+import { strings } from "@/lib/strings";
+import {
+  addItems,
+  clearDoneItems,
+  deleteItem,
+  reorderItems,
+  setItemDone,
+  updateItemText,
+} from "../actions";
+
+const POLL_INTERVAL_MS = 5000;
+
+type Props = {
+  listId: string;
+  type: ListType;
+  initialItems: ListItemDto[];
+};
+
+export function ListView({ listId, type, initialItems }: Props) {
+  const router = useRouter();
+  const [items, setItems] = useState(initialItems);
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [showDone, setShowDone] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+
+  // Server state must not overwrite optimistic changes that are still in flight,
+  // a drag in progress, or an item being edited.
+  const pendingRef = useRef(0);
+  const versionRef = useRef(0);
+  const draggingRef = useRef(false);
+  const editingRef = useRef(false);
+  const isBusy = () => draggingRef.current || editingRef.current;
+
+  function startEditing(id: string | null) {
+    editingRef.current = id !== null;
+    setEditingId(id);
+  }
+
+  const openItems = items.filter((item) => !item.isDone);
+  const doneItems = items.filter((item) => item.isDone);
+
+  const refetch = useCallback(async () => {
+    const startedAt = versionRef.current;
+    try {
+      const response = await fetch(`/api/lists/${listId}/items`, { cache: "no-store" });
+      if (response.status === 401) {
+        router.replace("/login");
+        return;
+      }
+      if (response.status === 404) {
+        setError(strings.lists.listGone);
+        router.replace("/lists");
+        return;
+      }
+      if (!response.ok) return;
+      const data = (await response.json()) as { items: ListItemDto[] };
+      if (versionRef.current === startedAt && pendingRef.current === 0 && !isBusy()) {
+        setItems(data.items);
+      }
+    } catch {
+      // Offline or server asleep: try again on the next tick.
+    }
+  }, [listId, router]);
+
+  // Light polling while the page is visible, plus an immediate refresh when it comes back.
+  useEffect(() => {
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const start = () => {
+      clearInterval(timer);
+      timer = setInterval(refetch, POLL_INTERVAL_MS);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void refetch();
+        start();
+      } else {
+        clearInterval(timer);
+      }
+    };
+    start();
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("focus", refetch);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("focus", refetch);
+    };
+  }, [refetch]);
+
+  /** Applies a change locally right away, then saves it and takes the server's version. */
+  async function mutate(
+    optimistic: (current: ListItemDto[]) => ListItemDto[],
+    save: () => Promise<ListItemDto[]>,
+  ) {
+    setError(null);
+    setItems(optimistic);
+    versionRef.current++;
+    pendingRef.current++;
+    try {
+      const fresh = await save();
+      pendingRef.current--;
+      if (pendingRef.current === 0 && !isBusy()) setItems(fresh);
+    } catch {
+      pendingRef.current--;
+      setError(strings.lists.syncError);
+      await refetch();
+    }
+  }
+
+  function add(texts: string[]) {
+    if (texts.length === 0) return;
+    const newItems = texts.map((text) => ({ id: newId(), text }));
+    void mutate(
+      (current) => {
+        const known = new Map(current.map((item) => [item.text.toLocaleLowerCase("da-DK"), item]));
+        let next = Math.max(-1, ...current.map((item) => item.sortOrder)) + 1;
+        let result = [...current];
+        for (const item of newItems) {
+          const match = known.get(item.text.toLocaleLowerCase("da-DK"));
+          if (match && !match.isDone) continue;
+          if (match) {
+            result = result.map((existing) =>
+              existing.id === match.id ? { ...existing, isDone: false, sortOrder: next++ } : existing,
+            );
+          } else {
+            result.push({ ...item, isDone: false, sortOrder: next++ });
+          }
+        }
+        return sortItems(result);
+      },
+      () => addItems(listId, newItems),
+    );
+  }
+
+  function submitDraft() {
+    add(splitItemText(draft));
+    setDraft("");
+  }
+
+  function onPaste(event: ClipboardEvent<HTMLInputElement>) {
+    const text = event.clipboardData.getData("text");
+    if (/\r?\n/.test(text.trim())) {
+      // Pasting several lines adds one item per line.
+      event.preventDefault();
+      add(splitItemText(text));
+    }
+  }
+
+  function toggle(item: ListItemDto) {
+    const isDone = !item.isDone;
+    void mutate(
+      (current) =>
+        sortItems(
+          current.map((existing) =>
+            existing.id === item.id
+              ? {
+                  ...existing,
+                  isDone,
+                  sortOrder: isDone
+                    ? existing.sortOrder
+                    : Math.max(-1, ...current.map((i) => i.sortOrder)) + 1,
+                }
+              : existing,
+          ),
+        ),
+      () => setItemDone(listId, item.id, isDone),
+    );
+  }
+
+  function remove(item: ListItemDto) {
+    void mutate(
+      (current) => current.filter((existing) => existing.id !== item.id),
+      () => deleteItem(listId, item.id),
+    );
+  }
+
+  function rename(item: ListItemDto, text: string) {
+    startEditing(null);
+    const value = text.trim();
+    if (!value || value === item.text) return;
+    void mutate(
+      (current) =>
+        current.map((existing) => (existing.id === item.id ? { ...existing, text: value } : existing)),
+      () => updateItemText(listId, item.id, value),
+    );
+  }
+
+  function clearDone() {
+    void mutate(
+      (current) => current.filter((item) => !item.isDone),
+      () => clearDoneItems(listId),
+    );
+  }
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+
+  const textOf = (id: UniqueIdentifier) =>
+    items.find((item) => item.id === id)?.text ?? "";
+  const positionOf = (id: UniqueIdentifier) =>
+    openItems.findIndex((item) => item.id === id) + 1;
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => strings.lists.dragStart(textOf(active.id)),
+    onDragOver: ({ active, over }) =>
+      over ? strings.lists.dragOver(textOf(active.id), positionOf(over.id)) : undefined,
+    onDragEnd: ({ active, over }) =>
+      over ? strings.lists.dragEnd(textOf(active.id), positionOf(over.id)) : undefined,
+    onDragCancel: ({ active }) => strings.lists.dragCancel(textOf(active.id)),
+  };
+
+  function onDragEnd(event: DragEndEvent) {
+    draggingRef.current = false;
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const from = openItems.findIndex((item) => item.id === active.id);
+    const to = openItems.findIndex((item) => item.id === over.id);
+    if (from < 0 || to < 0) return;
+
+    const reordered = arrayMove(openItems, from, to).map((item, index) => ({
+      ...item,
+      sortOrder: index,
+    }));
+    void mutate(
+      (current) => [...reordered, ...current.filter((item) => item.isDone)],
+      () => reorderItems(listId, reordered.map((item) => item.id)),
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <form
+        className="flex gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          submitDraft();
+        }}
+      >
+        <input
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onPaste={onPaste}
+          maxLength={MAX_ITEM_LENGTH}
+          placeholder={strings.lists.addPlaceholder[type]}
+          enterKeyHint="done"
+          autoComplete="off"
+          aria-label={strings.lists.addPlaceholder[type]}
+          className="min-w-0 flex-1 rounded-xl border border-stone-300 bg-white px-4 py-3 text-base outline-none focus:border-stone-500 focus:ring-2 focus:ring-stone-200"
+        />
+        <button
+          type="submit"
+          disabled={!draft.trim()}
+          className="rounded-xl bg-stone-900 px-4 py-3 font-medium text-white disabled:opacity-40"
+        >
+          {strings.lists.addButton}
+        </button>
+      </form>
+
+      {error && (
+        <p role="alert" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          {error}
+        </p>
+      )}
+
+      <div className="rounded-2xl bg-white shadow-sm ring-1 ring-stone-200">
+        {openItems.length === 0 ? (
+          <p className="px-5 py-6 text-sm text-stone-500">{strings.lists.emptyOpen[type]}</p>
+        ) : (
+          <DndContext
+            // A fixed id keeps server and client markup identical (avoids a hydration mismatch).
+            id={`list-${listId}`}
+            accessibility={{
+              announcements,
+              screenReaderInstructions: { draggable: strings.lists.dragInstructions },
+            }}
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            modifiers={[restrictToVerticalAxis, restrictToParentElement]}
+            onDragStart={() => {
+              draggingRef.current = true;
+            }}
+            onDragCancel={() => {
+              draggingRef.current = false;
+            }}
+            onDragEnd={onDragEnd}
+          >
+            <SortableContext items={openItems} strategy={verticalListSortingStrategy}>
+              <ul className="divide-y divide-stone-100">
+                {openItems.map((item) => (
+                  <SortableRow key={item.id} id={item.id} label={strings.lists.moveItem(item.text)}>
+                    {(handle) => (
+                      <ItemRow
+                        item={item}
+                        handle={handle}
+                        isEditing={editingId === item.id}
+                        onToggle={() => toggle(item)}
+                        onDelete={() => remove(item)}
+                        onStartEdit={() => startEditing(item.id)}
+                        onSaveEdit={(text) => rename(item, text)}
+                        onCancelEdit={() => startEditing(null)}
+                      />
+                    )}
+                  </SortableRow>
+                ))}
+              </ul>
+            </SortableContext>
+          </DndContext>
+        )}
+      </div>
+
+      {doneItems.length > 0 && (
+        <section className="rounded-2xl bg-white/60 ring-1 ring-stone-200">
+          <div className="flex items-center justify-between gap-2 px-5 py-3">
+            <button
+              type="button"
+              onClick={() => setShowDone((value) => !value)}
+              aria-expanded={showDone}
+              className="flex items-center gap-2 text-sm font-medium text-stone-600"
+            >
+              <span aria-hidden className={`transition ${showDone ? "rotate-90" : ""}`}>
+                ›
+              </span>
+              {strings.lists.doneSection(doneItems.length)}
+            </button>
+            <button
+              type="button"
+              onClick={clearDone}
+              className="rounded-lg px-2 py-1 text-sm text-stone-500 hover:bg-stone-100 hover:text-stone-900"
+            >
+              {strings.lists.clearDone}
+            </button>
+          </div>
+          {showDone && (
+            <ul className="divide-y divide-stone-100 border-t border-stone-100">
+              {doneItems.map((item) => (
+                <li key={item.id}>
+                  <ItemRow
+                    item={item}
+                    isEditing={false}
+                    onToggle={() => toggle(item)}
+                    onDelete={() => remove(item)}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+
+function sortItems(items: ListItemDto[]): ListItemDto[] {
+  const open = items.filter((item) => !item.isDone).sort((a, b) => a.sortOrder - b.sortOrder);
+  const done = items.filter((item) => item.isDone);
+  return [...open, ...done];
+}
+
+/** A sortable row. Only its drag handle starts a drag, so the list still scrolls on phones. */
+function SortableRow({
+  id,
+  label,
+  children,
+}: {
+  id: string;
+  label: string;
+  children: (handle: ReactNode) => ReactNode;
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id });
+
+  const handle = (
+    <button
+      type="button"
+      ref={setActivatorNodeRef}
+      {...attributes}
+      {...listeners}
+      aria-label={label}
+      className="flex size-10 shrink-0 cursor-grab touch-none items-center justify-center text-stone-300 hover:text-stone-500 active:cursor-grabbing"
+    >
+      <svg aria-hidden viewBox="0 0 20 20" className="size-4 fill-current">
+        <circle cx="7" cy="5" r="1.5" />
+        <circle cx="13" cy="5" r="1.5" />
+        <circle cx="7" cy="10" r="1.5" />
+        <circle cx="13" cy="10" r="1.5" />
+        <circle cx="7" cy="15" r="1.5" />
+        <circle cx="13" cy="15" r="1.5" />
+      </svg>
+    </button>
+  );
+
+  return (
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={isDragging ? "relative z-10 rounded-xl bg-white shadow-lg" : undefined}
+    >
+      {children(handle)}
+    </li>
+  );
+}
+
+function ItemRow({
+  item,
+  handle,
+  isEditing,
+  onToggle,
+  onDelete,
+  onStartEdit,
+  onSaveEdit,
+  onCancelEdit,
+}: {
+  item: ListItemDto;
+  handle?: ReactNode;
+  isEditing: boolean;
+  onToggle: () => void;
+  onDelete: () => void;
+  onStartEdit?: () => void;
+  onSaveEdit?: (text: string) => void;
+  onCancelEdit?: () => void;
+}) {
+  return (
+    <div className="flex min-h-12 items-center gap-1 pr-2 pl-1">
+      {handle ?? (
+        <span className="size-10 shrink-0" />
+      )}
+
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={item.isDone}
+        aria-label={item.isDone ? strings.lists.markOpen(item.text) : strings.lists.markDone(item.text)}
+        onClick={onToggle}
+        className="flex size-10 shrink-0 items-center justify-center"
+      >
+        <span
+          className={`flex size-6 items-center justify-center rounded-full border-2 transition ${
+            item.isDone ? "border-emerald-600 bg-emerald-600 text-white" : "border-stone-300"
+          }`}
+        >
+          {item.isDone && (
+            <svg aria-hidden viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-[3]">
+              <path d="M5 10.5l3.5 3.5L15 7" />
+            </svg>
+          )}
+        </span>
+      </button>
+
+      {isEditing ? (
+        <input
+          autoFocus
+          defaultValue={item.text}
+          maxLength={MAX_ITEM_LENGTH}
+          enterKeyHint="done"
+          aria-label={strings.lists.editItem(item.text)}
+          onBlur={(event) => onSaveEdit?.(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.currentTarget.blur();
+            if (event.key === "Escape") onCancelEdit?.();
+          }}
+          className="min-w-0 flex-1 rounded-lg border border-stone-300 px-2 py-1.5 text-base outline-none focus:border-stone-500"
+        />
+      ) : (
+        <button
+          type="button"
+          onClick={onStartEdit}
+          disabled={!onStartEdit}
+          aria-label={onStartEdit ? strings.lists.editItem(item.text) : undefined}
+          className={`min-w-0 flex-1 py-2 text-left break-words ${
+            item.isDone ? "text-stone-400 line-through" : ""
+          }`}
+        >
+          {item.text}
+        </button>
+      )}
+
+      <button
+        type="button"
+        onClick={onDelete}
+        aria-label={strings.lists.deleteItem(item.text)}
+        className="flex size-10 shrink-0 items-center justify-center rounded-lg text-stone-300 hover:bg-stone-100 hover:text-red-600"
+      >
+        <svg aria-hidden viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-2">
+          <path d="M5 5l10 10M15 5L5 15" />
+        </svg>
+      </button>
+    </div>
+  );
+}

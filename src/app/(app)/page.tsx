@@ -2,14 +2,14 @@ import Link from "next/link";
 import { Card } from "@/components/card";
 import { formatFullDate } from "@/lib/dates";
 import { getFamilyMembers } from "@/lib/family";
-import { getListsOfType } from "@/lib/lists";
+import { getShoppingOverview } from "@/lib/lists";
 import { requireUser } from "@/lib/session";
 import { strings } from "@/lib/strings";
 
 export default async function OverviewPage() {
   const user = await requireUser();
   const [shoppingLists, family] = await Promise.all([
-    getListsOfType("shopping"),
+    getShoppingOverview(),
     getFamilyMembers(),
   ]);
   const firstName = user.name.split(" ")[0];
@@ -43,12 +43,20 @@ export default async function OverviewPage() {
               <li key={list.id}>
                 <Link
                   href={`/lists/${list.id}`}
-                  className="flex items-center justify-between rounded-xl bg-stone-50 px-4 py-3 hover:bg-stone-100"
+                  className="block rounded-xl bg-stone-50 px-4 py-3 hover:bg-stone-100"
                 >
-                  <span className="font-medium">{list.name}</span>
-                  <span className="text-sm text-stone-500">
-                    {strings.overview.openItems(list.openCount)}
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="font-medium">{list.name}</span>
+                    <span className="text-sm text-stone-500">
+                      {strings.overview.openItems(list.openCount)}
+                    </span>
                   </span>
+                  {list.preview.length > 0 && (
+                    <span className="mt-1 block truncate text-sm text-stone-600">
+                      {list.preview.map((item) => item.text).join(", ")}
+                      {list.openCount > list.preview.length && " …"}
+                    </span>
+                  )}
                 </Link>
               </li>
             ))}
