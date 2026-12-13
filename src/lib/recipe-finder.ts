@@ -6,10 +6,12 @@ import type {
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { getClaude } from "@/lib/claude";
-import { COOKING_MINUTES, type MealDayDto } from "@/lib/meal-types";
+import { describeOffers, toIngredients } from "@/lib/meal-planner";
+import { COOKING_MINUTES, type MealDayDto, type MealIngredient } from "@/lib/meal-types";
+import type { OfferDto } from "@/lib/stores";
 
 const MODEL = "claude-opus-5-5";
-/** A server-side search turn can pause; continue it at most this many times. */
+/** A server-side search/fetch turn can pause; continue it at most this many times. */
 const MAX_CONTINUATIONS = 3;
 
 const RecipeSchema = z.object({
@@ -17,23 +19,43 @@ const RecipeSchema = z.object({
   url: z.string().nullable(),
   /** The recipe's title, e.g. "Spaghetti med kødsovs". */
   title: z.string(),
+  /** What to buy, read from the recipe page. Empty if the page couldn't be read. */
+  ingredients: z.array(
+    z.object({
+      name: z.string(),
+      amount: z.string().nullable(),
+      offerIndex: z.number().int().nullable(),
+    }),
+  ),
 });
 
-const SYSTEM_PROMPT = `Du finder én god opskrift på nettet til en ret, som en dansk familie skal have til aftensmad.
+const SYSTEM_PROMPT = `Du finder én god opskrift på nettet til en ret, som en dansk familie skal have til aftensmad, og læser ingredienserne fra den.
 
-- Søg efter opskriften. Foretræk danske opskriftssider (fx valdemarsro.dk, arla.dk, madensverden.dk, dk-kogebogen.dk, alt.dk, nemlig.com) og opskrifter på dansk.
-- Vælg en opskrift, der passer til retten og beskrivelsen (samme hovedingredienser og eventuelle variationer) og kan nås på den tid, der er til rådighed.
-- Vælg en side med selve opskriften, ikke en samleside, en søgeside eller en video.
-- url: kopiér adressen nøjagtigt fra et søgeresultat. Find aldrig selv på en adresse. Brug null, hvis du ikke fandt en passende opskrift.
-- title: opskriftens titel, kort.`;
+1. Søg efter opskriften med web_search. Foretræk danske opskriftssider (fx valdemarsro.dk, arla.dk, madensverden.dk, dk-kogebogen.dk, alt.dk, nemlig.com) og opskrifter på dansk.
+   Vælg en opskrift, der passer til retten og beskrivelsen (samme hovedingredienser og eventuelle variationer) og kan nås på den tid, der er til rådighed.
+   Vælg en side med selve opskriften, ikke en samleside, en søgeside eller en video.
+2. Hent den valgte side med web_fetch og læs ingredienslisten. Kan siden ikke hentes, eller har den ingen ingrediensliste, så vælg en anden opskrift.
+
+Svar:
+- url: kopiér adressen nøjagtigt fra søgeresultatet. Find aldrig selv på en adresse. Brug null, hvis du ikke fandt en passende opskrift.
+- title: opskriftens titel, kort.
+- ingredients: opskriftens ingredienser, som de skal købes:
+  name: skrevet som på en indkøbsliste, uden mængde (fx "hakket oksekød", "hakkede tomater", "spaghetti").
+  amount: mængden fra opskriften (fx "500 g", "2 dåser", "1 stk."), eller null.
+  Udelad basisvarer som salt, peber, olie, smør, mel, sukker og vand.
+  Følger familien en variation fra beskrivelsen (fx en anden slags kød), så skriv ingrediensen efter variationen.
+  offerIndex: index-nummeret på det tilbud, ingrediensen kan købes på (det billigste passende, gerne i samme butik som de andre tilbud), eller null, hvis ingen tilbud passer. Et tilbud passer kun, hvis det er den samme slags vare.`;
 
 export type Recipe = { url: string; title: string };
+export type RecipeResult = { recipe: Recipe; ingredients: MealIngredient[] | null };
 
 /**
- * Searches the web for a recipe for the day's dish. Returns null if none was found.
- * Only URLs that appeared in the search results are accepted, so a made-up link can't slip through.
+ * Searches the web for a recipe for the day's dish and reads its ingredients, tied to this
+ * week's offers. Returns null if no recipe was found. Only URLs that appeared in the search
+ * results are accepted, so a made-up link can't slip through; ingredients are only used when
+ * that page was actually fetched.
  */
-export async function findRecipe(day: MealDayDto): Promise<Recipe | null> {
+export async function findRecipe(day: MealDayDto, offers: OfferDto[]): Promise<RecipeResult | null> {
   const time =
     day.cookingTime === "long"
       ? "god tid"
@@ -41,21 +63,19 @@ export async function findRecipe(day: MealDayDto): Promise<Recipe | null> {
   const request = [
     `Ret: ${day.dish}`,
     day.description ? `Beskrivelse: ${day.description}` : null,
-    day.ingredients.length > 0
-      ? `Planlagte ingredienser: ${day.ingredients.map((item) => item.name).join(", ")}`
-      : null,
     `Tid: ${time}`,
   ]
     .filter(Boolean)
     .join("\n");
 
   const messages: BetaMessageParam[] = [{ role: "user", content: request }];
-  const seenUrls = new Map<string, string>();
+  const searched = new Map<string, string>();
+  const fetched = new Set<string>();
 
   for (let attempt = 0; attempt <= MAX_CONTINUATIONS; attempt++) {
     const response = await getClaude().beta.messages.parse({
       model: MODEL,
-      max_tokens: 8000,
+      max_tokens: 16000,
       // If a safety classifier declines, the API retries on a suitable fallback model.
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
@@ -67,12 +87,21 @@ export async function findRecipe(day: MealDayDto): Promise<Recipe | null> {
           max_uses: 4,
           user_location: { type: "approximate", country: "DK" },
         },
+        { type: "web_fetch_20260318", name: "web_fetch", max_uses: 3, max_content_tokens: 20000 },
       ],
-      system: SYSTEM_PROMPT,
+      system: [
+        { type: "text", text: SYSTEM_PROMPT },
+        // Same offers for every call this week: cache them.
+        {
+          type: "text",
+          text: `Ugens tilbud:\n${describeOffers(offers)}`,
+          cache_control: { type: "ephemeral" },
+        },
+      ],
       messages,
     });
 
-    collectResultUrls(response.content, seenUrls);
+    collectUrls(response.content, searched, fetched);
 
     if (response.stop_reason === "pause_turn") {
       messages.push({ role: "assistant", content: response.content });
@@ -83,19 +112,32 @@ export async function findRecipe(day: MealDayDto): Promise<Recipe | null> {
     const chosen = response.parsed_output;
     if (!chosen?.url) return null;
     const url = normalizeUrl(chosen.url);
-    if (!url || !seenUrls.has(url)) return null;
-    return { url: chosen.url.trim(), title: (chosen.title.trim() || seenUrls.get(url)!).slice(0, 200) };
+    if (!url || !(searched.has(url) || fetched.has(url))) return null;
+
+    const ingredients = fetched.has(url) ? toIngredients(chosen.ingredients, offers) : [];
+    return {
+      recipe: {
+        url: chosen.url.trim(),
+        title: (chosen.title.trim() || searched.get(url) || chosen.url).slice(0, 200),
+      },
+      ingredients: ingredients.length > 0 ? ingredients : null,
+    };
   }
   return null;
 }
 
-/** Remembers every URL the web search returned, with its page title. */
-function collectResultUrls(content: BetaContentBlock[], seen: Map<string, string>) {
+/** Remembers the URLs the web search returned (with titles) and the pages that were fetched. */
+function collectUrls(content: BetaContentBlock[], searched: Map<string, string>, fetched: Set<string>) {
   for (const block of content) {
-    if (block.type !== "web_search_tool_result" || !Array.isArray(block.content)) continue;
-    for (const result of block.content) {
-      const url = normalizeUrl(result.url);
-      if (url) seen.set(url, result.title);
+    if (block.type === "web_search_tool_result" && Array.isArray(block.content)) {
+      for (const result of block.content) {
+        const url = normalizeUrl(result.url);
+        if (url) searched.set(url, result.title);
+      }
+    }
+    if (block.type === "web_fetch_tool_result" && block.content.type === "web_fetch_result") {
+      const url = normalizeUrl(block.content.url);
+      if (url) fetched.add(url);
     }
   }
 }

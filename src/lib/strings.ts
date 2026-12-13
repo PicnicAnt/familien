@@ -92,7 +92,7 @@ export const strings = {
     findIngredients: "Find ingredienser",
     findRecipe: "Find opskrift",
     findRecipeAgain: "Prøv igen",
-    findingRecipe: "Finder en opskrift…",
+    findingRecipe: "Finder en opskrift og læser ingredienserne…",
     noRecipe: "Fandt ingen opskrift.",
     searchYourself: "Søg selv",
     opensInNewTab: "(åbner i en ny fane)",

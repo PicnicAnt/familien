@@ -21,6 +21,8 @@ export type MealOffer = {
 /** Something to buy for a dish, with the offer it can be bought on (if any). */
 export type MealIngredient = {
   name: string;
+  /** How much the recipe uses, e.g. "500 g" (only for ingredients read from a recipe). */
+  amount?: string | null;
   offer: MealOffer | null;
   /** Already put on the shopping list from this day. */
   onList: boolean;

@@ -7,7 +7,7 @@ import { db, schema } from "@/lib/db";
 import { getMainShoppingListId, insertItems } from "@/lib/list-mutations";
 import { findIngredients, suggestDinners, type Person } from "@/lib/meal-planner";
 import { findRecipe } from "@/lib/recipe-finder";
-import { COOKING_TIMES, emptyDay, PLAN_DAYS, type MealDayDto } from "@/lib/meal-types";
+import { COOKING_TIMES, emptyDay, PLAN_DAYS, type MealDayDto, type MealIngredient } from "@/lib/meal-types";
 import { getMealPlan, getRecentDishes, toDto } from "@/lib/meals";
 import { getOffers, refreshOffers } from "@/lib/offers";
 import { requireUser } from "@/lib/session";
@@ -130,21 +130,48 @@ export async function findMealIngredients(date: string): Promise<SuggestResult> 
   }
 }
 
-/** Searches the web for a recipe for the day's dish. ok with an unchanged day means none was found. */
+/**
+ * Searches the web for a recipe for the day's dish and replaces the ingredients with the
+ * recipe's own (with amounts and offers). ok with an unchanged day means none was found.
+ */
 export async function findMealRecipe(date: string): Promise<SuggestResult> {
   try {
     await requireUser();
     const day = await readDay(isoDate.parse(date));
     if (!day.dish.trim()) return { ok: true, days: [day] };
-    const recipe = await findRecipe(day);
+    await refreshOffers();
+    const found = await findRecipe(day, await getOffers());
     // The dish may have been changed while searching: keep only a matching result.
     const current = await readDay(day.date);
-    if (!recipe || current.dish !== day.dish) return { ok: true, days: [current] };
-    return { ok: true, days: [await writeDay({ ...current, recipe })] };
+    if (!found || current.dish !== day.dish) return { ok: true, days: [current] };
+    return {
+      ok: true,
+      days: [
+        await writeDay({
+          ...current,
+          recipe: found.recipe,
+          ingredients: found.ingredients
+            ? mergeIngredients(current.ingredients, found.ingredients)
+            : current.ingredients,
+        }),
+      ],
+    };
   } catch (error) {
     console.error("Finding a recipe failed:", error);
     return { ok: false };
   }
+}
+
+/**
+ * The recipe's ingredients, keeping what was already put on the shopping list: those stay
+ * marked "på listen" (or are kept at the end if the recipe doesn't use them).
+ */
+function mergeIngredients(current: MealIngredient[], fromRecipe: MealIngredient[]): MealIngredient[] {
+  const key = (name: string) => name.toLocaleLowerCase("da-DK");
+  const onList = new Set(current.filter((item) => item.onList).map((item) => key(item.name)));
+  const merged = fromRecipe.map((item) => ({ ...item, onList: onList.has(key(item.name)) }));
+  const used = new Set(merged.map((item) => key(item.name)));
+  return [...merged, ...current.filter((item) => item.onList && !used.has(key(item.name)))];
 }
 
 function toPeople(members: (typeof familyMembers.$inferSelect)[]): Person[] {

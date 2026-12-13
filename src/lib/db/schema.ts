@@ -154,6 +154,7 @@ export const mealPlanDays = pgTable("meal_plan_days", {
     .$type<
       {
         name: string;
+        amount?: string | null;
         offer: { storeId: string; heading: string; quantity: string | null; priceOre: number } | null;
         onList: boolean;
       }[]

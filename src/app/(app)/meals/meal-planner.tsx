@@ -515,6 +515,7 @@ function IngredientList({
               />
               <label htmlFor={inputId} className="min-w-0 flex-1 text-sm">
                 <span className={item.onList ? "text-stone-400" : "text-stone-800"}>{item.name}</span>
+                {item.amount && <span className="ml-1.5 text-xs text-stone-500">{item.amount}</span>}
                 {item.onList && (
                   <span className="ml-2 text-xs text-emerald-700">{strings.meals.onList}</span>
                 )}

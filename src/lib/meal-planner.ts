@@ -185,24 +185,30 @@ export async function findIngredients({
 
 /** The same system prompt for suggestions and ingredient lookups, so the offers stay cached. */
 function systemBlocks(people: Person[], offers: OfferDto[]) {
-  const offerLines = offers.map(
-    (offer, index) =>
-      `${index}: ${offer.heading}${offer.quantity ? ` (${offer.quantity})` : ""} – ${storeName(offer.storeId)}, ${formatPrice(offer.priceOre)}, ${offer.runFrom.slice(0, 10)} til ${offer.runTill.slice(0, 10)}`,
-  );
   return [
     { type: "text" as const, text: SYSTEM_PROMPT },
     { type: "text" as const, text: `Familien:\n${describePeople(people)}` },
     // Same offers for every call this week: cache them.
     {
       type: "text" as const,
-      text: `Ugens tilbud:\n${offerLines.join("\n")}`,
+      text: `Ugens tilbud:\n${describeOffers(offers)}`,
       cache_control: { type: "ephemeral" as const },
     },
   ];
 }
 
-function toIngredients(
-  items: { name: string; offerIndex: number | null }[],
+/** One line per offer, numbered, for prompts that tie ingredients to offers. */
+export function describeOffers(offers: OfferDto[]): string {
+  return offers
+    .map(
+      (offer, index) =>
+        `${index}: ${offer.heading}${offer.quantity ? ` (${offer.quantity})` : ""} – ${storeName(offer.storeId)}, ${formatPrice(offer.priceOre)}, ${offer.runFrom.slice(0, 10)} til ${offer.runTill.slice(0, 10)}`,
+    )
+    .join("\n");
+}
+
+export function toIngredients(
+  items: { name: string; amount?: string | null; offerIndex: number | null }[],
   offers: OfferDto[],
 ): MealIngredient[] {
   return uniqueIngredients(
@@ -210,6 +216,7 @@ function toIngredients(
       const offer = item.offerIndex === null ? undefined : offers[item.offerIndex];
       return {
         name: item.name.trim(),
+        amount: item.amount?.trim() || null,
         offer: offer
           ? {
               storeId: offer.storeId,
