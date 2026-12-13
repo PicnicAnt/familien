@@ -13,6 +13,7 @@ import { strings } from "@/lib/strings";
 import {
   addIngredientsToShoppingList,
   clearMealDay,
+  findMealIngredients,
   saveMealDay,
   suggestMeals,
 } from "./actions";
@@ -80,6 +81,24 @@ export function MealPlanner({
     });
   }
 
+  const [finding, setFinding] = useState<string | null>(null);
+
+  function findIngredients(date: string) {
+    setFinding(date);
+    void run([date], async () => {
+      try {
+        const result = await findMealIngredients(date);
+        if (!result.ok) {
+          setMessage(strings.meals.findIngredientsError);
+          return null;
+        }
+        return result.days;
+      } finally {
+        setFinding(null);
+      }
+    });
+  }
+
   const emptyDates = days
     .filter((day) => !day.dish && day.cookingTime !== "none")
     .map((day) => day.date);
@@ -120,6 +139,8 @@ export function MealPlanner({
               anyBusy={busy.size > 0}
               onChange={(patch) => update(day.date, patch)}
               onSuggest={() => suggest([day.date])}
+              isFinding={finding === day.date}
+              onFindIngredients={() => findIngredients(day.date)}
               onClear={() => void run([day.date], async () => [await clearMealDay(day.date)])}
               onAddToList={(names) =>
                 void run([day.date], async () => [
@@ -150,6 +171,8 @@ function DayCard({
   anyBusy,
   onChange,
   onSuggest,
+  isFinding,
+  onFindIngredients,
   onClear,
   onAddToList,
 }: {
@@ -160,6 +183,8 @@ function DayCard({
   anyBusy: boolean;
   onChange: (patch: Parameters<typeof saveMealDay>[1]) => void;
   onSuggest: () => void;
+  isFinding: boolean;
+  onFindIngredients: () => void;
   onClear: () => void;
   onAddToList: (names: string[]) => void;
 }) {
@@ -248,6 +273,12 @@ function DayCard({
             <p className="animate-pulse text-sm text-stone-500">{strings.meals.suggesting}</p>
           )}
 
+          {isFinding && (
+            <p className="animate-pulse text-sm text-stone-500" role="status">
+              {strings.meals.findingIngredients}
+            </p>
+          )}
+
           {day.description && <p className="text-sm text-stone-600">{day.description}</p>}
 
           {day.ingredients.length > 0 && (
@@ -260,6 +291,17 @@ function DayCard({
           )}
 
           <div className="flex flex-wrap gap-2">
+            {day.dish && day.ingredients.length === 0 && (
+              <button
+                type="button"
+                onClick={onFindIngredients}
+                disabled={isBusy}
+                className="flex items-center gap-1.5 rounded-lg bg-stone-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
+              >
+                <SparkleIcon className={isFinding ? "animate-pulse" : ""} />
+                {strings.meals.findIngredients}
+              </button>
+            )}
             <button
               type="button"
               onClick={onSuggest}

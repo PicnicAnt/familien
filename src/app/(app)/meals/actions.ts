@@ -5,7 +5,7 @@ import { z } from "zod";
 import { todayIso } from "@/lib/dates";
 import { db, schema } from "@/lib/db";
 import { getMainShoppingListId, insertItems } from "@/lib/list-mutations";
-import { suggestDinners, type Person } from "@/lib/meal-planner";
+import { findIngredients, suggestDinners, type Person } from "@/lib/meal-planner";
 import { COOKING_TIMES, emptyDay, PLAN_DAYS, type MealDayDto } from "@/lib/meal-types";
 import { getMealPlan, getRecentDishes, toDto } from "@/lib/meals";
 import { getOffers, refreshOffers } from "@/lib/offers";
@@ -83,14 +83,7 @@ export async function suggestMeals(dates: string[]): Promise<SuggestResult> {
       getOffers(),
       getRecentDishes(today),
     ]);
-    const people: Person[] = members.map((member) => ({
-      id: member.id,
-      name: member.name,
-      role: member.role,
-      foodAvoids: member.foodAvoids,
-      foodLikes: member.foodLikes,
-      favoriteDishes: member.favoriteDishes,
-    }));
+    const people = toPeople(members);
     const otherDishes = [
       ...plan.filter((day) => !wanted.includes(day.date) && day.dish).map((day) => day.dish),
       ...recent,
@@ -109,6 +102,40 @@ export async function suggestMeals(dates: string[]): Promise<SuggestResult> {
     console.error("Meal suggestions failed:", error);
     return { ok: false };
   }
+}
+
+/** Finds the ingredients (with offers) for a dish typed by hand. */
+export async function findMealIngredients(date: string): Promise<SuggestResult> {
+  try {
+    await requireUser();
+    const day = await readDay(isoDate.parse(date));
+    if (!day.dish.trim()) return { ok: true, days: [] };
+
+    await refreshOffers();
+    const [members, offers] = await Promise.all([
+      db.select().from(familyMembers).orderBy(asc(familyMembers.sortOrder)),
+      getOffers(),
+    ]);
+    const found = await findIngredients({ day, people: toPeople(members), offers });
+    // The dish may have been changed while Claude was working: keep only a matching result.
+    const current = await readDay(day.date);
+    if (current.dish !== day.dish) return { ok: true, days: [current] };
+    return { ok: true, days: [await writeDay({ ...current, ...found })] };
+  } catch (error) {
+    console.error("Finding ingredients failed:", error);
+    return { ok: false };
+  }
+}
+
+function toPeople(members: (typeof familyMembers.$inferSelect)[]): Person[] {
+  return members.map((member) => ({
+    id: member.id,
+    name: member.name,
+    role: member.role,
+    foodAvoids: member.foodAvoids,
+    foodLikes: member.foodLikes,
+    favoriteDishes: member.favoriteDishes,
+  }));
 }
 
 /** Puts the chosen ingredients of a day on the main shopping list (skipping what is already on it). */

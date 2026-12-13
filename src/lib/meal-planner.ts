@@ -25,6 +25,11 @@ const MealSchema = z.object({
   ),
 });
 
+const IngredientsSchema = z.object({
+  description: z.string(),
+  ingredients: MealSchema.shape.meals.element.shape.ingredients,
+});
+
 export type Person = {
   id: string;
   name: string;
@@ -95,11 +100,6 @@ export async function suggestDinners({
   /** Dishes the family asked to replace: suggest something clearly different. */
   rejectedDishes?: string[];
 }): Promise<Suggestion[]> {
-  const offerLines = offers.map(
-    (offer, index) =>
-      `${index}: ${offer.heading}${offer.quantity ? ` (${offer.quantity})` : ""} – ${storeName(offer.storeId)}, ${formatPrice(offer.priceOre)}, ${offer.runFrom.slice(0, 10)} til ${offer.runTill.slice(0, 10)}`,
-  );
-
   const request = [
     `Foreslå aftensmad til disse dage:`,
     ...days.map((day) => describeDay(day, people)),
@@ -122,16 +122,7 @@ export async function suggestDinners({
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
     output_config: { effort: "medium", format: betaZodOutputFormat(MealSchema) },
-    system: [
-      { type: "text", text: SYSTEM_PROMPT },
-      { type: "text", text: `Familien:\n${describePeople(people)}` },
-      // Same offers for every call this week: cache them.
-      {
-        type: "text",
-        text: `Ugens tilbud:\n${offerLines.join("\n")}`,
-        cache_control: { type: "ephemeral" },
-      },
-    ],
+    system: systemBlocks(people, offers),
     messages: [{ role: "user", content: request }],
   });
 
@@ -147,24 +138,90 @@ export async function suggestDinners({
       date: meal.date,
       dish: meal.dish.trim().slice(0, 120),
       description: meal.description.trim().slice(0, 600),
-      ingredients: uniqueIngredients(
-        meal.ingredients.map((item) => {
-          const offer = item.offerIndex === null ? undefined : offers[item.offerIndex];
-          return {
-            name: item.name.trim(),
-            offer: offer
-              ? {
-                  storeId: offer.storeId,
-                  heading: offer.heading,
-                  quantity: offer.quantity,
-                  priceOre: offer.priceOre,
-                }
-              : null,
-            onList: false,
-          };
-        }),
-      ),
+      ingredients: toIngredients(meal.ingredients, offers),
     }));
+}
+
+/**
+ * Finds what to buy for a dish the family typed themselves, tied to this week's offers.
+ * Returns a short description too. Throws if the request fails or is declined.
+ */
+export async function findIngredients({
+  day,
+  people,
+  offers,
+}: {
+  day: MealDayDto;
+  people: Person[];
+  offers: OfferDto[];
+}): Promise<{ description: string; ingredients: MealIngredient[] }> {
+  const request = [
+    `Familien har selv valgt retten "${day.dish}" til denne dag:`,
+    describeDay(day, people),
+    "",
+    "Foreslå ikke en anden ret. Find det, der skal købes til netop denne ret (ingredients, efter samme regler), og skriv description som én sætning om retten og eventuelle tilbud, den kan bruge. Nævn en variation, hvis nogen af de hjemmeværende ikke kan spise retten som den er.",
+  ].join("\n");
+
+  const response = await getClaude().beta.messages.parse({
+    model: MODEL,
+    max_tokens: 8000,
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    // A narrow task: low effort keeps the wait short.
+    output_config: { effort: "low", format: betaZodOutputFormat(IngredientsSchema) },
+    system: systemBlocks(people, offers),
+    messages: [{ role: "user", content: request }],
+  });
+
+  if (response.stop_reason === "refusal") throw new Error("Claude declined to find ingredients");
+  if (!response.parsed_output) {
+    throw new Error(`Claude returned no ingredients (stop_reason: ${response.stop_reason})`);
+  }
+  return {
+    description: response.parsed_output.description.trim().slice(0, 600),
+    ingredients: toIngredients(response.parsed_output.ingredients, offers),
+  };
+}
+
+/** The same system prompt for suggestions and ingredient lookups, so the offers stay cached. */
+function systemBlocks(people: Person[], offers: OfferDto[]) {
+  const offerLines = offers.map(
+    (offer, index) =>
+      `${index}: ${offer.heading}${offer.quantity ? ` (${offer.quantity})` : ""} – ${storeName(offer.storeId)}, ${formatPrice(offer.priceOre)}, ${offer.runFrom.slice(0, 10)} til ${offer.runTill.slice(0, 10)}`,
+  );
+  return [
+    { type: "text" as const, text: SYSTEM_PROMPT },
+    { type: "text" as const, text: `Familien:\n${describePeople(people)}` },
+    // Same offers for every call this week: cache them.
+    {
+      type: "text" as const,
+      text: `Ugens tilbud:\n${offerLines.join("\n")}`,
+      cache_control: { type: "ephemeral" as const },
+    },
+  ];
+}
+
+function toIngredients(
+  items: { name: string; offerIndex: number | null }[],
+  offers: OfferDto[],
+): MealIngredient[] {
+  return uniqueIngredients(
+    items.map((item) => {
+      const offer = item.offerIndex === null ? undefined : offers[item.offerIndex];
+      return {
+        name: item.name.trim(),
+        offer: offer
+          ? {
+              storeId: offer.storeId,
+              heading: offer.heading,
+              quantity: offer.quantity,
+              priceOre: offer.priceOre,
+            }
+          : null,
+        onList: false,
+      };
+    }),
+  );
 }
 
 function uniqueIngredients(items: MealIngredient[]): MealIngredient[] {
