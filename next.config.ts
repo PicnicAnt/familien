@@ -15,8 +15,12 @@ function lanAddresses(): string[] {
 const nextConfig: NextConfig = {
   // Cache Components is off: every page is per-user and dynamic, so the
   // classic rendering model is simpler here. Revisit if caching becomes useful.
-  serverExternalPackages: ["@electric-sql/pglite"],
+  serverExternalPackages: ["@electric-sql/pglite", "pg"],
   allowedDevOrigins: lanAddresses(),
+  images: {
+    // Offer pictures from Tjek (eTilbudsavis). Shown unoptimised, straight from their CDN.
+    remotePatterns: [{ protocol: "https", hostname: "image-transformer-api.tjek.com" }],
+  },
   turbopack: {
     rules: {
       "*.css": {

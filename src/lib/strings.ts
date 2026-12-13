@@ -7,6 +7,25 @@ export const strings = {
     overview: "Oversigt",
     calendar: "Kalender",
     lists: "Lister",
+    meals: "Madplan",
+    stores: "Tilbud",
+  },
+
+  stores: {
+    title: "Tilbud",
+    intro: "Ugens tilbud fra butikkerne. Hentes fra eTilbudsavis.",
+    all: "Alle",
+    search: "Søg i tilbud…",
+    refresh: "Hent igen",
+    refreshing: "Henter…",
+    noOffers: "Ingen tilbud fundet.",
+    updated: (when: string) => `Opdateret ${when}`,
+    neverFetched: "Ikke hentet endnu",
+    fetchFailed: (store: string) => `Kunne ikke hente tilbud fra ${store}. Viser de seneste, vi har.`,
+    validUntil: (date: string) => `Til ${date}`,
+    validFrom: (date: string) => `Fra ${date}`,
+    count: (count: number) => (count === 1 ? "1 tilbud" : `${count} tilbud`),
+    showMore: (count: number) => `Vis ${count} mere`,
   },
 
   auth: {

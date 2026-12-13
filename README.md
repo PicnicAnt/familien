@@ -5,11 +5,12 @@ UI text is Danish; code and URL paths are English. See [PLAN.md](PLAN.md) for th
 
 ## Local development
 
-No Docker needed: locally the database is PGlite, an embedded Postgres stored in `./.pglite`.
+No Docker needed: locally the database is PGlite, an embedded Postgres stored in `./.pglite`. It runs as its own small server (`npm run db:server`, port 5433) in a separate terminal, so restarting the app never interrupts it.
 
 ```powershell
 npm install
 copy .env.example .env.local   # then set AUTH_SECRET (npx auth secret) and SEED_ALLOWED_USERS
+npm run db:server   # in its own terminal; leave it running, stop it with Ctrl+C
 npm run db:migrate
 npm run db:seed
 npm run dev
@@ -18,7 +19,8 @@ npm run dev
 Open http://localhost:3000.
 
 - Without a Google OAuth client yet, set `AUTH_DEV_LOGIN=true` in `.env.local` and log in with one of the emails in `SEED_ALLOWED_USERS`.
-- PGlite allows one process at a time: stop `npm run dev` before running `db:migrate`, `db:seed` or `db:studio`.
+- `db:migrate`, `db:seed` and `db:studio` work while the app is running.
+- Stop the database with Ctrl+C in its terminal (that closes it cleanly). Killing it mid-write can corrupt `.pglite`.
 
 ### Testing on a phone
 
@@ -38,7 +40,7 @@ Ticking an item off records it in `list_item_history` (per list, with a count). 
 
 ## If the local database won't start
 
-Stopping the dev server in the middle of a write can corrupt `.pglite` ("PGlite failed to initialize properly"). Move the folder aside and rebuild it with `npm run db:migrate` and `npm run db:seed`, then log out and in again (the old session points at a user id that no longer exists).
+Killing the database process in the middle of a write can corrupt `.pglite` ("PGlite failed to initialize properly"). Move the folder aside and rebuild it with `npm run db:migrate` and `npm run db:seed`, then log out and in again (the old session points at a user id that no longer exists).
 
 ## Database changes
 

@@ -8,6 +8,7 @@ const links = [
   { href: "/", label: strings.nav.overview },
   { href: "/calendar", label: strings.nav.calendar },
   { href: "/lists", label: strings.nav.lists },
+  { href: "/stores", label: strings.nav.stores },
 ] as const;
 
 function isActive(pathname: string, href: string) {
@@ -39,7 +40,7 @@ export function NavLinks({ variant }: { variant: "top" | "bottom" }) {
   }
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-3 border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)] sm:hidden">
+    <nav className="fixed inset-x-0 bottom-0 z-10 grid grid-flow-col auto-cols-fr border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)] sm:hidden">
       {links.map((link) => (
         <Link
           key={link.href}

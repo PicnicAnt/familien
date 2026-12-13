@@ -1,0 +1,212 @@
+import "server-only";
+import { and, asc, eq, gte, lt, max, sql } from "drizzle-orm";
+import { db, schema } from "@/lib/db";
+import { STORES, type OfferDto, type StoreId } from "@/lib/stores";
+
+const { storeOffers, storeSyncs } = schema;
+
+/**
+ * Tjek's API (the one behind eTilbudsavis.dk). Unofficial and undocumented,
+ * so everything here fails soft: on an error the last good offers stay in use.
+ */
+const TJEK_API = "https://squid-api.tjek.com/v2";
+const PAGE_SIZE = 100;
+const MAX_PAGES = 20;
+/** Offers are refreshed when they are older than this. Catalogues change about once a week. */
+const MAX_AGE_MS = 12 * 60 * 60 * 1000;
+/** After a failed fetch, wait this long before trying again. */
+const RETRY_AFTER_MS = 30 * 60 * 1000;
+
+type TjekOffer = {
+  id: string;
+  heading: string;
+  description: string | null;
+  pricing: { price: number | null };
+  quantity?: {
+    unit?: { symbol?: string } | null;
+    size?: { from: number | null; to: number | null } | null;
+    pieces?: { from: number | null; to: number | null } | null;
+  } | null;
+  images?: { thumb?: string | null } | null;
+  run_from: string;
+  run_till: string;
+};
+
+async function fetchDealerOffers(dealerId: string): Promise<TjekOffer[]> {
+  const offers: TjekOffer[] = [];
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const url = `${TJEK_API}/offers?dealer_ids=${dealerId}&limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`;
+    const response = await fetch(url, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) throw new Error(`Tjek answered ${response.status} for ${dealerId}`);
+    const batch = (await response.json()) as TjekOffer[];
+    if (!Array.isArray(batch)) throw new Error(`Unexpected answer from Tjek for ${dealerId}`);
+    offers.push(...batch);
+    if (batch.length < PAGE_SIZE) break;
+  }
+  return offers;
+}
+
+/** "JULIANE FRITGÅENDE AND" becomes "Juliane fritgående and"; normal text is left alone. */
+function tidyHeading(text: string): string {
+  const trimmed = text.trim().replace(/\s+/g, " ");
+  const hasLetters = /\p{L}/u.test(trimmed);
+  if (!hasLetters || trimmed !== trimmed.toLocaleUpperCase("da-DK")) return trimmed;
+  const lower = trimmed.toLocaleLowerCase("da-DK");
+  return lower.charAt(0).toLocaleUpperCase("da-DK") + lower.slice(1);
+}
+
+function range(value: { from: number | null; to: number | null } | null | undefined) {
+  if (!value?.from) return null;
+  const fmt = (n: number) => n.toLocaleString("da-DK", { maximumFractionDigits: 2 });
+  return value.to && value.to !== value.from ? `${fmt(value.from)}-${fmt(value.to)}` : fmt(value.from);
+}
+
+/** "12 x 33 cl", "500 g", "400-500 g" or "4 stk". */
+function formatQuantity(quantity: TjekOffer["quantity"]): string | null {
+  const size = range(quantity?.size);
+  const pieces = range(quantity?.pieces);
+  const unit = quantity?.unit?.symbol === "pcs" ? "stk" : quantity?.unit?.symbol;
+  const sizeText = size && unit && unit !== "stk" ? `${size} ${unit}` : null;
+  if (pieces && pieces !== "1" && sizeText) return `${pieces} x ${sizeText}`;
+  if (sizeText) return sizeText;
+  if (pieces && pieces !== "1") return `${pieces} stk`;
+  return null;
+}
+
+async function syncStore(store: (typeof STORES)[number]): Promise<void> {
+  const attemptedAt = new Date();
+  try {
+    const offers = (await fetchDealerOffers(store.tjekDealerId)).filter(
+      (offer) => offer.heading && typeof offer.pricing?.price === "number",
+    );
+    // Insert or update first, then remove what is no longer offered:
+    // no transaction needed, and the old offers stay visible if something fails half-way.
+    for (let start = 0; start < offers.length; start += 100) {
+      const rows = offers.slice(start, start + 100).map((offer) => ({
+        id: offer.id,
+        storeId: store.id,
+        heading: tidyHeading(offer.heading),
+        description: (offer.description ?? "").trim().slice(0, 500),
+        quantity: formatQuantity(offer.quantity),
+        priceOre: Math.round((offer.pricing.price ?? 0) * 100),
+        imageUrl: offer.images?.thumb ?? null,
+        runFrom: new Date(offer.run_from),
+        runTill: new Date(offer.run_till),
+        fetchedAt: attemptedAt,
+      }));
+      await db
+        .insert(storeOffers)
+        .values(rows)
+        .onConflictDoUpdate({
+          target: storeOffers.id,
+          set: {
+            storeId: sqlExcluded("store_id"),
+            heading: sqlExcluded("heading"),
+            description: sqlExcluded("description"),
+            quantity: sqlExcluded("quantity"),
+            priceOre: sqlExcluded("price_ore"),
+            imageUrl: sqlExcluded("image_url"),
+            runFrom: sqlExcluded("run_from"),
+            runTill: sqlExcluded("run_till"),
+            fetchedAt: sqlExcluded("fetched_at"),
+          },
+        });
+    }
+    await db
+      .delete(storeOffers)
+      .where(and(eq(storeOffers.storeId, store.id), lt(storeOffers.fetchedAt, attemptedAt)));
+    await saveSync(store.id, { syncedAt: attemptedAt, attemptedAt, error: null });
+  } catch (error) {
+    console.error(`Fetching offers for ${store.name} failed:`, error);
+    await saveSync(store.id, {
+      attemptedAt,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
+function sqlExcluded(column: string) {
+  return sql.raw(`excluded."${column}"`);
+}
+
+async function saveSync(
+  storeId: string,
+  values: { syncedAt?: Date; attemptedAt: Date; error: string | null },
+) {
+  await db
+    .insert(storeSyncs)
+    .values({ storeId, ...values })
+    .onConflictDoUpdate({ target: storeSyncs.storeId, set: values });
+}
+
+/**
+ * Fetches offers for stores whose offers are older than 12 hours
+ * (or all stores when `force` is set). Never throws.
+ */
+export async function refreshOffers({ force = false } = {}): Promise<void> {
+  const syncs = await db.select().from(storeSyncs);
+  const now = Date.now();
+  const stale = STORES.filter((store) => {
+    if (force) return true;
+    const sync = syncs.find((row) => row.storeId === store.id);
+    if (!sync) return true;
+    if (sync.error && now - sync.attemptedAt.getTime() < RETRY_AFTER_MS) return false;
+    return !sync.syncedAt || now - sync.syncedAt.getTime() > MAX_AGE_MS;
+  });
+  await Promise.all(stale.map(syncStore));
+}
+
+/** Offers that haven't ended yet, by store, then heading. */
+export async function getOffers(storeId?: StoreId): Promise<OfferDto[]> {
+  const rows = await db
+    .select()
+    .from(storeOffers)
+    .where(
+      and(
+        gte(storeOffers.runTill, new Date()),
+        storeId ? eq(storeOffers.storeId, storeId) : undefined,
+      ),
+    )
+    .orderBy(asc(storeOffers.storeId), asc(storeOffers.heading));
+  return rows.map((row) => ({
+    id: row.id,
+    storeId: row.storeId,
+    heading: row.heading,
+    description: row.description,
+    quantity: row.quantity,
+    priceOre: row.priceOre,
+    imageUrl: row.imageUrl,
+    runFrom: row.runFrom.toISOString(),
+    runTill: row.runTill.toISOString(),
+  }));
+}
+
+export type StoreStatus = {
+  storeId: string;
+  syncedAt: string | null;
+  error: string | null;
+};
+
+export async function getStoreStatus(): Promise<StoreStatus[]> {
+  const syncs = await db.select().from(storeSyncs);
+  return STORES.map((store) => {
+    const sync = syncs.find((row) => row.storeId === store.id);
+    return {
+      storeId: store.id,
+      syncedAt: sync?.syncedAt?.toISOString() ?? null,
+      // Only show an error if it is newer than the last good fetch.
+      error:
+        sync?.error && (!sync.syncedAt || sync.attemptedAt > sync.syncedAt) ? sync.error : null,
+    };
+  });
+}
+
+/** When offers last changed (the newest successful sync), used to know when cached matches are stale. */
+export async function lastOfferSync(): Promise<Date | null> {
+  const [row] = await db.select({ value: max(storeSyncs.syncedAt) }).from(storeSyncs);
+  return row?.value ?? null;
+}
+

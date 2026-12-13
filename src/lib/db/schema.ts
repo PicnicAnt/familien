@@ -93,6 +93,33 @@ export const listItemHistory = pgTable(
   (table) => [primaryKey({ columns: [table.listId, table.key] })],
 );
 
+/** Current offers per store, fetched from Tjek and replaced on every sync. */
+export const storeOffers = pgTable(
+  "store_offers",
+  {
+    /** Tjek's offer id. */
+    id: text("id").primaryKey(),
+    storeId: text("store_id").notNull(),
+    heading: text("heading").notNull(),
+    description: text("description").notNull().default(""),
+    quantity: text("quantity"),
+    priceOre: integer("price_ore").notNull(),
+    imageUrl: text("image_url"),
+    runFrom: timestamp("run_from", { withTimezone: true }).notNull(),
+    runTill: timestamp("run_till", { withTimezone: true }).notNull(),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [index("store_offers_store_id_idx").on(table.storeId)],
+);
+
+/** When each store's offers were last fetched, and the last error if it failed. */
+export const storeSyncs = pgTable("store_syncs", {
+  storeId: text("store_id").primaryKey(),
+  syncedAt: timestamp("synced_at", { withTimezone: true }),
+  attemptedAt: timestamp("attempted_at", { withTimezone: true }).notNull(),
+  error: text("error"),
+});
+
 export type AllowedUser = typeof allowedUsers.$inferSelect;
 export type FamilyMember = typeof familyMembers.$inferSelect;
 export type TodoList = typeof todoLists.$inferSelect;
