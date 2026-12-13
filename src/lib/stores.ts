@@ -26,6 +26,12 @@ export type OfferDto = {
   runTill: string;
 };
 
+/** An offer matched to a shopping-list item, with Claude's estimate of its normal price. */
+export type MatchedOffer = OfferDto & {
+  /** Estimated price without the offer, in øre, or null if unknown. */
+  normalOre: number | null;
+};
+
 const kroner = new Intl.NumberFormat("da-DK", { style: "currency", currency: "DKK" });
 export const formatPrice = (ore: number) => kroner.format(ore / 100);
 

@@ -32,7 +32,8 @@ import {
   type ReactNode,
 } from "react";
 import { categoryKey } from "@/lib/grocery-sections";
-import { formatKroner, offerDetail, storeColor, storeName, type OfferDto } from "@/lib/stores";
+import { recommendStores, type Recommendation } from "@/lib/store-recommendation";
+import { formatKroner, offerDetail, STORES, storeColor, storeName, type MatchedOffer } from "@/lib/stores";
 import {
   MAX_ITEM_LENGTH,
   newId,
@@ -55,8 +56,23 @@ import {
 
 const POLL_INTERVAL_MS = 5000;
 const MAX_SUGGESTIONS = 6;
-/** Wait this long after the list changes before looking up offers. */
+/** Wait this long after the list changes before looking up offers again. */
 const OFFER_DELAY_MS = 1200;
+
+/** Which offer tags to show under the items. */
+type TagMode = "all" | "chosen" | "hidden";
+type OfferSettings = { enabled: boolean; mode: TagMode; stores: string[] | null };
+const DEFAULT_OFFER_SETTINGS: OfferSettings = { enabled: false, mode: "chosen", stores: null };
+
+/** Offer settings are kept per list on this device. */
+function readOfferSettings(listId: string): OfferSettings {
+  try {
+    const saved = JSON.parse(localStorage.getItem(`offers:${listId}`) ?? "null");
+    return saved ? { ...DEFAULT_OFFER_SETTINGS, ...saved } : DEFAULT_OFFER_SETTINGS;
+  } catch {
+    return DEFAULT_OFFER_SETTINGS;
+  }
+}
 
 type Props = {
   listId: string;
@@ -77,7 +93,23 @@ export function ListView({ listId, type, initialItems, initialSuggestions }: Pro
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [activeSuggestion, setActiveSuggestion] = useState(-1);
   const suggestionsId = useId();
-  const [offers, setOffers] = useState<Record<string, OfferDto[]>>({});
+  const [offers, setOffers] = useState<Record<string, MatchedOffer[]> | null>(null);
+  const [offerSettings, setOfferSettingsState] = useState(DEFAULT_OFFER_SETTINGS);
+  const [offersFailed, setOffersFailed] = useState(false);
+
+  // localStorage is only available after hydration.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setOfferSettingsState(readOfferSettings(listId));
+  }, [listId]);
+
+  function setOfferSettings(changes: Partial<OfferSettings>) {
+    setOfferSettingsState((current) => {
+      const next = { ...current, ...changes };
+      localStorage.setItem(`offers:${listId}`, JSON.stringify(next));
+      return next;
+    });
+  }
 
   // Server state must not overwrite optimistic changes that are still in flight,
   // a drag in progress, or an item being edited.
@@ -98,22 +130,49 @@ export function ListView({ listId, type, initialItems, initialSuggestions }: Pro
   // Look up offers again only when the set of open item texts changes.
   const openKeys = type === "shopping" ? [...new Set(openItems.map((item) => categoryKey(item.text)))].sort().join("\n") : "";
 
+  // Offers are only looked up after "Vis tilbud".
+  const offersEnabled = offerSettings.enabled && openKeys !== "";
+  const hasOffers = offers !== null;
+
   useEffect(() => {
-    if (!openKeys) return;
+    if (!offersEnabled) return;
     let cancelled = false;
-    const timer = setTimeout(async () => {
-      try {
-        const result = await getListOffers(listId);
-        if (!cancelled && result.ok) setOffers(result.offers);
-      } catch {
-        // Offers are a bonus: ignore failures and try again on the next change.
-      }
-    }, OFFER_DELAY_MS);
+    // The first lookup starts at once; later ones wait for typing to settle.
+    const timer = setTimeout(
+      async () => {
+        try {
+          const result = await getListOffers(listId);
+          if (cancelled) return;
+          setOffersFailed(!result.ok);
+          if (result.ok) setOffers(result.offers);
+        } catch {
+          if (!cancelled) setOffersFailed(true);
+        }
+      },
+      hasOffers ? OFFER_DELAY_MS : 0,
+    );
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [listId, openKeys]);
+    // hasOffers only decides the delay; it must not start a new lookup.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listId, openKeys, offersEnabled]);
+
+  const openItemKeys = [...new Set(openItems.map((item) => categoryKey(item.text)))];
+  const recommendation: Recommendation | null =
+    offersEnabled && offers
+      ? recommendStores(openItemKeys.map((key) => offers[key] ?? []), openItemKeys.length)
+      : null;
+  const shownStores = offerSettings.stores ?? recommendation?.stores ?? [];
+
+  /** The offer tags to show under an item, following the chosen tag mode. */
+  function tagsFor(text: string): MatchedOffer[] | undefined {
+    if (!offersEnabled || !offers || offerSettings.mode === "hidden") return undefined;
+    const found = offers[categoryKey(text)];
+    if (!found || offerSettings.mode === "all") return found;
+    return found.filter((offer) => shownStores.includes(offer.storeId));
+  }
 
   const suggestionsOpen = showSuggestions && matches.length > 0;
 
@@ -440,25 +499,51 @@ export function ListView({ listId, type, initialItems, initialSuggestions }: Pro
         </p>
       </form>
 
-      {type === "shopping" && openItems.length >= 2 && (
-        <div className="flex justify-end">
+      {type === "shopping" && openItems.length >= 1 && (
+        <div className="flex flex-wrap justify-end gap-1">
           <button
             type="button"
-            onClick={autoSort}
-            disabled={isSorting}
-            aria-busy={isSorting}
-            className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-200 disabled:opacity-60"
+            onClick={() => setOfferSettings({ enabled: !offerSettings.enabled })}
+            aria-pressed={offerSettings.enabled}
+            className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${
+              offerSettings.enabled ? "bg-amber-100 text-amber-900" : "text-stone-600 hover:bg-stone-200"
+            }`}
           >
-            <svg
-              aria-hidden
-              viewBox="0 0 20 20"
-              className={`size-4 fill-none stroke-current stroke-2 ${isSorting ? "animate-pulse" : ""}`}
-            >
-              <path d="M6 4v12M3 13l3 3 3-3M14 16V4M11 7l3-3 3 3" />
+            <svg aria-hidden viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-2">
+              <path d="M10.5 3H16a1 1 0 0 1 1 1v5.5l-7.5 7.5L3 10.5 10.5 3Z" />
+              <circle cx="13.5" cy="6.5" r="1" />
             </svg>
-            {isSorting ? strings.lists.autoSorting : strings.lists.autoSort}
+            {offerSettings.enabled ? strings.lists.hideOffers : strings.lists.showOffers}
           </button>
+          {openItems.length >= 2 && (
+            <button
+              type="button"
+              onClick={autoSort}
+              disabled={isSorting}
+              aria-busy={isSorting}
+              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-200 disabled:opacity-60"
+            >
+              <svg
+                aria-hidden
+                viewBox="0 0 20 20"
+                className={`size-4 fill-none stroke-current stroke-2 ${isSorting ? "animate-pulse" : ""}`}
+              >
+                <path d="M6 4v12M3 13l3 3 3-3M14 16V4M11 7l3-3 3 3" />
+              </svg>
+              {isSorting ? strings.lists.autoSorting : strings.lists.autoSort}
+            </button>
+          )}
         </div>
+      )}
+
+      {type === "shopping" && offersEnabled && (
+        <OfferPanel
+          recommendation={recommendation}
+          failed={offersFailed}
+          settings={offerSettings}
+          shownStores={shownStores}
+          onChange={setOfferSettings}
+        />
       )}
 
       {error && (
@@ -496,7 +581,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions }: Pro
                     {(handle) => (
                       <ItemRow
                         item={item}
-                        offers={offers[categoryKey(item.text)]}
+                        offers={tagsFor(item.text)}
                         handle={handle}
                         isEditing={editingId === item.id}
                         onToggle={() => toggle(item)}
@@ -660,7 +745,7 @@ function ItemRow({
   onCancelEdit,
 }: {
   item: ListItemDto;
-  offers?: OfferDto[];
+  offers?: MatchedOffer[];
   handle?: ReactNode;
   isEditing: boolean;
   onToggle: () => void;
@@ -746,8 +831,155 @@ function ItemRow({
   );
 }
 
+/** Which store to shop in, and which offer tags to show. */
+function OfferPanel({
+  recommendation,
+  failed,
+  settings,
+  shownStores,
+  onChange,
+}: {
+  recommendation: Recommendation | null;
+  failed: boolean;
+  settings: OfferSettings;
+  shownStores: string[];
+  onChange: (changes: Partial<OfferSettings>) => void;
+}) {
+  const t = strings.lists;
+  if (!recommendation) {
+    return (
+      <p
+        role="status"
+        className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900"
+      >
+        {failed ? t.offersFailed : t.offersLoading}
+      </p>
+    );
+  }
+  if (recommendation.stores.length === 0) {
+    return (
+      <p
+        role="status"
+        className="rounded-xl bg-stone-100 px-4 py-3 text-sm text-stone-600"
+      >
+        {t.noOffers}
+      </p>
+    );
+  }
+
+  const names = recommendation.stores.map(storeName);
+  const isCustom = settings.stores !== null;
+  const savingFor = (storeId: string) =>
+    recommendation.perStore.find((store) => store.storeId === storeId);
+
+  function toggleStore(storeId: string) {
+    const next = shownStores.includes(storeId)
+      ? shownStores.filter((id) => id !== storeId)
+      : [...shownStores, storeId];
+    onChange({
+      stores: next,
+      mode: settings.mode === "hidden" ? "chosen" : settings.mode,
+    });
+  }
+
+  return (
+    <section
+      aria-label={t.offersTitle}
+      className="space-y-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-950 ring-1 ring-amber-200"
+    >
+      <p role="status">
+        <span className="font-semibold">
+          {recommendation.stores.length === 2
+            ? t.recommendTwo(names[0], names[1])
+            : t.recommendOne(names[0])}
+        </span>{" "}
+        {recommendation.saving > 0
+          ? t.recommendSaving(
+              formatKroner(recommendation.saving),
+              recommendation.items,
+            )
+          : t.recommendItems(recommendation.items)}
+      </p>
+
+      <fieldset>
+        <legend className="mb-1 text-xs font-medium text-amber-900/80">
+          {t.shopIn}
+        </legend>
+        <div className="flex flex-wrap gap-1.5">
+          {STORES.map((store) => {
+            const saving = savingFor(store.id);
+            const selected = shownStores.includes(store.id);
+            return (
+              <button
+                key={store.id}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => toggleStore(store.id)}
+                className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ${
+                  selected
+                    ? "bg-white text-stone-900 ring-amber-400"
+                    : "text-amber-900/70 ring-amber-200"
+                }`}
+              >
+                <span
+                  aria-hidden
+                  className="size-2 rounded-full"
+                  style={{ background: store.color }}
+                />
+                {store.name}
+                {saving && (
+                  <span className="font-normal">
+                    · {t.storeItems(saving.items)}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+          {isCustom && (
+            <button
+              type="button"
+              onClick={() => onChange({ stores: null })}
+              className="px-1 text-xs font-medium text-amber-900 underline"
+            >
+              {t.useSuggestion}
+            </button>
+          )}
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend className="mb-1 text-xs font-medium text-amber-900/80">
+          {t.tagsLabel}
+        </legend>
+        <div className="inline-flex rounded-lg bg-white/70 p-0.5 ring-1 ring-amber-200">
+          {(["chosen", "all", "hidden"] as const).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              aria-pressed={settings.mode === mode}
+              onClick={() => onChange({ mode })}
+              className={`rounded-md px-2.5 py-1 text-xs font-medium ${
+                settings.mode === mode
+                  ? "bg-amber-900 text-white"
+                  : "text-amber-900"
+              }`}
+            >
+              {t.tagModes[mode]}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
+      {recommendation.saving > 0 && (
+        <p className="text-xs text-amber-900/70">{t.savingNote}</p>
+      )}
+    </section>
+  );
+}
+
+
 /** Small store/price tags under an item; tapping them shows which offer it is. */
-function OfferTags({ offers, itemText }: { offers: OfferDto[]; itemText: string }) {
+function OfferTags({ offers, itemText }: { offers: MatchedOffer[]; itemText: string }) {
   const [open, setOpen] = useState(false);
   // Size and grade (e.g. "400g 8-12%") only matter when the offers differ in them.
   const details = offers.map((offer) => offerDetail(offer, itemText));

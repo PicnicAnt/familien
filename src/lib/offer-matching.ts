@@ -6,7 +6,7 @@ import { getClaude } from "@/lib/claude";
 import { db, schema } from "@/lib/db";
 import { categoryKey } from "@/lib/grocery-sections";
 import { getOffers, lastOfferSync, refreshOffers } from "@/lib/offers";
-import { storeName, type OfferDto } from "@/lib/stores";
+import { storeName, type MatchedOffer, type OfferDto } from "@/lib/stores";
 
 const { offerMatches } = schema;
 
@@ -17,7 +17,12 @@ const MatchSchema = z.object({
   items: z.array(
     z.object({
       index: z.number().int(),
-      offers: z.array(z.number().int()),
+      offers: z.array(
+        z.object({
+          offer: z.number().int(),
+          normalPrice: z.number().nullable(),
+        }),
+      ),
     }),
   ),
 });
@@ -29,12 +34,20 @@ Du får en liste over varer (skrevet i fritekst) og en liste over ugens tilbud f
 - Match kun, når tilbuddet faktisk kan købes i stedet for varen. "mælk" matcher "Arla letmælk", men ikke "mælkechokolade". "hakket oksekød" matcher "hakket oksekød 8-12%", men ikke "hakket grisekød".
 - Et tilbud med flere varer ("kyllingebryst eller hakket oksekød") matcher, hvis en af dem passer.
 - Er varen meget generel ("kød", "frugt") eller passer intet, så giv en tom liste.
-- Højst ${MAX_MATCHES} tilbud pr. vare, det bedste match først. Brug tilbuddenes index-numre.`;
+- Højst ${MAX_MATCHES} tilbud pr. vare, det bedste match først. Brug tilbuddenes index-numre.
+- normalPrice: dit bedste skøn over, hvad den samme pakning normalt koster i kroner uden tilbud i en dansk dagligvarebutik. Brug null, hvis du ikke har et rimeligt bud.`;
+
+type Entry = { id: string; normalOre: number | null };
+
+/** Cached entries from before normal prices existed are plain strings: treat those as stale. */
+function isEntries(value: unknown): value is Entry[] {
+  return Array.isArray(value) && value.every((entry) => typeof entry === "object" && entry !== null && "id" in entry);
+}
 
 /** Offers for each item text, keyed by categoryKey(text), cheapest first. Uses Claude for new texts. */
-export async function getOfferMatches(texts: string[]): Promise<Map<string, OfferDto[]>> {
+export async function getOfferMatches(texts: string[]): Promise<Map<string, MatchedOffer[]>> {
   const keys = [...new Set(texts.map(categoryKey).filter(Boolean))];
-  const result = new Map<string, OfferDto[]>();
+  const result = new Map<string, MatchedOffer[]>();
   if (keys.length === 0) return result;
 
   await refreshOffers();
@@ -43,12 +56,14 @@ export async function getOfferMatches(texts: string[]): Promise<Map<string, Offe
   const offerById = new Map(offers.map((offer) => [offer.id, offer]));
 
   const cached = await db.select().from(offerMatches).where(inArray(offerMatches.key, keys));
-  const matchedIds = new Map<string, string[]>();
+  const matched = new Map<string, Entry[]>();
   for (const row of cached) {
-    if (!syncedAt || row.matchedAt >= syncedAt) matchedIds.set(row.key, row.offerIds);
+    if (isEntries(row.offerIds) && (!syncedAt || row.matchedAt >= syncedAt)) {
+      matched.set(row.key, row.offerIds);
+    }
   }
 
-  const unknown = keys.filter((key) => !matchedIds.has(key));
+  const unknown = keys.filter((key) => !matched.has(key));
   if (unknown.length > 0) {
     const fresh = await matchWithClaude(unknown, offers);
     const matchedAt = new Date();
@@ -59,13 +74,16 @@ export async function getOfferMatches(texts: string[]): Promise<Map<string, Offe
         target: offerMatches.key,
         set: { offerIds: sql`excluded.offer_ids`, matchedAt: sql`excluded.matched_at` },
       });
-    for (const key of unknown) matchedIds.set(key, fresh.get(key) ?? []);
+    for (const key of unknown) matched.set(key, fresh.get(key) ?? []);
   }
 
-  for (const [key, ids] of matchedIds) {
-    const found = ids
-      .map((id) => offerById.get(id))
-      .filter((offer): offer is OfferDto => offer !== undefined)
+  for (const [key, entries] of matched) {
+    const found = entries
+      .map((entry): MatchedOffer | null => {
+        const offer = offerById.get(entry.id);
+        return offer ? { ...offer, normalOre: entry.normalOre } : null;
+      })
+      .filter((offer): offer is MatchedOffer => offer !== null)
       // Catalogues sometimes list the same offer twice (e.g. "Café" and "Cafe").
       .filter((offer, index, all) => all.findIndex((other) => sameOffer(other, offer)) === index)
       .sort((a, b) => a.priceOre - b.priceOre);
@@ -74,10 +92,10 @@ export async function getOfferMatches(texts: string[]): Promise<Map<string, Offe
   return result;
 }
 
-async function matchWithClaude(keys: string[], offers: OfferDto[]): Promise<Map<string, string[]>> {
+async function matchWithClaude(keys: string[], offers: OfferDto[]): Promise<Map<string, Entry[]>> {
   const offerLines = offers.map(
     (offer, index) =>
-      `${index}: ${offer.heading}${offer.quantity ? ` (${offer.quantity})` : ""} – ${storeName(offer.storeId)}`,
+      `${index}: ${offer.heading}${offer.quantity ? ` (${offer.quantity})` : ""} – ${storeName(offer.storeId)}, tilbudspris ${offer.priceOre / 100} kr`,
   );
   const itemLines = keys.map((key, index) => `${index}: ${key}`);
 
@@ -98,20 +116,28 @@ async function matchWithClaude(keys: string[], offers: OfferDto[]): Promise<Map<
     throw new Error(`Claude returned no usable result (stop_reason: ${response.stop_reason})`);
   }
 
-  const result = new Map<string, string[]>();
-  for (const { index, offers: offerIndexes } of response.parsed_output.items) {
+  const result = new Map<string, Entry[]>();
+  for (const { index, offers: found } of response.parsed_output.items) {
     const key = keys[index];
     if (key === undefined) continue;
-    const ids = offerIndexes
-      .map((offerIndex) => offers[offerIndex]?.id)
-      .filter((id): id is string => id !== undefined)
+    const entries = found
+      .map(({ offer: offerIndex, normalPrice }): Entry | null => {
+        const offer = offers[offerIndex];
+        if (!offer) return null;
+        const normalOre =
+          normalPrice !== null && Number.isFinite(normalPrice) && normalPrice > 0
+            ? Math.round(normalPrice * 100)
+            : null;
+        return { id: offer.id, normalOre };
+      })
+      .filter((entry): entry is Entry => entry !== null)
       .slice(0, MAX_MATCHES);
-    result.set(key, ids);
+    result.set(key, entries);
   }
   return result;
 }
 
-function sameOffer(a: OfferDto, b: OfferDto): boolean {
+function sameOffer(a: MatchedOffer, b: MatchedOffer): boolean {
   const name = (offer: OfferDto) =>
     categoryKey(offer.heading)
       .normalize("NFD")

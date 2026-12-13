@@ -14,7 +14,7 @@ import {
 import { insertItems, isShoppingList, knownEmojis, nextSortOrder } from "@/lib/list-mutations";
 import { listExists, queryListItems } from "@/lib/lists";
 import { getOfferMatches } from "@/lib/offer-matching";
-import type { OfferDto } from "@/lib/stores";
+import type { MatchedOffer } from "@/lib/stores";
 import { requireUser } from "@/lib/session";
 
 const { listItemHistory, todoItems, todoLists } = schema;
@@ -201,7 +201,7 @@ export async function autoSortItems(listId: string): Promise<AutoSortResult> {
   }
 }
 
-export type ListOffersResult = { ok: true; offers: Record<string, OfferDto[]> } | { ok: false };
+export type ListOffersResult = { ok: true; offers: Record<string, MatchedOffer[]> } | { ok: false };
 
 /** Current offers for the open items of a shopping list, keyed by categoryKey(text). */
 export async function getListOffers(listId: string): Promise<ListOffersResult> {

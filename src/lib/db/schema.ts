@@ -132,7 +132,8 @@ export const storeSyncs = pgTable("store_syncs", {
  */
 export const offerMatches = pgTable("offer_matches", {
   key: text("key").primaryKey(),
-  offerIds: jsonb("offer_ids").$type<string[]>().notNull(),
+  /** Matched offers with the estimated normal price. (Older rows hold plain id strings: treated as stale.) */
+  offerIds: jsonb("offer_ids").$type<{ id: string; normalOre: number | null }[]>().notNull(),
   matchedAt: timestamp("matched_at", { withTimezone: true }).notNull(),
 });
 
