@@ -57,6 +57,16 @@ export const todoItems = pgTable(
   (table) => [index("todo_items_list_id_idx").on(table.listId)],
 );
 
+/**
+ * Store section per item text (lower-cased), so auto-sort only asks Claude
+ * about items it hasn't seen before. Shared by all lists.
+ */
+export const groceryCategories = pgTable("grocery_categories", {
+  key: text("key").primaryKey(),
+  section: text("section").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type AllowedUser = typeof allowedUsers.$inferSelect;
 export type FamilyMember = typeof familyMembers.$inferSelect;
 export type TodoList = typeof todoLists.$inferSelect;

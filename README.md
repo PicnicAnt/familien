@@ -28,6 +28,10 @@ The dev server listens on all network interfaces, and `next.config.ts` allows th
   `New-NetFirewallRule -DisplayName "Familien dev server (port 3000)" -Direction Inbound -Protocol TCP -LocalPort 3000 -Action Allow -Profile Private -RemoteAddress LocalSubnet`
 - Use the developer login there. Google login can't work on a LAN IP: Google only accepts `localhost` or HTTPS addresses on a public domain as redirect URIs. Test Google login on the phone through the Vercel deployment.
 
+## "Sortér efter butik"
+
+Shopping lists have a button that orders open items by store section (produce, bakery, meat, dairy, pantry, snacks, drinks, frozen, household). Claude Haiku (`claude-haiku-5-5`) decides the section for item texts it hasn't seen before; answers are cached in the `grocery_categories` table, so known items sort instantly and cost nothing. Needs `ANTHROPIC_API_KEY` (locally in `.env.local`, on Vercel as an environment variable). To match your store's layout, reorder `GROCERY_SECTIONS` in `src/lib/grocery-sections.ts`.
+
 ## Database changes
 
 1. Edit `src/lib/db/schema.ts`.

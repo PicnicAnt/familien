@@ -8,6 +8,13 @@
       "when": 1797186068751,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797189453563,
+      "tag": "0001_grocery_categories",
+      "breakpoints": true
     }
   ]
 }

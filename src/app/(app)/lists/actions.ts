@@ -3,7 +3,9 @@
 import { and, eq, inArray, max, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { getSections } from "@/lib/categorize";
 import { db, schema } from "@/lib/db";
+import { categoryKey, sectionRank } from "@/lib/grocery-sections";
 import {
   MAX_ITEM_LENGTH,
   MAX_LIST_NAME_LENGTH,
@@ -127,21 +129,58 @@ export async function deleteItem(listId: string, itemId: string): Promise<ListIt
   });
 }
 
+/** Gives the items sort orders 0, 1, 2, … in the order of the array. */
+async function writeOrder(listId: string, ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  // One statement, since the Neon HTTP driver has no interactive transactions.
+  const cases = sql.join(
+    ids.map((id, index) => sql`when ${todoItems.id} = ${id} then ${index}::integer`),
+    sql` `,
+  );
+  await db
+    .update(todoItems)
+    .set({ sortOrder: sql`case ${cases} else ${todoItems.sortOrder} end` })
+    .where(and(eq(todoItems.listId, listId), inArray(todoItems.id, ids)));
+}
+
 /** Saves a new order for the given items (index in the array becomes the sort order). */
 export async function reorderItems(listId: string, orderedIds: string[]): Promise<ListItemDto[]> {
   const ids = z.array(uuid).min(1).max(500).parse(orderedIds);
+  return withList(listId, (list) => writeOrder(list, ids));
+}
 
-  return withList(listId, async (list) => {
-    // One statement, since the Neon HTTP driver has no interactive transactions.
-    const cases = sql.join(
-      ids.map((id, index) => sql`when ${todoItems.id} = ${id} then ${index}::integer`),
-      sql` `,
-    );
-    await db
-      .update(todoItems)
-      .set({ sortOrder: sql`case ${cases} else ${todoItems.sortOrder} end` })
-      .where(and(eq(todoItems.listId, list), inArray(todoItems.id, ids)));
-  });
+export type AutoSortResult = { ok: true; items: ListItemDto[] } | { ok: false };
+
+/**
+ * Orders the open items of a shopping list by store section (produce first, household last).
+ * Items in the same section keep their current order. Sections come from Claude, cached per text.
+ */
+export async function autoSortItems(listId: string): Promise<AutoSortResult> {
+  try {
+    const items = await withList(listId, async (list) => {
+      const [row] = await db
+        .select({ type: todoLists.type })
+        .from(todoLists)
+        .where(eq(todoLists.id, list));
+      if (row?.type !== "shopping") throw new Error("Auto-sort is only for shopping lists");
+
+      const open = (await queryListItems(list)).filter((item) => !item.isDone);
+      const sections = await getSections(open.map((item) => item.text));
+      const ordered = open
+        .map((item, position) => ({
+          id: item.id,
+          rank: sectionRank(sections.get(categoryKey(item.text))),
+          position,
+        }))
+        .sort((a, b) => a.rank - b.rank || a.position - b.position);
+
+      await writeOrder(list, ordered.map((item) => item.id));
+    });
+    return { ok: true, items };
+  } catch (error) {
+    console.error("Auto-sort failed:", error);
+    return { ok: false };
+  }
 }
 
 export async function clearDoneItems(listId: string): Promise<ListItemDto[]> {

@@ -39,6 +39,7 @@ import {
 import { strings } from "@/lib/strings";
 import {
   addItems,
+  autoSortItems,
   clearDoneItems,
   deleteItem,
   reorderItems,
@@ -61,6 +62,7 @@ export function ListView({ listId, type, initialItems }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [showDone, setShowDone] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [isSorting, setIsSorting] = useState(false);
 
   // Server state must not overwrite optimistic changes that are still in flight,
   // a drag in progress, or an item being edited.
@@ -224,6 +226,28 @@ export function ListView({ listId, type, initialItems }: Props) {
     );
   }
 
+  /** Asks the server to order open items by store section (uses Claude for unknown items). */
+  async function autoSort() {
+    setError(null);
+    setIsSorting(true);
+    versionRef.current++;
+    pendingRef.current++;
+    try {
+      const result = await autoSortItems(listId);
+      pendingRef.current--;
+      if (!result.ok) {
+        setError(strings.lists.autoSortError);
+      } else if (pendingRef.current === 0 && !isBusy()) {
+        setItems(result.items);
+      }
+    } catch {
+      pendingRef.current--;
+      setError(strings.lists.autoSortError);
+    } finally {
+      setIsSorting(false);
+    }
+  }
+
   function clearDone() {
     void mutate(
       (current) => current.filter((item) => !item.isDone),
@@ -295,6 +319,27 @@ export function ListView({ listId, type, initialItems }: Props) {
           {strings.lists.addButton}
         </button>
       </form>
+
+      {type === "shopping" && openItems.length >= 2 && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={autoSort}
+            disabled={isSorting}
+            aria-busy={isSorting}
+            className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-200 disabled:opacity-60"
+          >
+            <svg
+              aria-hidden
+              viewBox="0 0 20 20"
+              className={`size-4 fill-none stroke-current stroke-2 ${isSorting ? "animate-pulse" : ""}`}
+            >
+              <path d="M6 4v12M3 13l3 3 3-3M14 16V4M11 7l3-3 3 3" />
+            </svg>
+            {isSorting ? strings.lists.autoSorting : strings.lists.autoSort}
+          </button>
+        </div>
+      )}
 
       {error && (
         <p role="alert" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
