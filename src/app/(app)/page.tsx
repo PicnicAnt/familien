@@ -66,7 +66,14 @@ export default async function OverviewPage() {
         )}
       </Card>
 
-      <Card title={strings.overview.family}>
+      <Card
+        title={strings.overview.family}
+        action={
+          <Link href="/family" className="text-sm text-stone-500 hover:text-stone-900">
+            {strings.family.edit}
+          </Link>
+        }
+      >
         <ul className="flex flex-wrap gap-2">
           {family.map((member) => (
             <li

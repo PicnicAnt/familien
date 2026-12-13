@@ -30,6 +30,10 @@ export const familyMembers = pgTable("family_members", {
   /** Hex colour used to tag the member in the UI, e.g. "#2563eb". */
   color: text("color").notNull(),
   sortOrder: integer("sort_order").notNull().default(0),
+  /** Food preferences in free text, read by the meal planner. */
+  foodAvoids: text("food_avoids").notNull().default(""),
+  foodLikes: text("food_likes").notNull().default(""),
+  favoriteDishes: text("favorite_dishes").notNull().default(""),
 });
 
 export const todoLists = pgTable("todo_lists", {

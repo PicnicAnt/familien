@@ -55,6 +55,21 @@ export const strings = {
     seeAll: "Se alle",
   },
 
+  family: {
+    title: "Familien",
+    intro: "Hvad hver enkelt spiser og ikke spiser. Madplanen tager hensyn til det.",
+    avoids: "Spiser ikke",
+    avoidsHint: "Fx \"svinekød, undtagen medisterpølse\" eller allergier.",
+    likes: "Kan godt lide",
+    likesHint: "Fx \"pasta, supper, hvidt brød\".",
+    favorites: "Livretter",
+    favoritesHint: "Retter, der gerne må komme igen.",
+    save: "Gem",
+    saving: "Gemmer…",
+    saved: "Gemt",
+    edit: "Madpræferencer",
+  },
+
   calendar: {
     title: "Kalender",
     comingSoon: "Her kommer familiens begivenheder fra Google Kalender.",
