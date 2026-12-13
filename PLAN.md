@@ -55,7 +55,7 @@ Next.js on Vercel
 
 **Phase 0 – Accounts (Martin)**
 - Google Cloud project with:
-  - an OAuth client, with redirect URIs `http://localhost:3000/api/auth/callback/google` and `https://<vercel-domain>/api/auth/callback/google`
+  - an OAuth client (done for localhost, 2026-12-13; Google login works locally). Still to add: `https://<vercel-domain>/api/auth/callback/google` once deployed. Turn off `AUTH_DEV_LOGIN` then.
   - a service account with a JSON key
   - the Google Calendar API enabled
 - Share the family calendar with the service account's email ("See all event details").
