@@ -8,12 +8,12 @@ export type DayEvent = {
   title: string;
   /** "16.30–17.30", "Hele dagen", "Fra 18.00"… */
   time: string;
-  /** Whether it is during dinner (17.00–19.30), when it decides who is home to eat. */
+  /** Whether it is during dinner (17.30–18.00, when the family eats), when it decides who is home to eat. */
   atDinner: boolean;
 };
 
-const DINNER_FROM = 17 * 60;
-const DINNER_TILL = 19 * 60 + 30;
+const DINNER_FROM = 17 * 60 + 30;
+const DINNER_TILL = 18 * 60;
 
 const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: TIME_ZONE });
 /** Minutes after midnight in Copenhagen. */

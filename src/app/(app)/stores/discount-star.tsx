@@ -32,7 +32,7 @@ export function DiscountStar({ percent, estimated, label }: { percent: number; e
           points={POINTS}
           fill="#ffd21f"
           stroke={estimated ? `url(#${gradient})` : "#ffffff"}
-          strokeWidth={estimated ? 5 : 2}
+          strokeWidth={estimated ? 2.5 : 2}
           strokeLinejoin="round"
         />
         <text

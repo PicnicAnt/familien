@@ -120,7 +120,7 @@ select {
   content: "";
   position: absolute;
   inset: 0;
-  padding: 1.5px;
+  padding: 1px;
   border-radius: inherit;
   background: linear-gradient(110deg, #ff6b8a, #ffb86b, #ffe66b, #7ee0c3, #6bb8ff, #b48cff, #ff6b8a);
   -webkit-mask:
