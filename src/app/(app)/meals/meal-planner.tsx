@@ -321,13 +321,21 @@ function DayCard({
         <p className="text-sm text-stone-500">{strings.meals.noCooking}</p>
       ) : (
         <>
-          <DishInput
-            key={day.dish}
-            value={day.dish}
-            label={strings.meals.dishLabel(label)}
-            disabled={isBusy}
-            onSave={(dish) => onChange({ dish })}
-          />
+          {/* The dish and its description, as one. */}
+          <div className="rounded-2xl bg-stone-50 ring-1 ring-[rgba(255,255,255,0.06)] transition focus-within:ring-lilac/60">
+            <DishInput
+              key={day.dish}
+              value={day.dish}
+              label={strings.meals.dishLabel(label)}
+              disabled={isBusy}
+              onSave={(dish) => onChange({ dish })}
+            />
+            {day.description && (
+              <p className="mx-3 mb-3 border-l-2 border-lilac/40 pl-3 font-display text-sm leading-relaxed text-stone-500">
+                {day.description}
+              </p>
+            )}
+          </div>
 
           {isBusy && !day.dish && (
             <p className="animate-pulse text-sm text-stone-500">{strings.meals.suggesting}</p>
@@ -339,7 +347,6 @@ function DayCard({
             </p>
           )}
 
-          {day.description && <p className="text-sm text-stone-600">{day.description}</p>}
 
           {day.dish && (
             <RecipeLine
@@ -612,7 +619,7 @@ function DishInput({
       enterKeyHint="done"
       placeholder={strings.meals.dishPlaceholder}
       aria-label={label}
-      className="w-full rounded-xl border border-transparent bg-stone-50 px-3 py-2 text-lg font-medium outline-none placeholder:font-normal placeholder:text-stone-400 hover:border-stone-200 focus:border-stone-400 focus:bg-white disabled:opacity-60"
+      className="w-full rounded-2xl bg-transparent px-3 py-2.5 text-lg font-semibold outline-none placeholder:font-normal placeholder:text-stone-400 disabled:opacity-60"
     />
   );
 }
