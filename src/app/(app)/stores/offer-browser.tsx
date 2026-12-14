@@ -292,6 +292,9 @@ function OfferCard({ offer }: { offer: OfferDto }) {
             className="object-contain p-2"
           />
         )}
+        <span className="absolute top-2 left-2 rounded-full shadow-md">
+          <StoreIcon storeId={offer.storeId} size={40} />
+        </span>
         <span className="absolute bottom-2 left-2 rounded-lg bg-stone-900/90 px-2 py-0.5 text-sm font-semibold text-white">
           {formatPrice(offer.priceOre)}
         </span>
@@ -306,10 +309,7 @@ function OfferCard({ offer }: { offer: OfferDto }) {
         )}
         <div className="mt-auto flex items-end justify-between gap-2 pt-1">
           <p className="min-w-0 text-xs text-stone-500">
-            <span className="flex items-center gap-1">
-              <StoreIcon storeId={offer.storeId} size={20} />
-              <span className="truncate">{storeName(offer.storeId)}</span>
-            </span>
+            <span className="block truncate">{storeName(offer.storeId)}</span>
             <span className="block">
               {startsLater
                 ? strings.stores.validFrom(formatShortDate(offer.runFrom))
