@@ -331,9 +331,20 @@ function DayCard({
               onSave={(dish) => onChange({ dish })}
             />
             {day.description && (
-              <p className="mx-4 -mt-1 mb-4 border-l-2 border-lilac/40 py-0.5 pl-3.5 text-[0.9rem] leading-relaxed text-stone-500 italic">
+              <p className="mx-4 -mt-1 mb-3 border-l-2 border-lilac/40 py-0.5 pl-3.5 text-[0.9rem] leading-relaxed text-stone-500 italic">
                 {day.description}
               </p>
+            )}
+            {day.dish && (
+              <div className="mx-4 -mt-1 mb-3.5">
+                <RecipeLine
+                  recipe={day.recipe}
+                  dish={day.dish}
+                  search={recipeSearch}
+                  disabled={isBusy}
+                  onFind={onFindRecipe}
+                />
+              </div>
             )}
           </div>
 
@@ -347,16 +358,6 @@ function DayCard({
             </p>
           )}
 
-
-          {day.dish && (
-            <RecipeLine
-              recipe={day.recipe}
-              dish={day.dish}
-              search={recipeSearch}
-              disabled={isBusy}
-              onFind={onFindRecipe}
-            />
-          )}
 
           {day.ingredients.length > 0 && (
             <IngredientList
