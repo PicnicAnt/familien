@@ -259,7 +259,7 @@ export function OfferBrowser({
             type="button"
             onClick={() => startRefresh(() => refreshAllOffers())}
             disabled={isRefreshing}
-            className="rounded-lg px-2 py-1 font-medium text-stone-600 hover:bg-stone-200 disabled:opacity-60"
+            className="ai-border relative rounded-lg px-2 py-1 font-medium text-stone-600 hover:bg-stone-200 disabled:opacity-60"
           >
             {isRefreshing ? strings.stores.refreshing : strings.stores.refresh}
           </button>

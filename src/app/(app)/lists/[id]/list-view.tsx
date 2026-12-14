@@ -519,7 +519,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
             type="button"
             onClick={() => setOfferSettings({ enabled: !offerSettings.enabled })}
             aria-pressed={offerSettings.enabled}
-            className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${
+            className={`ai-border relative flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${
               offerSettings.enabled ? "bg-amber-100 text-amber-900" : "text-stone-600 hover:bg-stone-200"
             }`}
           >
@@ -535,7 +535,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
               onClick={autoSort}
               disabled={isSorting}
               aria-busy={isSorting}
-              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-200 disabled:opacity-60"
+              className="ai-border relative flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-200 disabled:opacity-60"
             >
               <svg
                 aria-hidden

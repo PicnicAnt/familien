@@ -467,7 +467,7 @@ function DayCard({
                 type="button"
                 onClick={onFindIngredients}
                 disabled={isBusy}
-                className="flex items-center gap-1.5 rounded-lg bg-stone-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
+                className="ai-border relative flex items-center gap-1.5 rounded-lg bg-stone-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
               >
                 <SparkleIcon className={isFinding ? "animate-pulse" : ""} />
                 {strings.meals.findIngredients}
@@ -807,7 +807,7 @@ function RecipeSteps({
             type="button"
             onClick={onFetch}
             disabled={disabled || searching}
-            className={`rounded-lg px-2 py-1 font-medium text-stone-800 underline decoration-stone-400 underline-offset-2 disabled:opacity-50 ${searching ? "animate-pulse" : ""}`}
+            className={`ai-border relative rounded-lg px-2 py-1 font-medium text-stone-800 disabled:opacity-50 ${searching ? "animate-pulse" : ""}`}
           >
             {searching ? strings.meals.findingRecipeShort : strings.meals.recipeFetchSteps}
           </button>
@@ -827,7 +827,7 @@ function RecipeSteps({
           type="button"
           onClick={onAnother}
           disabled={disabled || searching}
-          className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-stone-700 ring-1 ring-stone-300 hover:bg-stone-100 disabled:opacity-50"
+          className="ai-border relative flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50"
         >
           <SparkleIcon className={searching ? "animate-pulse" : ""} />
           {searching ? strings.meals.findingRecipeShort : strings.meals.anotherRecipe}
