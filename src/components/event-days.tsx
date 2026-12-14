@@ -40,7 +40,7 @@ export function EventDays({ days }: { days: CalendarDay[] }) {
             {events.map((event) => (
               <li key={`${event.id}-${day}`} className="relative flex gap-3 text-stone-900">
                 <span aria-hidden className={`absolute top-1.5 -left-[23px] size-3 rounded-full ${day === today ? "bg-mint" : "bg-lilac"}`} />
-                <span className="w-20 shrink-0 text-sm text-stone-500 tabular-nums">{timeLabel(event, day)}</span>
+                <span className="w-24 shrink-0 text-sm whitespace-nowrap text-stone-500 tabular-nums">{timeLabel(event, day)}</span>
                 <span className="min-w-0">
                   <span className="block font-medium break-words">{event.title}</span>
                   {event.endDay > event.startDay && event.endDay !== day && (
