@@ -281,9 +281,10 @@ export function MealPlanner({
  * stand out; they are the ones that matter for the meal.
  */
 function DayEvents({ events }: { events: DayEvent[] }) {
+  const away = events.some((event) => event.atDinner);
   return (
     <div className="flex gap-2 text-sm">
-      <svg aria-hidden viewBox="0 0 20 20" className="mt-0.5 size-4 shrink-0 fill-none stroke-stone-500 stroke-[1.6]">
+      <svg aria-hidden viewBox="0 0 20 20" className={`mt-0.5 size-4 shrink-0 fill-none stroke-[1.6] ${away ? "stroke-[#ffd166]" : "stroke-stone-500"}`}>
         <rect x="3" y="4.5" width="14" height="12.5" rx="2" />
         <path d="M3 8.5h14M7 2.5v4M13 2.5v4" strokeLinecap="round" />
       </svg>
@@ -291,7 +292,7 @@ function DayEvents({ events }: { events: DayEvent[] }) {
       {events.map((event) => (
         <li
           key={event.id}
-          className={`flex gap-2 ${event.atDinner ? "font-medium text-amber-700" : "text-stone-500"}`}
+          className={`flex gap-2 ${event.atDinner ? "font-medium text-[#ffd166]" : "text-stone-500"}`}
         >
           <span className="shrink-0 tabular-nums">{event.time}</span>
           <span className="min-w-0 truncate">{event.title}</span>
