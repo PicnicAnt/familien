@@ -373,17 +373,17 @@ function DayCard({
             )}
             {/* The time decides what is suggested, so the two sit together. */}
             <div className="flex items-stretch rounded-lg ring-1 ring-stone-300">
-              {timeSelect}
-              <span aria-hidden className="w-px bg-stone-300" />
               <button
                 type="button"
                 onClick={onSuggest}
                 disabled={anyBusy || homeCount === 0}
-                className="flex items-center gap-1.5 rounded-r-lg px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50"
+                className="flex items-center gap-1.5 rounded-l-lg px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50"
               >
                 <SparkleIcon />
                 {day.dish ? strings.meals.newSuggestion : strings.meals.suggestOne}
               </button>
+              <span aria-hidden className="w-px bg-stone-300" />
+              {timeSelect}
             </div>
             {day.dish && (
               <button
