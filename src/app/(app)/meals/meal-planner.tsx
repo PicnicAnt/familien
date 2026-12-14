@@ -294,11 +294,13 @@ function DayCard({
         noCooking ? "bg-stone-50" : "bg-white"
       }`}
     >
-      <h2 id={`${id}-title`} className="font-semibold">
-        {label}
-      </h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 id={`${id}-title`} className="font-semibold">
+          {label}
+        </h2>
+        <HomePicker family={family} absentIds={day.absentMemberIds} onToggle={toggleMember} />
+      </div>
 
-      <HomePicker family={family} absentIds={day.absentMemberIds} onToggle={toggleMember} />
 
       {noCooking ? (
         // The choice says it all: "Ingen madlavning".
@@ -676,8 +678,7 @@ function HomePicker({
   }, [open]);
 
   return (
-    <div ref={ref} className="relative flex items-center gap-2">
-      <span className="text-xs font-medium text-stone-500">{strings.meals.home}</span>
+    <div ref={ref} className="relative flex shrink-0 items-center">
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
@@ -706,7 +707,7 @@ function HomePicker({
           id={menuId}
           role="group"
           aria-label={strings.meals.home}
-          className="absolute top-full left-0 z-20 mt-1.5 min-w-48 rounded-2xl bg-night p-1.5 shadow-xl ring-1 ring-[rgba(255,255,255,0.14)]"
+          className="absolute top-full right-0 z-20 mt-1.5 min-w-48 rounded-2xl bg-night p-1.5 shadow-xl ring-1 ring-[rgba(255,255,255,0.14)]"
         >
           {family.map((member) => {
             const isHome = !absentIds.includes(member.id);
