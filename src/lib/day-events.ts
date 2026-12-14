@@ -1,0 +1,49 @@
+import { TIME_ZONE } from "@/lib/dates";
+import { timeLabel } from "@/components/event-days";
+import type { CalendarEvent } from "@/lib/calendar";
+
+/** A calendar event as a meal day shows it. */
+export type DayEvent = {
+  id: string;
+  title: string;
+  /** "16.30–17.30", "Hele dagen", "Fra 18.00"… */
+  time: string;
+  /** Whether it is during dinner (17.00–19.30), when it decides who is home to eat. */
+  atDinner: boolean;
+};
+
+const DINNER_FROM = 17 * 60;
+const DINNER_TILL = 19 * 60 + 30;
+
+const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: TIME_ZONE });
+/** Minutes after midnight in Copenhagen. */
+function minutes(iso: string): number {
+  const [hours, mins] = clock.format(new Date(iso)).split(":").map(Number);
+  return hours * 60 + mins;
+}
+
+function atDinner(event: CalendarEvent, day: string): boolean {
+  if (event.allDay || !event.start || !event.end) return false;
+  const from = event.startDay === day ? minutes(event.start) : 0;
+  const till = event.endDay === day ? minutes(event.end) : 24 * 60;
+  return from < DINNER_TILL && till > DINNER_FROM;
+}
+
+/** Each day's events, all-day first, then by start. Days without events are left out. */
+export function eventsByDay(events: CalendarEvent[], days: string[]): Record<string, DayEvent[]> {
+  const result: Record<string, DayEvent[]> = {};
+  for (const day of days) {
+    const onDay = events
+      .filter((event) => event.startDay <= day && event.endDay >= day)
+      .sort((a, b) => Number(b.allDay) - Number(a.allDay) || (a.start ?? "").localeCompare(b.start ?? ""));
+    if (onDay.length > 0) {
+      result[day] = onDay.map((event) => ({
+        id: event.id,
+        title: event.title,
+        time: timeLabel(event, day),
+        atDinner: atDinner(event, day),
+      }));
+    }
+  }
+  return result;
+}

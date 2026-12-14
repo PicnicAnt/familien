@@ -120,6 +120,8 @@ export const strings = {
     anotherRecipe: "Find en anden opskrift",
     noOtherRecipe: "Fandt ingen anden opskrift. Prøv igen.",
     findIngredients: "Find ingredienser",
+    calendarLabel: "Kalender",
+    atDinner: "(under aftensmaden)",
     findRecipe: "Find opskrift",
     findRecipeAgain: "Prøv igen",
     findingRecipe: "Finder en opskrift og læser ingredienserne…",

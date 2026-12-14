@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Avatar } from "@/components/avatar";
 import { addDaysIso, formatWeekday } from "@/lib/dates";
+import type { DayEvent } from "@/lib/day-events";
 import {
   COOKING_TIMES,
   type CookingTime,
@@ -29,10 +30,13 @@ const SHOW_OFFERS_KEY = "offers:meals";
 export function MealPlanner({
   today,
   initialDays,
+  events,
   family,
 }: {
   today: string;
   initialDays: MealDayDto[];
+  /** Calendar events per day ("YYYY-MM-DD"). */
+  events: Record<string, DayEvent[]>;
   family: Member[];
 }) {
   const [days, setDays] = useState(initialDays);
@@ -245,6 +249,7 @@ export function MealPlanner({
             <DayCard
               day={day}
               label={dayLabel(day.date, today)}
+              events={events[day.date] ?? []}
               family={family}
               isBusy={busy.has(day.date)}
               anyBusy={busy.size > 0}
@@ -271,6 +276,27 @@ export function MealPlanner({
   );
 }
 
+/**
+ * The day's calendar, to see who is home to eat and how busy the day is. Events during dinner
+ * stand out; they are the ones that matter for the meal.
+ */
+function DayEvents({ events }: { events: DayEvent[] }) {
+  return (
+    <ul aria-label={strings.meals.calendarLabel} className="space-y-0.5 text-sm">
+      {events.map((event) => (
+        <li
+          key={event.id}
+          className={`flex gap-2 ${event.atDinner ? "font-medium text-amber-700" : "text-stone-500"}`}
+        >
+          <span className="shrink-0 tabular-nums">{event.time}</span>
+          <span className="min-w-0 truncate">{event.title}</span>
+          {event.atDinner && <span className="sr-only">{strings.meals.atDinner}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function dayLabel(date: string, today: string): string {
   const weekday = formatWeekday(date);
   const capitalized = weekday.charAt(0).toLocaleUpperCase("da-DK") + weekday.slice(1);
@@ -282,6 +308,7 @@ function dayLabel(date: string, today: string): string {
 function DayCard({
   day,
   label,
+  events,
   family,
   isBusy,
   anyBusy,
@@ -299,6 +326,7 @@ function DayCard({
 }: {
   day: MealDayDto;
   label: string;
+  events: DayEvent[];
   family: Member[];
   isBusy: boolean;
   anyBusy: boolean;
@@ -356,6 +384,8 @@ function DayCard({
         </h2>
         <HomePicker family={family} absentIds={day.absentMemberIds} onToggle={toggleMember} />
       </div>
+
+      {events.length > 0 && <DayEvents events={events} />}
 
 
       {noCooking ? (
@@ -510,7 +540,7 @@ function RecipeLine({
       <span
         role="status"
         aria-label={t.findingRecipe}
-        className="flex min-h-9 shrink-0 animate-pulse items-center gap-1.5 rounded-full px-3 text-xs font-medium text-stone-500"
+        className="ai-border relative flex min-h-9 shrink-0 animate-pulse items-center gap-1.5 rounded-full px-3 text-xs font-medium text-stone-500"
       >
         <BookIcon />
         {t.findingRecipeShort}
@@ -524,7 +554,7 @@ function RecipeLine({
         onClick={onFind}
         disabled={disabled}
         title={search === "notFound" ? t.noRecipe : undefined}
-        className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium ring-1 text-stone-600 ring-[rgba(255,255,255,0.12)] hover:text-stone-900 hover:ring-lilac/60 disabled:opacity-50"
+        className="ai-border relative flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-stone-600 hover:text-stone-900 disabled:opacity-50"
       >
         <BookIcon />
         {search === "notFound" ? t.findRecipeAgain : t.findRecipe}

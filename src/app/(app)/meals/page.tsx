@@ -9,6 +9,8 @@ import { MealPlanner } from "./meal-planner";
 import { Suspense } from "react";
 import MealsLoading from "./loading";
 import { requireUser } from "@/lib/session";
+import { getCalendarEvents } from "@/lib/calendar";
+import { eventsByDay } from "@/lib/day-events";
 
 /** The frame shows at once (the skeleton); the content waits for the login check. */
 export default function MealsPage() {
@@ -22,7 +24,14 @@ export default function MealsPage() {
 async function MealsContent() {
   await requireUser();
   const today = await pageToday();
-  const [family, plan] = await Promise.all([getFamilyMembers(), getCachedMealPlan(today, PLAN_DAYS)]);
+  const [family, plan, calendar] = await Promise.all([
+    getFamilyMembers(),
+    getCachedMealPlan(today, PLAN_DAYS),
+    getCalendarEvents(),
+  ]);
+  // The calendar beside each day, to see who is home and how busy the day is. None if it can't be read.
+  const events =
+    calendar.status === "ok" ? eventsByDay(calendar.events, plan.map((day) => day.date)) : {};
 
   return (
     <div className="space-y-4">
@@ -37,6 +46,7 @@ async function MealsContent() {
         key={today}
         today={today}
         initialDays={plan}
+        events={events}
         family={family.map((member) => ({ id: member.id, name: member.name, color: member.color }))}
       />
     </div>

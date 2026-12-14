@@ -18,7 +18,7 @@ function dayLabel(day: string, today: string): string {
 }
 
 /** "09.00–10.30", "Hele dagen", "Fra 18.00" or "Til 10.00", depending on the day shown. */
-function timeLabel(event: CalendarEvent, day: string): string {
+export function timeLabel(event: CalendarEvent, day: string): string {
   if (event.allDay || !event.start || !event.end) return strings.calendar.allDay;
   const starts = event.startDay === day;
   const ends = event.endDay === day;
