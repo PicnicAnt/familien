@@ -80,7 +80,7 @@ export function OfferBrowser({
   bought: BoughtItem[];
 }) {
   const [store, setStore] = useState<string | null>(null);
-  const [sort, setSort] = useState<SortOrder>("alpha");
+  const [sort, setSort] = useState<SortOrder>("often");
   const [query, setQuery] = useState("");
   const today = todayIso();
   // Today by default: those are the offers you can buy in the store now.
@@ -239,9 +239,9 @@ export function OfferBrowser({
           aria-label={strings.stores.sortLabel}
           className={selectClass.replace("w-full", "w-auto shrink-0")}
         >
-          <option value="alpha">{strings.stores.sortAlpha}</option>
-          <option value="discount">{strings.stores.sortDiscount}</option>
           <option value="often">{strings.stores.sortOften}</option>
+          <option value="discount">{strings.stores.sortDiscount}</option>
+          <option value="alpha">{strings.stores.sortAlpha}</option>
         </select>
       </div>
 
