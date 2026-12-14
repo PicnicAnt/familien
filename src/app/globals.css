@@ -96,3 +96,17 @@ h2 {
     animation: none !important;
   }
 }
+
+/*
+ * Dropdowns: the browser's own arrow sits tight against the edge and differs between
+ * phones. Every select gets the same soft chevron with room around it. Unlayered, so it
+ * wins over the padding utilities on each select.
+ */
+select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23a3b2dc' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.6rem center;
+  background-size: 1rem;
+  padding-right: 2rem;
+}

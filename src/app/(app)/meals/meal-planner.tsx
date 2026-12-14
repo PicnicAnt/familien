@@ -276,7 +276,9 @@ function DayCard({
       value={day.cookingTime}
       onChange={(event) => onChange({ cookingTime: event.target.value as CookingTime })}
       aria-label={strings.meals.cookingTime}
-      className="rounded-lg bg-transparent py-2 pr-1 pl-2.5 text-sm text-stone-700 outline-none focus-visible:ring-2 focus-visible:ring-lilac"
+      // A little tighter than other dropdowns, so the bin fits on the line on a phone.
+      style={{ paddingRight: "1.7rem", backgroundPosition: "right 0.45rem center" }}
+      className="rounded-lg bg-transparent py-2 pl-2.5 text-sm text-stone-700 outline-none focus-visible:ring-2 focus-visible:ring-lilac"
     >
       {COOKING_TIMES.map((time) => (
         <option key={time} value={time}>
@@ -359,7 +361,7 @@ function DayCard({
             />
           )}
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {day.dish && day.ingredients.length === 0 && (
               <button
                 type="button"
@@ -377,7 +379,7 @@ function DayCard({
                 type="button"
                 onClick={onSuggest}
                 disabled={anyBusy || homeCount === 0}
-                className="flex items-center gap-1.5 rounded-l-lg px-2.5 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50"
+                className="flex items-center gap-1.5 rounded-l-lg px-2 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50"
               >
                 <SparkleIcon />
                 {day.dish ? strings.meals.newSuggestion : strings.meals.suggestOne}
