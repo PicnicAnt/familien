@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { addDaysIso, formatWeekday } from "@/lib/dates";
 import {
@@ -22,6 +22,8 @@ import {
 
 type Member = { id: string; name: string; color: string };
 
+const SHOW_OFFERS_KEY = "offers:meals";
+
 export function MealPlanner({
   today,
   initialDays,
@@ -32,6 +34,18 @@ export function MealPlanner({
   family: Member[];
 }) {
   const [days, setDays] = useState(initialDays);
+  // Offers on the ingredients: off unless turned on (remembered on this device).
+  const [showOffers, setShowOffersState] = useState(false);
+  useEffect(() => {
+    // localStorage is only available after hydration.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setShowOffersState(localStorage.getItem(SHOW_OFFERS_KEY) === "true");
+  }, []);
+  function toggleOffers() {
+    const next = !showOffers;
+    localStorage.setItem(SHOW_OFFERS_KEY, String(next));
+    setShowOffersState(next);
+  }
   const [busy, setBusy] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState<string | null>(null);
 
@@ -151,6 +165,23 @@ export function MealPlanner({
         </span>
       </div>
 
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={toggleOffers}
+          aria-pressed={showOffers}
+          className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${
+            showOffers ? "bg-amber-100 text-amber-900" : "text-stone-600 hover:bg-stone-200"
+          }`}
+        >
+          <svg aria-hidden viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-2">
+            <path d="M10.5 3H16a1 1 0 0 1 1 1v5.5l-7.5 7.5L3 10.5 10.5 3Z" />
+            <circle cx="13.5" cy="6.5" r="1" />
+          </svg>
+          {showOffers ? strings.lists.hideOffers : strings.lists.showOffers}
+        </button>
+      </div>
+
       {message && (
         <p role="alert" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
           {message}
@@ -166,6 +197,7 @@ export function MealPlanner({
               family={family}
               isBusy={busy.has(day.date)}
               anyBusy={busy.size > 0}
+              showOffers={showOffers}
               onChange={(patch) => update(day.date, patch)}
               onSuggest={() => suggest([day.date])}
               isFinding={finding === day.date}
@@ -200,6 +232,7 @@ function DayCard({
   family,
   isBusy,
   anyBusy,
+  showOffers,
   onChange,
   onSuggest,
   isFinding,
@@ -214,6 +247,7 @@ function DayCard({
   family: Member[];
   isBusy: boolean;
   anyBusy: boolean;
+  showOffers: boolean;
   onChange: (patch: Parameters<typeof saveMealDay>[1]) => void;
   onSuggest: () => void;
   isFinding: boolean;
@@ -324,6 +358,7 @@ function DayCard({
             <IngredientList
               key={day.ingredients.map((item) => `${item.name}:${item.onList}`).join("|")}
               ingredients={day.ingredients}
+              showOffers={showOffers}
               disabled={isBusy}
               onAdd={onAddToList}
             />
@@ -443,14 +478,16 @@ function BookIcon() {
 }
 
 /**
- * The day's ingredients with checkboxes. Offers are shown on the ingredient they belong to.
+ * The day's ingredients with checkboxes. Offers, when turned on, are shown on the ingredient they belong to.
  */
 function IngredientList({
   ingredients,
+  showOffers,
   disabled,
   onAdd,
 }: {
   ingredients: MealIngredient[];
+  showOffers: boolean;
   disabled: boolean;
   onAdd: (names: string[]) => void;
 }) {
@@ -514,7 +551,7 @@ function IngredientList({
                 {item.onList && (
                   <span className="ml-2 text-xs text-emerald-700">{strings.meals.onList}</span>
                 )}
-                {item.offer && (
+                {showOffers && item.offer && (
                   <span className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-amber-900">
                     <span className="flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 font-medium ring-1 ring-amber-200">
                       <span
