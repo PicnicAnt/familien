@@ -137,14 +137,27 @@ export async function getListWithItems(id: string) {
 
 /** Items ticked off on this list before, most used first. Callers must have checked the user. */
 export async function getSuggestions(listId: string, limit = 500): Promise<SuggestionDto[]> {
+  const ticks = db
+    .select({
+      key: listItemTicks.key,
+      days: sql<number>`count(*)`.as("days"),
+      lastDay: sql<string>`max(${listItemTicks.day})`.as("last_day"),
+    })
+    .from(listItemTicks)
+    .where(eq(listItemTicks.listId, listId))
+    .groupBy(listItemTicks.key)
+    .as("ticks");
   return db
     .select({
       key: listItemHistory.key,
       text: listItemHistory.text,
       emoji: listItemHistory.emoji,
       timesCompleted: listItemHistory.timesCompleted,
+      daysTicked: sql<number>`coalesce(${ticks.days}, 0)::int`,
+      tickedToday: sql<boolean>`coalesce(${ticks.lastDay} = (now() at time zone 'Europe/Copenhagen')::date, false)`,
     })
     .from(listItemHistory)
+    .leftJoin(ticks, eq(ticks.key, listItemHistory.key))
     .where(eq(listItemHistory.listId, listId))
     .orderBy(desc(listItemHistory.timesCompleted), desc(listItemHistory.lastCompletedAt))
     .limit(limit);

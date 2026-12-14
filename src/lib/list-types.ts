@@ -17,6 +17,10 @@ export type SuggestionDto = {
   text: string;
   emoji: string | null;
   timesCompleted: number;
+  /** Distinct days it was ticked off (Copenhagen time). */
+  daysTicked: number;
+  /** Ticked off today already, so another tick today doesn't count. */
+  tickedToday: boolean;
 };
 
 export const MAX_ITEM_LENGTH = 200;

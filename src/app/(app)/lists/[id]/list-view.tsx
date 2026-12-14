@@ -130,7 +130,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
   const openItems = items.filter((item) => !item.isDone);
   const doneItems = items.filter((item) => item.isDone);
   const matches = matchSuggestions(suggestions, draft, openItems);
-  const timesTicked = new Map(suggestions.map((suggestion) => [suggestion.key, suggestion.timesCompleted]));
+  const timesTicked = new Map(suggestions.map((suggestion) => [suggestion.key, suggestion.daysTicked]));
   const ticksOf = (text: string) => timesTicked.get(categoryKey(text)) ?? 0;
   // Look up offers again only when the set of open item texts changes.
   const openKeys = type === "shopping" ? [...new Set(openItems.map((item) => categoryKey(item.text)))].sort().join("\n") : "";
@@ -678,6 +678,9 @@ function rememberSuggestion(current: SuggestionDto[], item: ListItemDto): Sugges
     text: item.text.trim(),
     emoji: item.emoji ?? existing?.emoji ?? null,
     timesCompleted: (existing?.timesCompleted ?? 0) + 1,
+    // Days, not ticks: a second tick on the same day doesn't count.
+    daysTicked: (existing?.daysTicked ?? 0) + (existing?.tickedToday ? 0 : 1),
+    tickedToday: true,
   };
   return [...current.filter((suggestion) => suggestion.key !== key), updated].sort(
     (a, b) => b.timesCompleted - a.timesCompleted,
@@ -755,7 +758,7 @@ function ItemRow({
 }: {
   item: ListItemDto;
   offers?: MatchedOffer[];
-  /** How often this item has been ticked off, shown on ticked-off rows in the left slot. */
+  /** On how many days this item has been ticked off, shown on ticked-off rows in the left slot. */
   timesTicked?: number;
   handle?: ReactNode;
   isEditing: boolean;
