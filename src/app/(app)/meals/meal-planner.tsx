@@ -583,7 +583,7 @@ function IngredientList({
   }
 
   return (
-    <Foldable title={strings.meals.ingredientsTitle} note={String(ingredients.length)} defaultOpen>
+    <Foldable title={strings.meals.ingredientsTitle} note={String(ingredients.length)}>
     <fieldset>
       <legend className="sr-only">{strings.meals.ingredientsLegend}</legend>
       <div className="mb-2 flex justify-end">
