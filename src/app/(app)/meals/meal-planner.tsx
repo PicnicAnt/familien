@@ -113,12 +113,47 @@ export function MealPlanner({
     void run([date], async () => [await saveMealDay(date, patch)]);
   }
 
+  // Who is home: shown at once, saved once the ticking stops, and without locking the day.
+  // An answer from an earlier save never undoes a newer tick.
+  const homeSaves = useRef(
+    new Map<string, { timer: ReturnType<typeof setTimeout>; version: number; ids: string[]; done: boolean }>(),
+  );
+  function setAbsent(date: string, absentMemberIds: string[]) {
+    setDays((current) => current.map((day) => (day.date === date ? { ...day, absentMemberIds } : day)));
+    const previous = homeSaves.current.get(date);
+    clearTimeout(previous?.timer);
+    const version = (previous?.version ?? 0) + 1;
+    const timer = setTimeout(() => void saveHome(date, version), 600);
+    homeSaves.current.set(date, { timer, version, ids: absentMemberIds, done: false });
+  }
+  async function saveHome(date: string, version: number) {
+    const pending = homeSaves.current.get(date);
+    if (!pending || pending.done) return;
+    clearTimeout(pending.timer);
+    pending.done = true;
+    try {
+      const fresh = await saveMealDay(date, { absentMemberIds: pending.ids });
+      if (homeSaves.current.get(date)?.version === version) replace([fresh]);
+    } catch {
+      setMessage(strings.meals.saveError);
+    }
+  }
+  /** Saves ticks still waiting, so a suggestion knows who is home. */
+  const flushHome = (dates: string[]) =>
+    Promise.all(
+      dates.map((date) => {
+        const pending = homeSaves.current.get(date);
+        return pending && !pending.done ? saveHome(date, pending.version) : undefined;
+      }),
+    );
+
   function suggest(dates: string[]) {
     if (dates.length === 0) {
       setMessage(strings.meals.nothingToSuggest);
       return;
     }
     void run(dates, async () => {
+      await flushHome(dates);
       const result = await suggestMeals(dates);
       if (!result.ok) {
         setMessage(strings.meals.suggestError);
@@ -135,6 +170,7 @@ export function MealPlanner({
     setFinding(date);
     void run([date], async () => {
       try {
+        await flushHome([date]);
         const result = await findMealIngredients(date);
         if (!result.ok) {
           setMessage(strings.meals.findIngredientsError);
@@ -202,6 +238,7 @@ export function MealPlanner({
               anyBusy={busy.size > 0}
               showOffers={showOffers}
               onChange={(patch) => update(day.date, patch)}
+              onAbsentChange={(ids) => setAbsent(day.date, ids)}
               onSuggest={() => suggest([day.date])}
               isFinding={finding === day.date}
               recipeSearch={recipeSearch.get(day.date) ?? null}
@@ -237,6 +274,7 @@ function DayCard({
   anyBusy,
   showOffers,
   onChange,
+  onAbsentChange,
   onSuggest,
   isFinding,
   recipeSearch,
@@ -252,6 +290,7 @@ function DayCard({
   anyBusy: boolean;
   showOffers: boolean;
   onChange: (patch: Parameters<typeof saveMealDay>[1]) => void;
+  onAbsentChange: (absentMemberIds: string[]) => void;
   onSuggest: () => void;
   isFinding: boolean;
   recipeSearch: "searching" | "notFound" | null;
@@ -268,7 +307,7 @@ function DayCard({
     const absent = day.absentMemberIds.includes(memberId)
       ? day.absentMemberIds.filter((entry) => entry !== memberId)
       : [...day.absentMemberIds, memberId];
-    onChange({ absentMemberIds: absent });
+    onAbsentChange(absent);
   }
 
   const timeSelect = (
