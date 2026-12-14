@@ -589,48 +589,64 @@ function IngredientList({
           </button>
         )}
       </div>
-      <ul className="flex flex-wrap gap-1.5">
+      {/* A full list to cook from: names never fade. The right edge says what is on the shopping list. */}
+      <ul className="divide-y divide-stone-200/70">
         {ingredients.map((item, index) => {
           const inputId = `${id}-${index}`;
           const isChosen = !item.onList && chosen.has(item.name);
           const name = item.name.charAt(0).toLocaleUpperCase("da-DK") + item.name.slice(1);
           return (
             <li key={item.name}>
-              <input
-                id={inputId}
-                type="checkbox"
-                checked={item.onList || isChosen}
-                disabled={item.onList || disabled}
-                onChange={() => toggle(item.name)}
-                className="peer sr-only"
-              />
               <label
                 htmlFor={inputId}
-                className={`flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-sm ring-1 transition select-none peer-focus-visible:ring-2 peer-focus-visible:ring-lilac ${
-                  item.onList
-                    ? "cursor-default text-stone-400 ring-stone-200"
-                    : isChosen
-                      ? "bg-stone-100 text-stone-900 ring-stone-300"
-                      : "text-stone-500 ring-stone-200 hover:text-stone-800"
-                }`}
+                className={`flex min-h-11 items-center gap-3 py-2 select-none ${item.onList ? "" : "cursor-pointer"}`}
               >
-                {item.emoji && <span aria-hidden>{item.emoji}</span>}
-                <span className={item.onList ? "line-through decoration-stone-400/60" : ""}>{name}</span>
-                {item.amount && <span className="text-xs text-stone-500">{item.amount}</span>}
-                {showOffers && item.offer && (
-                  <span
-                    className="flex items-center gap-1 text-xs font-medium text-amber-900"
-                    title={`${storeName(item.offer.storeId)}: ${item.offer.heading}${item.offer.quantity ? ` (${item.offer.quantity})` : ""}`}
-                  >
+                <span aria-hidden className="w-6 shrink-0 text-center text-lg leading-none">
+                  {item.emoji}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[0.95rem] text-stone-900">{name}</span>
+                  {showOffers && item.offer && (
                     <span
-                      aria-hidden
-                      className="size-2 rounded-full"
-                      style={{ background: storeColor(item.offer.storeId) }}
-                    />
-                    {strings.meals.offerAt(storeName(item.offer.storeId), formatPrice(item.offer.priceOre))}
+                      className="mt-0.5 flex items-center gap-1 text-xs font-medium text-amber-900"
+                      title={`${storeName(item.offer.storeId)}: ${item.offer.heading}${item.offer.quantity ? ` (${item.offer.quantity})` : ""}`}
+                    >
+                      <span
+                        aria-hidden
+                        className="size-2 rounded-full"
+                        style={{ background: storeColor(item.offer.storeId) }}
+                      />
+                      {strings.meals.offerAt(storeName(item.offer.storeId), formatPrice(item.offer.priceOre))}
+                    </span>
+                  )}
+                </span>
+                {item.amount && (
+                  <span className="shrink-0 text-sm text-stone-500 tabular-nums">{item.amount}</span>
+                )}
+                <input
+                  id={inputId}
+                  type="checkbox"
+                  checked={item.onList || isChosen}
+                  disabled={item.onList || disabled}
+                  onChange={() => toggle(item.name)}
+                  aria-label={item.onList ? `${name}: ${strings.meals.onList}` : strings.meals.chooseForList(name)}
+                  className="peer sr-only"
+                />
+                {item.onList ? (
+                  <span className="flex shrink-0 items-center gap-1 rounded-full bg-mint/15 px-2 py-1 text-xs font-medium text-mint">
+                    <CheckIcon />
+                    {strings.meals.onListBadge}
+                  </span>
+                ) : (
+                  <span
+                    aria-hidden
+                    className={`flex size-6 shrink-0 items-center justify-center rounded-full ring-2 transition peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-lilac ${
+                      isChosen ? "bg-lilac text-night ring-lilac" : "ring-stone-300"
+                    }`}
+                  >
+                    {isChosen && <CheckIcon />}
                   </span>
                 )}
-                {item.onList && <span className="sr-only">{strings.meals.onList}</span>}
               </label>
             </li>
           );
@@ -658,6 +674,14 @@ function siteName(url: string): string {
   } catch {
     return url;
   }
+}
+
+function CheckIcon() {
+  return (
+    <svg aria-hidden viewBox="0 0 20 20" className="size-3.5 fill-none stroke-current stroke-[2.5]">
+      <path d="M5 10.5l3.5 3.5L15 7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
 }
 
 /** A section with a heading that folds it open and shut. */

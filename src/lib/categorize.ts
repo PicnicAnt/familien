@@ -32,7 +32,7 @@ ${GROCERY_SECTIONS.map((section) => `- ${section}: ${GROCERY_SECTION_LABELS[sect
 
 Varerne er skrevet i fritekst og kan have stavefejl, mængder ("2 l mælk") eller mærker ("Arla minimælk"). Vælg den afdeling, hvor varen typisk står i butikken. Brug kun "other", hvis varen ikke hører hjemme i nogen af de andre. Giv hver vare præcis ét svar med samme index, som den har i listen.
 
-Giv også hver vare én emoji, der passer til den (fx 🍌 for bananer, 🥛 for mælk, 🧻 for toiletpapir). Findes der ingen emoji, der passer godt, så giv en tom streng i stedet for at gætte.`;
+Giv også hver vare én emoji, der passer til den (fx 🍌 for bananer, 🥛 for mælk, 🧻 for toiletpapir). Krydderier og krydderurter, der er tørrede (fx spidskommen, paprika, karry, oregano, kanel), får 🧂. Findes der ingen emoji, der passer godt, så giv en tom streng i stedet for at gætte.`;
 
 /** What we know about one item text. */
 export type ItemInfo = { section: GrocerySection; emoji: string };

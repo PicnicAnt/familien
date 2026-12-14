@@ -36,12 +36,13 @@ async function withEmojis(ingredients: MealIngredient[]): Promise<MealIngredient
     ...item,
     name: item.name.charAt(0).toLocaleUpperCase("da-DK") + item.name.slice(1),
   }));
-  const missing = capitalized.filter((item) => item.emoji === undefined);
+  // Also those without one: the cache may know one now (e.g. 🧂 for spices).
+  const missing = capitalized.filter((item) => !item.emoji);
   if (missing.length === 0) return capitalized;
   try {
     const info = await getItemInfo(missing.map((item) => item.name));
     return capitalized.map((item) =>
-      item.emoji === undefined ? { ...item, emoji: info.get(categoryKey(item.name))?.emoji || null } : item,
+      item.emoji ? item : { ...item, emoji: info.get(categoryKey(item.name))?.emoji || null },
     );
   } catch (error) {
     console.error("Ingredient emojis failed:", error);

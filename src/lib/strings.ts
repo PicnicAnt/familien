@@ -115,6 +115,8 @@ export const strings = {
     chooseAll: "Vælg alle",
     chooseNone: "Fravælg alle",
     onList: "på listen",
+    onListBadge: "På listen",
+    chooseForList: (name: string) => `Læg ${name} på indkøbslisten`,
     offerAt: (store: string, price: string) => `${store} ${price}`,
     addChosen: (count: number) =>
       count === 0
