@@ -215,7 +215,7 @@ export function OfferBrowser({ offers, status }: { offers: OfferDto[]; status: S
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {filtered.slice(0, shown).map((offer) => (
-            <OfferCard key={offer.id} offer={offer} />
+            <OfferCard key={offer.id} offer={offer} showStore={store === null} />
           ))}
         </ul>
       )}
@@ -261,7 +261,8 @@ function FilterChip({
 
 type AddState = "idle" | "editing" | "saving" | "added" | "failed" | "noList";
 
-function OfferCard({ offer }: { offer: OfferDto }) {
+/** `showStore`: mark the image with the store's icon (when offers from several stores show). */
+function OfferCard({ offer, showStore }: { offer: OfferDto; showStore: boolean }) {
   const startsLater = new Date(offer.runFrom) > new Date();
   const [state, setState] = useState<AddState>("idle");
   const [text, setText] = useState(offer.heading);
@@ -292,9 +293,11 @@ function OfferCard({ offer }: { offer: OfferDto }) {
             className="object-contain p-2"
           />
         )}
-        <span className="absolute top-2 left-2 rounded-full shadow-md">
-          <StoreIcon storeId={offer.storeId} size={40} />
-        </span>
+        {showStore && (
+          <span className="absolute top-2 left-2 rounded-full shadow-md">
+            <StoreIcon storeId={offer.storeId} size={40} />
+          </span>
+        )}
         <span className="absolute bottom-2 left-2 rounded-lg bg-stone-900/90 px-2 py-0.5 text-sm font-semibold text-white">
           {formatPrice(offer.priceOre)}
         </span>
