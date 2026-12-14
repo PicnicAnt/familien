@@ -72,15 +72,16 @@ export function MealPlanner({
       return next;
     });
 
-  function findRecipes(fresh: MealDayDto[]) {
+  function findRecipes(fresh: MealDayDto[], another = false) {
     for (const day of fresh) {
-      if (!day.dish || (day.recipe && day.recipe.steps.length > 0)) continue;
+      if (!day.dish || (!another && day.recipe && day.recipe.steps.length > 0)) continue;
       setRecipeState(day.date, "searching");
-      void findMealRecipe(day.date)
+      void findMealRecipe(day.date, another)
         .then((result) => {
           const found = result.ok ? result.days[0] : undefined;
           if (found) replace([found]);
-          setRecipeState(day.date, found?.recipe?.steps.length ? null : "notFound");
+          const changed = !another || found?.recipe?.url !== day.recipe?.url;
+          setRecipeState(day.date, changed && found?.recipe?.steps.length ? null : "notFound");
         })
         .catch(() => setRecipeState(day.date, "notFound"));
     }
@@ -244,6 +245,7 @@ export function MealPlanner({
               isFinding={finding === day.date}
               recipeSearch={recipeSearch.get(day.date) ?? null}
               onFindRecipe={() => findRecipes([day])}
+              onAnotherRecipe={() => findRecipes([day], true)}
               onFindIngredients={() => findIngredients(day.date)}
               onClear={() => void run([day.date], async () => [await clearMealDay(day.date)])}
               onAddToList={(names) =>
@@ -280,6 +282,7 @@ function DayCard({
   isFinding,
   recipeSearch,
   onFindRecipe,
+  onAnotherRecipe,
   onFindIngredients,
   onClear,
   onAddToList,
@@ -296,6 +299,7 @@ function DayCard({
   isFinding: boolean;
   recipeSearch: "searching" | "notFound" | null;
   onFindRecipe: () => void;
+  onAnotherRecipe: () => void;
   onFindIngredients: () => void;
   onClear: () => void;
   onAddToList: (names: string[]) => void;
@@ -405,8 +409,9 @@ function DayCard({
             <RecipeSteps
               recipe={day.recipe}
               disabled={isBusy}
-              searching={recipeSearch === "searching"}
+              search={recipeSearch}
               onFetch={onFindRecipe}
+              onAnother={onAnotherRecipe}
             />
           )}
 
@@ -723,14 +728,17 @@ function Foldable({
 function RecipeSteps({
   recipe,
   disabled,
-  searching,
+  search,
   onFetch,
+  onAnother,
 }: {
   recipe: MealRecipe;
   disabled: boolean;
-  searching: boolean;
+  search: "searching" | "notFound" | null;
   onFetch: () => void;
+  onAnother: () => void;
 }) {
+  const searching = search === "searching";
   return (
     <Foldable title={strings.meals.recipeTitle} note={recipe.servings}>
       {recipe.steps.length > 0 ? (
@@ -769,6 +777,22 @@ function RecipeSteps({
         {strings.meals.recipeSource(siteName(recipe.url))}
         <span className="sr-only"> {strings.meals.opensInNewTab}</span>
       </a>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={onAnother}
+          disabled={disabled || searching}
+          className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-stone-700 ring-1 ring-stone-300 hover:bg-stone-100 disabled:opacity-50"
+        >
+          <SparkleIcon className={searching ? "animate-pulse" : ""} />
+          {searching ? strings.meals.findingRecipeShort : strings.meals.anotherRecipe}
+        </button>
+        {search === "notFound" && (
+          <span className="text-sm text-stone-500" role="status">
+            {strings.meals.noOtherRecipe}
+          </span>
+        )}
+      </div>
     </Foldable>
   );
 }

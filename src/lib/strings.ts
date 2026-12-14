@@ -101,6 +101,8 @@ export const strings = {
     recipeSource: (site: string) => `Original opskrift på ${site}`,
     recipeNoSteps: "Fremgangsmåden er ikke hentet endnu.",
     recipeFetchSteps: "Hent fremgangsmåden",
+    anotherRecipe: "Find en anden opskrift",
+    noOtherRecipe: "Fandt ingen anden opskrift. Prøv igen.",
     findIngredients: "Find ingredienser",
     findRecipe: "Find opskrift",
     findRecipeAgain: "Prøv igen",

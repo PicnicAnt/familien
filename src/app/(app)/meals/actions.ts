@@ -159,13 +159,15 @@ export async function findMealIngredients(date: string): Promise<SuggestResult> 
  * Searches the web for a recipe for the day's dish and replaces the ingredients with the
  * recipe's own (with amounts and offers). ok with an unchanged day means none was found.
  */
-export async function findMealRecipe(date: string): Promise<SuggestResult> {
+export async function findMealRecipe(date: string, another = false): Promise<SuggestResult> {
   try {
     await requireUser();
     const day = await readDay(isoDate.parse(date));
     if (!day.dish.trim()) return { ok: true, days: [day] };
     await refreshOffers();
-    const found = await findRecipe(day, await getOffers());
+    // "Another" asks for a different recipe than the one shown.
+    const exclude = another && day.recipe ? [day.recipe.url] : [];
+    const found = await findRecipe(day, await getOffers(), exclude);
     // The dish may have been changed while searching: keep only a matching result.
     const current = await readDay(day.date);
     if (!found || current.dish !== day.dish) return { ok: true, days: [current] };

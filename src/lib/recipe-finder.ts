@@ -65,7 +65,12 @@ export type RecipeResult = { recipe: MealRecipe; ingredients: MealIngredient[] |
  * results are accepted, so a made-up link can't slip through; ingredients are only used when
  * that page was actually fetched.
  */
-export async function findRecipe(day: MealDayDto, offers: OfferDto[]): Promise<RecipeResult | null> {
+export async function findRecipe(
+  day: MealDayDto,
+  offers: OfferDto[],
+  /** Recipes the family has seen and wants another than (for "Find en anden opskrift"). */
+  exclude: string[] = [],
+): Promise<RecipeResult | null> {
   const time =
     day.cookingTime === "long"
       ? "god tid"
@@ -74,6 +79,9 @@ export async function findRecipe(day: MealDayDto, offers: OfferDto[]): Promise<R
     `Ret: ${day.dish}`,
     day.description ? `Beskrivelse: ${day.description}` : null,
     `Tid: ${time}`,
+    exclude.length > 0
+      ? `Familien vil have en anden opskrift end disse, så vælg ikke dem eller andre fra samme side:\n${exclude.join("\n")}`
+      : null,
   ]
     .filter(Boolean)
     .join("\n");
@@ -123,6 +131,7 @@ export async function findRecipe(day: MealDayDto, offers: OfferDto[]): Promise<R
     if (!chosen?.url) return null;
     const url = normalizeUrl(chosen.url);
     if (!url || !(searched.has(url) || fetched.has(url))) return null;
+    if (exclude.some((other) => normalizeUrl(other) === url)) return null;
 
     const read = fetched.has(url);
     const ingredients = read ? toIngredients(chosen.ingredients, offers) : [];
