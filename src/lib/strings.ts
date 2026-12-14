@@ -54,7 +54,6 @@ export const strings = {
   overview: {
     greeting: (name: string) => `Hej, ${name}`,
     upcomingEvents: "Kommende begivenheder",
-    calendarComingSoon: "Familiekalenderen bliver forbundet i næste version.",
     shopping: "Indkøb",
     openItems: (count: number) => (count === 1 ? "1 ting mangler" : `${count} ting mangler`),
     noShoppingList: "Der er ingen indkøbsliste endnu.",
@@ -129,7 +128,20 @@ export const strings = {
 
   calendar: {
     title: "Kalender",
-    comingSoon: "Her kommer familiens begivenheder fra Google Kalender.",
+    today: "I dag",
+    tomorrow: "I morgen",
+    allDay: "Hele dagen",
+    from: (time: string) => `Fra ${time}`,
+    until: (time: string) => `Til ${time}`,
+    untilDate: (date: string) => `Til og med ${date}`,
+    empty: (days: number) => `Ingen begivenheder de næste ${days} dage.`,
+    emptySoon: "Ingen begivenheder den næste uge.",
+    notConfigured: "Familiekalenderen er ikke forbundet endnu.",
+    errors: {
+      "not-shared": "Kalenderen \"Familie\" er ikke delt med appen. Se README under \"Kalender\".",
+      auth: "Appen kunne ikke logge ind hos Google Kalender. Tjek nøglen til service-kontoen.",
+      other: "Kunne ikke hente familiekalenderen lige nu. Prøv igen om lidt.",
+    },
   },
 
   lists: {

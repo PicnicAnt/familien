@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { Card } from "@/components/card";
+import { CalendarProblem, EventDays } from "@/components/event-days";
+import { getCalendarEvents, groupByDay } from "@/lib/calendar";
 import { formatFullDate } from "@/lib/dates";
 import { getFamilyMembers } from "@/lib/family";
 import { getShoppingOverview } from "@/lib/lists";
@@ -8,10 +10,13 @@ import { strings } from "@/lib/strings";
 
 export default async function OverviewPage() {
   const user = await requireUser();
-  const [shoppingLists, family] = await Promise.all([
+  const [shoppingLists, family, calendar] = await Promise.all([
     getShoppingOverview(),
     getFamilyMembers(),
+    getCalendarEvents(),
   ]);
+  // The next week, at most a few days, so the overview stays short.
+  const upcomingDays = calendar.status === "ok" ? groupByDay(calendar.events, 7).slice(0, 3) : [];
   const firstName = user.name.split(" ")[0];
 
   return (
@@ -31,7 +36,13 @@ export default async function OverviewPage() {
           </Link>
         }
       >
-        <p className="text-sm text-stone-500">{strings.overview.calendarComingSoon}</p>
+        {calendar.status !== "ok" ? (
+          <CalendarProblem result={calendar} />
+        ) : upcomingDays.length === 0 ? (
+          <p className="text-sm text-stone-500">{strings.calendar.emptySoon}</p>
+        ) : (
+          <EventDays days={upcomingDays} />
+        )}
       </Card>
 
       <Card title={strings.overview.shopping}>

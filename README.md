@@ -55,6 +55,21 @@ Killing the database process in the middle of a write can corrupt `.pglite` ("PG
 2. `npm run db:generate -- --name <what-changed>` creates a migration in `drizzle/`.
 3. `npm run db:migrate` applies it locally. On Vercel, `vercel-build` applies migrations before building.
 
+## Kalender
+
+The overview and `/calendar` show events from the shared Google calendar "Familie", read-only, through a Google service account. Events are cached for 5 minutes. One-time setup:
+
+1. In Google Cloud (the same project as the OAuth client), go to **APIs & Services → Library** and enable the **Google Calendar API**.
+2. Go to **IAM & Admin → Service accounts → Create service account** (for example `familien-kalender`). It needs no roles. Open it, then **Keys → Add key → Create new key → JSON**, and download the file.
+3. In Google Calendar (as Martin or Emilie), open the settings for **Familie**. Under **Share with specific people**, add the service account's email (`…@….iam.gserviceaccount.com`) with **See all event details**.
+4. On the same settings page, under **Integrate calendar**, copy the **Calendar ID** (`…@group.calendar.google.com`).
+5. Set three environment variables, in `.env.local` and in Vercel:
+   - `GOOGLE_CALENDAR_ID`: the Calendar ID from step 4
+   - `GOOGLE_SERVICE_ACCOUNT_EMAIL`: `client_email` from the JSON file
+   - `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY`: `private_key` from the JSON file, the whole `-----BEGIN PRIVATE KEY-----…` text. With the `\n` sequences as they are is fine. In `.env.local`, put it in double quotes.
+
+Then delete the downloaded JSON file. If the page says the calendar isn't shared with the app, step 3 or 4 is wrong.
+
 ## Deploying to Vercel
 
 1. Push the repository to GitHub and import it in Vercel.

@@ -67,8 +67,8 @@ Next.js on Vercel
 - Danish layout and navigation
 - Connect the GitHub repository to Vercel
 
-**Phase 2 – Calendar**
-- "Kommende begivenheder" view, grouped by day
+**Phase 2 – Calendar** (built 2026-12-14; needs the service account and the "Familie" calendar shared with it, see README → "Kalender")
+- "Kommende begivenheder" view, grouped by day: `/calendar` shows 30 days, the overview the next few days
 
 **Phase 3 – Lists** (done)
 - Shopping and todo lists: add, tick off, edit, delete, drag to reorder, clear completed
