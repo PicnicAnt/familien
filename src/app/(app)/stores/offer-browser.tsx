@@ -119,6 +119,7 @@ export function OfferBrowser({ offers, status }: { offers: OfferDto[]; status: S
           <FilterChip
             key={entry.id}
             active={store === entry.id}
+            colors={entry.chip}
             onClick={() => {
               setStore(entry.id);
               // A tilbudsavis from another store would show nothing.
@@ -127,7 +128,8 @@ export function OfferBrowser({ offers, status }: { offers: OfferDto[]; status: S
             }}
           >
             <StoreIcon storeId={entry.id} size={32} className="-my-1.5 -ml-3 rounded-full" />
-            {entry.name} <span className="text-stone-400">{counts.get(entry.id) ?? 0}</span>
+            {entry.name}{" "}
+            <span className={store === entry.id ? "opacity-70" : "text-stone-400"}>{counts.get(entry.id) ?? 0}</span>
           </FilterChip>
         ))}
       </div>
@@ -237,23 +239,33 @@ export function OfferBrowser({ offers, status }: { offers: OfferDto[]; status: S
 const selectClass =
   "w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-stone-500 focus:ring-2 focus:ring-stone-200";
 
+/** `colors`: a store's own colours for the chip when chosen (see STORES). */
 function FilterChip({
   active,
   onClick,
+  colors,
   children,
 }: {
   active: boolean;
   onClick: () => void;
+  colors?: { ring: string; bg: string; text: string };
   children: React.ReactNode;
 }) {
+  const own = active && colors;
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={active}
       className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium ring-1 transition ${
-        active ? "bg-stone-900 text-white ring-stone-900" : "bg-white text-stone-700 ring-stone-200 hover:bg-stone-100"
+        own
+          ? ""
+          : active
+            ? "bg-stone-900 text-white ring-stone-900"
+            : "bg-white text-stone-700 ring-stone-200 hover:bg-stone-100"
       }`}
+      // Inline, so the dark theme's colour mapping leaves the store's colours alone.
+      style={own ? { background: colors.bg, color: colors.text, boxShadow: `0 0 0 2px ${colors.ring}` } : undefined}
     >
       {children}
     </button>

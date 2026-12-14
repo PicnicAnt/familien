@@ -5,15 +5,47 @@
  * the offers right if a store has its own. Find store ids with Tjek's
  * /v2/stores?dealer_ids=<dealer>&r_lat=57.162&r_lng=9.731&order_by=distance.
  */
+/**
+ * `chip`: a chosen store's filter chip on Tilbud, in the colours of its icon (public/stores):
+ * the icon's ring colour as border, and its background and text colours.
+ */
 export const STORES = [
   // Aabybro Centret 2 C
-  { id: "rema", name: "Rema 1000", tjekDealerId: "11deC", tjekStoreId: "XKCeSLUy", color: "#1e3a8a" },
+  {
+    id: "rema",
+    name: "Rema 1000",
+    tjekDealerId: "11deC",
+    tjekStoreId: "XKCeSLUy",
+    color: "#1e3a8a",
+    chip: { ring: "#ed1b23", bg: "#ffffff", text: "#0050a0" },
+  },
   // Østergade 29-31
-  { id: "netto", name: "Netto", tjekDealerId: "9ba51", tjekStoreId: "b25alJm", color: "#ca8a04" },
+  {
+    id: "netto",
+    name: "Netto",
+    tjekDealerId: "9ba51",
+    tjekStoreId: "b25alJm",
+    color: "#ca8a04",
+    chip: { ring: "#ffd200", bg: "#232323", text: "#ffd200" },
+  },
   // Passagen 70
-  { id: "365", name: "365discount", tjekDealerId: "DWZE1w", tjekStoreId: "vuRws48VekEcC5v9bi7ds", color: "#dc2626" },
+  {
+    id: "365",
+    name: "365discount",
+    tjekDealerId: "DWZE1w",
+    tjekStoreId: "vuRws48VekEcC5v9bi7ds",
+    color: "#dc2626",
+    chip: { ring: "#00aa46", bg: "#00aa46", text: "#ffffff" },
+  },
   // Aabybrocentret 12
-  { id: "meny", name: "Meny", tjekDealerId: "267e1m", tjekStoreId: "dd9fWmD", color: "#15803d" },
+  {
+    id: "meny",
+    name: "Meny",
+    tjekDealerId: "267e1m",
+    tjekStoreId: "dd9fWmD",
+    color: "#15803d",
+    chip: { ring: "#d0002a", bg: "#ffffff", text: "#d0002a" },
+  },
 ] as const;
 
 export type StoreId = (typeof STORES)[number]["id"];
