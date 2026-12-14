@@ -282,7 +282,12 @@ export function MealPlanner({
  */
 function DayEvents({ events }: { events: DayEvent[] }) {
   return (
-    <ul aria-label={strings.meals.calendarLabel} className="space-y-0.5 text-sm">
+    <div className="flex gap-2 text-sm">
+      <svg aria-hidden viewBox="0 0 20 20" className="mt-0.5 size-4 shrink-0 fill-none stroke-stone-500 stroke-[1.6]">
+        <rect x="3" y="4.5" width="14" height="12.5" rx="2" />
+        <path d="M3 8.5h14M7 2.5v4M13 2.5v4" strokeLinecap="round" />
+      </svg>
+      <ul aria-label={strings.meals.calendarLabel} className="min-w-0 flex-1 space-y-0.5">
       {events.map((event) => (
         <li
           key={event.id}
@@ -293,7 +298,8 @@ function DayEvents({ events }: { events: DayEvent[] }) {
           {event.atDinner && <span className="sr-only">{strings.meals.atDinner}</span>}
         </li>
       ))}
-    </ul>
+      </ul>
+    </div>
   );
 }
 
