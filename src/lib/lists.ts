@@ -25,6 +25,18 @@ export async function getListsWithOpenCounts() {
     .orderBy(asc(todoLists.sortOrder), asc(todoLists.name));
 }
 
+/** The main shopping list (the first one in the lists' order), or null if there is none. */
+export async function getMainShoppingListId(): Promise<string | null> {
+  await requireUser();
+  const [row] = await db
+    .select({ id: todoLists.id })
+    .from(todoLists)
+    .where(eq(todoLists.type, "shopping"))
+    .orderBy(asc(todoLists.sortOrder), asc(todoLists.name))
+    .limit(1);
+  return row?.id ?? null;
+}
+
 /**
  * Items of a list: open items in their manual order, then done items, most recently done first.
  * Callers must have checked that a user is logged in.

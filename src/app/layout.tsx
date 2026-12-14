@@ -11,10 +11,17 @@ const geistSans = Geist({
 export const metadata: Metadata = {
   title: strings.appName,
   description: strings.appDescription,
+  applicationName: strings.appName,
+  // iPhone: "Føj til hjemmeskærm" opens the app full screen, without Safari's bars.
+  appleWebApp: { capable: true, title: strings.appName, statusBarStyle: "default" },
+  icons: { apple: "/apple-touch-icon.png" },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {
   themeColor: "#f5f5f4",
+  // Lets the bottom navigation sit above the iPhone home indicator (safe-area padding).
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

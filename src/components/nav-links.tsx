@@ -4,21 +4,34 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { strings } from "@/lib/strings";
 
-const links = [
-  { href: "/", label: strings.nav.overview },
-  { href: "/calendar", label: strings.nav.calendar },
-  { href: "/lists", label: strings.nav.lists },
-  { href: "/meals", label: strings.nav.meals },
-  { href: "/stores", label: strings.nav.stores },
-] as const;
+/** The menu. The shopping list comes right after the overview: it is the most used page. */
+function menu(shoppingHref: string) {
+  return [
+    { href: "/", label: strings.nav.overview },
+    { href: shoppingHref, label: strings.nav.shopping },
+    { href: "/calendar", label: strings.nav.calendar },
+    { href: "/lists", label: strings.nav.lists },
+    { href: "/meals", label: strings.nav.meals },
+    { href: "/stores", label: strings.nav.stores },
+  ];
+}
 
-function isActive(pathname: string, href: string) {
-  return href === "/" ? pathname === "/" : pathname.startsWith(href);
+/** The most specific menu entry for the page: on the shopping list, "Indkøb" rather than "Lister". */
+function activeHref(pathname: string, hrefs: string[]): string | null {
+  const matches = hrefs.filter((href) =>
+    href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`),
+  );
+  return matches.sort((a, b) => b.length - a.length)[0] ?? null;
 }
 
 /** Navigation links. Rendered as a top bar on desktop and a bottom bar on phones. */
-export function NavLinks({ variant }: { variant: "top" | "bottom" }) {
+export function NavLinks({ variant, shoppingHref }: { variant: "top" | "bottom"; shoppingHref: string }) {
   const pathname = usePathname();
+  const links = menu(shoppingHref);
+  const active = activeHref(
+    pathname,
+    links.map((link) => link.href),
+  );
 
   if (variant === "top") {
     return (
@@ -27,10 +40,9 @@ export function NavLinks({ variant }: { variant: "top" | "bottom" }) {
           <Link
             key={link.href}
             href={link.href}
+            aria-current={link.href === active ? "page" : undefined}
             className={`rounded-lg px-3 py-2 text-sm font-medium transition ${
-              isActive(pathname, link.href)
-                ? "bg-stone-900 text-white"
-                : "text-stone-600 hover:bg-stone-200"
+              link.href === active ? "bg-stone-900 text-white" : "text-stone-600 hover:bg-stone-200"
             }`}
           >
             {link.label}
@@ -46,8 +58,9 @@ export function NavLinks({ variant }: { variant: "top" | "bottom" }) {
         <Link
           key={link.href}
           href={link.href}
-          className={`py-3 text-center text-sm font-medium ${
-            isActive(pathname, link.href) ? "text-stone-900" : "text-stone-500"
+          aria-current={link.href === active ? "page" : undefined}
+          className={`px-0.5 py-3 text-center text-xs font-medium ${
+            link.href === active ? "text-stone-900" : "text-stone-500"
           }`}
         >
           {link.label}
