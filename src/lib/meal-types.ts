@@ -23,6 +23,8 @@ export type MealIngredient = {
   name: string;
   /** How much the recipe uses, e.g. "500 g" (only for ingredients read from a recipe). */
   amount?: string | null;
+  /** As on the shopping list, e.g. "🥕". Missing on days saved before emojis; null when there is none. */
+  emoji?: string | null;
   offer: MealOffer | null;
   /** Already put on the shopping list from this day. */
   onList: boolean;

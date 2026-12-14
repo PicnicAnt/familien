@@ -349,7 +349,7 @@ function DayCard({
       ) : (
         <>
           {/* The dish and its description, as one. */}
-          <div className="rounded-2xl bg-stone-50 ring-1 ring-[rgba(255,255,255,0.06)] transition focus-within:ring-lilac/60">
+          <div className="-mx-3 rounded-2xl ring-1 ring-transparent transition hover:bg-stone-50/60 focus-within:bg-stone-50 focus-within:ring-lilac/60">
             <div className="flex items-start gap-2 pr-3">
               <div className="min-w-0 flex-1">
                 <DishInput
@@ -361,7 +361,7 @@ function DayCard({
                 />
               </div>
               {day.dish && (
-                <div className="pt-2">
+                <div className="pt-1.5">
                 <RecipeLine
                   recipe={day.recipe}
                   dish={day.dish}
@@ -373,7 +373,7 @@ function DayCard({
               )}
             </div>
             {day.description && (
-              <p className="mx-4 -mt-1 mb-3 border-l-2 border-lilac/40 py-0.5 pl-3.5 text-[0.9rem] leading-relaxed text-stone-500 italic">
+              <p className="mx-3 -mt-0.5 mb-2 border-l-2 border-lilac/40 py-0.5 pl-3.5 text-[0.9rem] leading-relaxed text-stone-500 italic">
                 {day.description}
               </p>
             )}
@@ -559,9 +559,9 @@ function IngredientList({
   }
 
   return (
-    <fieldset className="rounded-xl bg-stone-50 p-3">
+    <fieldset>
       <legend className="sr-only">{strings.meals.ingredientsLegend}</legend>
-      <div className="mb-1 flex items-center justify-between gap-2">
+      <div className="mb-2 flex items-center justify-between gap-2">
         <p className="text-xs font-medium text-stone-500" aria-hidden>
           {strings.meals.ingredientsTitle}
         </p>
@@ -581,41 +581,48 @@ function IngredientList({
           </button>
         )}
       </div>
-      <ul className="divide-y divide-stone-200/70">
+      <ul className="flex flex-wrap gap-1.5">
         {ingredients.map((item, index) => {
           const inputId = `${id}-${index}`;
+          const isChosen = !item.onList && chosen.has(item.name);
+          const name = item.name.charAt(0).toLocaleUpperCase("da-DK") + item.name.slice(1);
           return (
-            <li key={item.name} className="flex items-start gap-3 py-2">
+            <li key={item.name}>
               <input
                 id={inputId}
                 type="checkbox"
-                checked={item.onList || chosen.has(item.name)}
+                checked={item.onList || isChosen}
                 disabled={item.onList || disabled}
                 onChange={() => toggle(item.name)}
-                className="mt-0.5 size-5 shrink-0 accent-stone-900"
+                className="peer sr-only"
               />
-              <label htmlFor={inputId} className="min-w-0 flex-1 text-sm">
-                <span className={item.onList ? "text-stone-400" : "text-stone-800"}>{item.name}</span>
-                {item.amount && <span className="ml-1.5 text-xs text-stone-500">{item.amount}</span>}
-                {item.onList && (
-                  <span className="ml-2 text-xs text-emerald-700">{strings.meals.onList}</span>
-                )}
+              <label
+                htmlFor={inputId}
+                className={`flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-sm ring-1 transition select-none peer-focus-visible:ring-2 peer-focus-visible:ring-lilac ${
+                  item.onList
+                    ? "cursor-default text-stone-400 ring-stone-200"
+                    : isChosen
+                      ? "bg-stone-100 text-stone-900 ring-stone-300"
+                      : "text-stone-500 ring-stone-200 hover:text-stone-800"
+                }`}
+              >
+                {item.emoji && <span aria-hidden>{item.emoji}</span>}
+                <span className={item.onList ? "line-through decoration-stone-400/60" : ""}>{name}</span>
+                {item.amount && <span className="text-xs text-stone-500">{item.amount}</span>}
                 {showOffers && item.offer && (
-                  <span className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-amber-900">
-                    <span className="flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 font-medium ring-1 ring-amber-200">
-                      <span
-                        aria-hidden
-                        className="size-2 rounded-full"
-                        style={{ background: storeColor(item.offer.storeId) }}
-                      />
-                      {strings.meals.offerAt(storeName(item.offer.storeId), formatPrice(item.offer.priceOre))}
-                    </span>
-                    <span className="text-stone-500">
-                      {item.offer.heading}
-                      {item.offer.quantity ? ` (${item.offer.quantity})` : ""}
-                    </span>
+                  <span
+                    className="flex items-center gap-1 text-xs font-medium text-amber-900"
+                    title={`${storeName(item.offer.storeId)}: ${item.offer.heading}${item.offer.quantity ? ` (${item.offer.quantity})` : ""}`}
+                  >
+                    <span
+                      aria-hidden
+                      className="size-2 rounded-full"
+                      style={{ background: storeColor(item.offer.storeId) }}
+                    />
+                    {strings.meals.offerAt(storeName(item.offer.storeId), formatPrice(item.offer.priceOre))}
                   </span>
                 )}
+                {item.onList && <span className="sr-only">{strings.meals.onList}</span>}
               </label>
             </li>
           );
@@ -626,7 +633,7 @@ function IngredientList({
           type="button"
           onClick={() => onAdd(remaining.filter((item) => chosen.has(item.name)).map((item) => item.name))}
           disabled={disabled || chosen.size === 0}
-          className="mt-2 w-full rounded-lg bg-stone-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-40"
+          className="mt-3 rounded-lg bg-stone-900 px-3.5 py-2 text-sm font-medium text-white disabled:opacity-40"
         >
           {strings.meals.addChosen(chosen.size)}
         </button>
@@ -670,7 +677,7 @@ function DishInput({
       enterKeyHint="done"
       placeholder={strings.meals.dishPlaceholder}
       aria-label={label}
-      className="block field-sizing-content w-full resize-none rounded-2xl bg-transparent px-4 py-3 text-lg leading-snug font-semibold outline-none placeholder:font-normal placeholder:text-stone-400 disabled:opacity-60"
+      className="block field-sizing-content w-full resize-none rounded-2xl bg-transparent px-3 py-2 text-lg leading-snug font-semibold outline-none placeholder:font-normal placeholder:text-stone-400 disabled:opacity-60"
     />
   );
 }

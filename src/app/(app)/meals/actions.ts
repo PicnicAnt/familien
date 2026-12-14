@@ -7,6 +7,8 @@ import { db, schema } from "@/lib/db";
 import { getMainShoppingListId, insertItems } from "@/lib/list-mutations";
 import { findIngredients, suggestDinners, type Person } from "@/lib/meal-planner";
 import { findRecipe } from "@/lib/recipe-finder";
+import { getItemInfo } from "@/lib/categorize";
+import { categoryKey } from "@/lib/grocery-sections";
 import { COOKING_TIMES, PLAN_DAYS, type MealDayDto, type MealIngredient } from "@/lib/meal-types";
 import { getMealDay, getMealPlan, getRecentDishes, toDto } from "@/lib/meals";
 import { getOffers, refreshOffers } from "@/lib/offers";
@@ -25,13 +27,35 @@ const dayPatch = z.object({
 /** The day as shown, so a day not planned yet keeps last week's cooking time when saved. */
 const readDay = getMealDay;
 
+/**
+ * Ingredients as on the shopping list: "Gulerødder" with "🥕". Emojis come from the same
+ * cache as the list's; new ingredients only. A failed lookup leaves them without one.
+ */
+async function withEmojis(ingredients: MealIngredient[]): Promise<MealIngredient[]> {
+  const capitalized = ingredients.map((item) => ({
+    ...item,
+    name: item.name.charAt(0).toLocaleUpperCase("da-DK") + item.name.slice(1),
+  }));
+  const missing = capitalized.filter((item) => item.emoji === undefined);
+  if (missing.length === 0) return capitalized;
+  try {
+    const info = await getItemInfo(missing.map((item) => item.name));
+    return capitalized.map((item) =>
+      item.emoji === undefined ? { ...item, emoji: info.get(categoryKey(item.name))?.emoji || null } : item,
+    );
+  } catch (error) {
+    console.error("Ingredient emojis failed:", error);
+    return capitalized;
+  }
+}
+
 async function writeDay(day: MealDayDto): Promise<MealDayDto> {
   const values = {
     dish: day.dish,
     description: day.description,
     cookingTime: day.cookingTime,
     absentMemberIds: day.absentMemberIds,
-    ingredients: day.ingredients,
+    ingredients: await withEmojis(day.ingredients),
     recipeUrl: day.recipe?.url ?? null,
     recipeTitle: day.recipe?.title ?? null,
     updatedAt: new Date(),
