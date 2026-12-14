@@ -492,7 +492,10 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
             <button
               type="button"
               onClick={() => setOfferStores("auto")}
-              className="ai-border relative flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-200"
+              // Only the first time asks Claude to match the offers; after that they are known.
+              className={`relative flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-200 ${
+                hasOffers ? "" : "ai-border"
+              }`}
             >
               <svg aria-hidden viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-2">
                 <path d="M10.5 3H16a1 1 0 0 1 1 1v5.5l-7.5 7.5L3 10.5 10.5 3Z" />
