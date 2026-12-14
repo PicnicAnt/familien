@@ -388,13 +388,15 @@ function DayCard({
             {day.dish && (
               <button
                 type="button"
-                onClick={onClear}
+                onClick={() => {
+                  if (window.confirm(strings.meals.confirmClear(day.dish))) onClear();
+                }}
                 disabled={isBusy}
                 aria-label={strings.meals.clear}
                 title={strings.meals.clear}
-                className="ml-auto flex size-10 items-center justify-center rounded-lg text-stone-500 hover:bg-stone-100 hover:text-stone-800 disabled:opacity-50"
+                className="ml-auto flex size-11 items-center justify-center rounded-lg text-stone-500 hover:bg-stone-100 hover:text-red-700 disabled:opacity-50"
               >
-                <svg aria-hidden viewBox="0 0 20 20" className="size-4.5 fill-none stroke-current stroke-[1.6]">
+                <svg aria-hidden viewBox="0 0 20 20" className="size-6 fill-none stroke-current stroke-[1.5]">
                   <path d="M4 6h12M8 6V4h4v2M6 6l.7 10h6.6L14 6M8.5 9v4.5M11.5 9v4.5" />
                 </svg>
               </button>

@@ -95,6 +95,7 @@ export const strings = {
     newSuggestion: "Nyt forslag",
     suggestOne: "Foreslå ret",
     clear: "Ryd",
+    confirmClear: (dish: string) => `Ryd "${dish}" fra dagen?`,
     ingredientsTitle: "Ingredienser",
     findIngredients: "Find ingredienser",
     findRecipe: "Find opskrift",
