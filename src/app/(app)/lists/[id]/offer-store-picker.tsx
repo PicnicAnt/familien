@@ -10,22 +10,20 @@ const t = strings.lists;
 
 /**
  * The stores whose offers show under the items, in place of "Vis tilbud" once offers are
- * on. Opens a list of every store with what it saves on this list. With none ticked no
- * offers show; "Skjul tilbud" turns them off.
+ * on, and from then on. Opens a list of every store with what it saves on this list; with
+ * none ticked no offers show.
  */
 export function OfferStorePicker({
   chosen,
   recommendation,
   failed,
   onChange,
-  onHide,
 }: {
   chosen: string[];
   /** Null while offers are looked up. */
   recommendation: Recommendation | null;
   failed: boolean;
   onChange: (stores: string[]) => void;
-  onHide: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -162,16 +160,6 @@ export function OfferStorePicker({
               </button>
             );
           })}
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(false);
-              onHide();
-            }}
-            className="mt-1 w-full rounded-lg border-t border-stone-200 px-2.5 py-2 text-left text-sm font-medium text-stone-600 hover:bg-stone-100"
-          >
-            {t.hideOffers}
-          </button>
         </div>
       )}
     </div>

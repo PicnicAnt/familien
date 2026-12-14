@@ -509,7 +509,6 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
               recommendation={recommendation}
               failed={offersFailed}
               onChange={setOfferStores}
-              onHide={() => setOfferStores(null)}
             />
           )}
           {openItems.length >= 2 && (
