@@ -72,10 +72,8 @@ export const strings = {
 
   meals: {
     title: "Madplan",
-    intro: "Aftensmad de næste dage. Forslag tager hensyn til madpræferencer og ugens tilbud.",
     preferencesLink: "Madpræferencer",
     suggestEmpty: "Foreslå retter",
-    suggestEmptyHint: "til dage uden en ret",
     suggesting: "Foreslår retter… (op til et minut)",
     suggestError: "Kunne ikke lave forslag lige nu. Prøv igen senere.",
     nothingToSuggest: "Alle dage har allerede en ret.",

@@ -27,19 +27,38 @@ export function toDto(row: Row): MealDayDto {
   };
 }
 
-/** The plan for `days` days from `from` ("YYYY-MM-DD"), with empty days filled in. */
-export async function getMealPlan(from: string, days: number): Promise<MealDayDto[]> {
-  const to = addDaysIso(from, days - 1);
+/**
+ * A day not planned yet. It takes its cooking time from the same weekday the week before
+ * (or the one before that), since the weeks often follow the same schedule.
+ */
+function newDay(date: string, byDate: Map<string, MealDayDto>): MealDayDto {
+  const earlier = byDate.get(addDaysIso(date, -7)) ?? byDate.get(addDaysIso(date, -14));
+  return earlier ? { ...emptyDay(date), cookingTime: earlier.cookingTime } : emptyDay(date);
+}
+
+async function daysBetween(from: string, to: string): Promise<Map<string, MealDayDto>> {
   const rows = await db
     .select()
     .from(mealPlanDays)
     .where(and(gte(mealPlanDays.date, from), lte(mealPlanDays.date, to)))
     .orderBy(asc(mealPlanDays.date));
-  const byDate = new Map(rows.map((row) => [row.date, toDto(row)]));
+  return new Map(rows.map((row) => [row.date, toDto(row)]));
+}
+
+/** The plan for `days` days from `from` ("YYYY-MM-DD"), with empty days filled in. */
+export async function getMealPlan(from: string, days: number): Promise<MealDayDto[]> {
+  // Two weeks back as well, for the cooking times of days not planned yet.
+  const byDate = await daysBetween(addDaysIso(from, -14), addDaysIso(from, days - 1));
   return Array.from({ length: days }, (_, index) => {
     const date = addDaysIso(from, index);
-    return byDate.get(date) ?? emptyDay(date);
+    return byDate.get(date) ?? newDay(date, byDate);
   });
+}
+
+/** One day, as getMealPlan would show it. */
+export async function getMealDay(date: string): Promise<MealDayDto> {
+  const byDate = await daysBetween(addDaysIso(date, -14), date);
+  return byDate.get(date) ?? newDay(date, byDate);
 }
 
 /** Dishes from the weeks before `before`, newest first, so suggestions don't repeat them. */

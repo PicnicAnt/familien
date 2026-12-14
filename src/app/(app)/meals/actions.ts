@@ -1,14 +1,14 @@
 "use server";
 
-import { asc, eq } from "drizzle-orm";
+import { asc } from "drizzle-orm";
 import { z } from "zod";
 import { todayIso } from "@/lib/dates";
 import { db, schema } from "@/lib/db";
 import { getMainShoppingListId, insertItems } from "@/lib/list-mutations";
 import { findIngredients, suggestDinners, type Person } from "@/lib/meal-planner";
 import { findRecipe } from "@/lib/recipe-finder";
-import { COOKING_TIMES, emptyDay, PLAN_DAYS, type MealDayDto, type MealIngredient } from "@/lib/meal-types";
-import { getMealPlan, getRecentDishes, toDto } from "@/lib/meals";
+import { COOKING_TIMES, PLAN_DAYS, type MealDayDto, type MealIngredient } from "@/lib/meal-types";
+import { getMealDay, getMealPlan, getRecentDishes, toDto } from "@/lib/meals";
 import { getOffers, refreshOffers } from "@/lib/offers";
 import { requireUser } from "@/lib/session";
 
@@ -22,10 +22,8 @@ const dayPatch = z.object({
   absentMemberIds: z.array(z.uuid()).max(20).optional(),
 });
 
-async function readDay(date: string): Promise<MealDayDto> {
-  const [row] = await db.select().from(mealPlanDays).where(eq(mealPlanDays.date, date));
-  return row ? toDto(row) : emptyDay(date);
-}
+/** The day as shown, so a day not planned yet keeps last week's cooking time when saved. */
+const readDay = getMealDay;
 
 async function writeDay(day: MealDayDto): Promise<MealDayDto> {
   const values = {

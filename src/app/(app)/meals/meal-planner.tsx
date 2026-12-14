@@ -160,17 +160,14 @@ export function MealPlanner({
           <SparkleIcon className={isSuggestingAll ? "animate-pulse" : ""} />
           {strings.meals.suggestEmpty}
         </button>
-        <span className="text-sm text-stone-500" aria-live="polite">
-          {isSuggestingAll ? strings.meals.suggesting : strings.meals.suggestEmptyHint}
+        <span className="sr-only" aria-live="polite">
+          {isSuggestingAll ? strings.meals.suggesting : ""}
         </span>
-      </div>
-
-      <div className="flex justify-end">
         <button
           type="button"
           onClick={toggleOffers}
           aria-pressed={showOffers}
-          className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${
+          className={`ml-auto flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${
             showOffers ? "bg-amber-100 text-amber-900" : "text-stone-600 hover:bg-stone-200"
           }`}
         >

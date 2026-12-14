@@ -12,12 +12,9 @@ export default async function MealsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{strings.meals.title}</h1>
-          <p className="text-sm text-stone-500">{strings.meals.intro}</p>
-        </div>
-        <Link href="/family" className="shrink-0 pt-1 text-sm text-stone-500 hover:text-stone-900">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight">{strings.meals.title}</h1>
+        <Link href="/family" className="shrink-0 text-sm text-stone-500 hover:text-stone-900">
           {strings.meals.preferencesLink}
         </Link>
       </div>
