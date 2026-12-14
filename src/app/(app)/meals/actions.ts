@@ -58,6 +58,8 @@ async function writeDay(day: MealDayDto): Promise<MealDayDto> {
     ingredients: await withEmojis(day.ingredients),
     recipeUrl: day.recipe?.url ?? null,
     recipeTitle: day.recipe?.title ?? null,
+    recipeSteps: day.recipe?.steps ?? [],
+    recipeServings: day.recipe?.servings ?? null,
     updatedAt: new Date(),
   };
   const [row] = await db

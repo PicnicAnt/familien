@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Avatar } from "@/components/avatar";
 import { addDaysIso, formatWeekday } from "@/lib/dates";
 import {
@@ -8,6 +8,7 @@ import {
   type CookingTime,
   type MealDayDto,
   type MealIngredient,
+  type MealRecipe,
 } from "@/lib/meal-types";
 import { formatPrice, storeColor, storeName } from "@/lib/stores";
 import { strings } from "@/lib/strings";
@@ -73,13 +74,13 @@ export function MealPlanner({
 
   function findRecipes(fresh: MealDayDto[]) {
     for (const day of fresh) {
-      if (!day.dish || day.recipe) continue;
+      if (!day.dish || (day.recipe && day.recipe.steps.length > 0)) continue;
       setRecipeState(day.date, "searching");
       void findMealRecipe(day.date)
         .then((result) => {
           const found = result.ok ? result.days[0] : undefined;
           if (found) replace([found]);
-          setRecipeState(day.date, found?.recipe ? null : "notFound");
+          setRecipeState(day.date, found?.recipe?.steps.length ? null : "notFound");
         })
         .catch(() => setRecipeState(day.date, "notFound"));
     }
@@ -400,6 +401,15 @@ function DayCard({
             />
           )}
 
+          {day.recipe && (
+            <RecipeSteps
+              recipe={day.recipe}
+              disabled={isBusy}
+              searching={recipeSearch === "searching"}
+              onFetch={onFindRecipe}
+            />
+          )}
+
           <div className="flex flex-wrap items-center gap-1.5">
             {day.dish && day.ingredients.length === 0 && (
               <button
@@ -465,7 +475,7 @@ function RecipeLine({
 }) {
   const t = strings.meals;
   if (recipe) {
-    const site = new URL(recipe.url).hostname.replace(/^www\./, "");
+    const site = siteName(recipe.url);
     return (
       <a
         href={recipe.url}
@@ -559,12 +569,10 @@ function IngredientList({
   }
 
   return (
+    <Foldable title={strings.meals.ingredientsTitle} note={String(ingredients.length)} defaultOpen>
     <fieldset>
       <legend className="sr-only">{strings.meals.ingredientsLegend}</legend>
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <p className="text-xs font-medium text-stone-500" aria-hidden>
-          {strings.meals.ingredientsTitle}
-        </p>
+      <div className="mb-2 flex justify-end">
         {remaining.length > 1 && (
           <button
             type="button"
@@ -639,6 +647,100 @@ function IngredientList({
         </button>
       )}
     </fieldset>
+    </Foldable>
+  );
+}
+
+/** "valdemarsro.dk" for a recipe's address. */
+function siteName(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+
+/** A section with a heading that folds it open and shut. */
+function Foldable({
+  title,
+  note,
+  defaultOpen = false,
+  children,
+}: {
+  title: string;
+  note?: string | null;
+  defaultOpen?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <details open={defaultOpen} className="group border-t border-stone-200 pt-1">
+      <summary className="-mx-2 flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-2 select-none hover:bg-stone-50/60 [&::-webkit-details-marker]:hidden">
+        <span className="font-medium">{title}</span>
+        {note && <span className="text-sm text-stone-500">{note}</span>}
+        <svg
+          aria-hidden
+          viewBox="0 0 20 20"
+          className="ml-auto size-4 fill-none stroke-stone-500 stroke-2 transition group-open:rotate-180"
+        >
+          <path d="M6 8l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </summary>
+      <div className="pt-1 pb-2">{children}</div>
+    </details>
+  );
+}
+
+/** The recipe's method, to read in the app, with a link to the original. */
+function RecipeSteps({
+  recipe,
+  disabled,
+  searching,
+  onFetch,
+}: {
+  recipe: MealRecipe;
+  disabled: boolean;
+  searching: boolean;
+  onFetch: () => void;
+}) {
+  return (
+    <Foldable title={strings.meals.recipeTitle} note={recipe.servings}>
+      {recipe.steps.length > 0 ? (
+        <ol className="space-y-3">
+          {recipe.steps.map((step, index) => (
+            <li key={index} className="flex gap-3 text-[0.95rem] leading-relaxed text-stone-700">
+              <span
+                aria-hidden
+                className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-stone-100 text-xs font-semibold text-stone-600"
+              >
+                {index + 1}
+              </span>
+              <span className="min-w-0">{step}</span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2 text-sm text-stone-500">
+          <span>{strings.meals.recipeNoSteps}</span>
+          <button
+            type="button"
+            onClick={onFetch}
+            disabled={disabled || searching}
+            className={`rounded-lg px-2 py-1 font-medium text-stone-800 underline decoration-stone-400 underline-offset-2 disabled:opacity-50 ${searching ? "animate-pulse" : ""}`}
+          >
+            {searching ? strings.meals.findingRecipeShort : strings.meals.recipeFetchSteps}
+          </button>
+        </div>
+      )}
+      <a
+        href={recipe.url}
+        target="_blank"
+        rel="noreferrer"
+        className="mt-3 inline-block text-sm text-stone-500 underline decoration-stone-400 underline-offset-2 hover:text-stone-800"
+      >
+        {strings.meals.recipeSource(siteName(recipe.url))}
+        <span className="sr-only"> {strings.meals.opensInNewTab}</span>
+      </a>
+    </Foldable>
   );
 }
 

@@ -23,7 +23,14 @@ export function toDto(row: Row): MealDayDto {
       : "normal",
     absentMemberIds: row.absentMemberIds,
     ingredients: row.ingredients,
-    recipe: row.recipeUrl ? { url: row.recipeUrl, title: row.recipeTitle ?? row.recipeUrl } : null,
+    recipe: row.recipeUrl
+      ? {
+          url: row.recipeUrl,
+          title: row.recipeTitle ?? row.recipeUrl,
+          steps: row.recipeSteps,
+          servings: row.recipeServings,
+        }
+      : null,
   };
 }
 

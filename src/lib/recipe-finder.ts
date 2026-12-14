@@ -7,7 +7,12 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { getClaude } from "@/lib/claude";
 import { describeOffers, toIngredients } from "@/lib/meal-planner";
-import { COOKING_MINUTES, type MealDayDto, type MealIngredient } from "@/lib/meal-types";
+import {
+  COOKING_MINUTES,
+  type MealDayDto,
+  type MealIngredient,
+  type MealRecipe,
+} from "@/lib/meal-types";
 import type { OfferDto } from "@/lib/stores";
 
 const MODEL = "claude-opus-5-5";
@@ -27,14 +32,18 @@ const RecipeSchema = z.object({
       offerIndex: z.number().int().nullable(),
     }),
   ),
+  /** The method, one step per entry. Empty if the page couldn't be read. */
+  steps: z.array(z.string()),
+  /** How many the recipe is for, e.g. "4 personer", or null. */
+  servings: z.string().nullable(),
 });
 
-const SYSTEM_PROMPT = `Du finder én god opskrift på nettet til en ret, som en dansk familie skal have til aftensmad, og læser ingredienserne fra den.
+const SYSTEM_PROMPT = `Du finder én god opskrift på nettet til en ret, som en dansk familie skal have til aftensmad, og læser ingredienserne og fremgangsmåden fra den.
 
 1. Søg efter opskriften med web_search. Foretræk danske opskriftssider (fx valdemarsro.dk, arla.dk, madensverden.dk, dk-kogebogen.dk, alt.dk, nemlig.com) og opskrifter på dansk.
    Vælg en opskrift, der passer til retten og beskrivelsen (samme hovedingredienser og eventuelle variationer) og kan nås på den tid, der er til rådighed.
    Vælg en side med selve opskriften, ikke en samleside, en søgeside eller en video.
-2. Hent den valgte side med web_fetch og læs ingredienslisten. Kan siden ikke hentes, eller har den ingen ingrediensliste, så vælg en anden opskrift.
+2. Hent den valgte side med web_fetch og læs ingredienslisten og fremgangsmåden. Kan siden ikke hentes, eller har den ingen ingrediensliste, så vælg en anden opskrift.
 
 Svar:
 - url: kopiér adressen nøjagtigt fra søgeresultatet. Find aldrig selv på en adresse. Brug null, hvis du ikke fandt en passende opskrift.
@@ -44,10 +53,11 @@ Svar:
   amount: mængden fra opskriften (fx "500 g", "2 dåser", "1 stk."), eller null.
   Udelad basisvarer som salt, peber, olie, smør, mel, sukker og vand.
   Følger familien en variation fra beskrivelsen (fx en anden slags kød), så skriv ingrediensen efter variationen.
-  offerIndex: index-nummeret på det tilbud, ingrediensen kan købes på (det billigste passende, gerne i samme butik som de andre tilbud), eller null, hvis ingen tilbud passer. Et tilbud passer kun, hvis det er den samme slags vare.`;
+  offerIndex: index-nummeret på det tilbud, ingrediensen kan købes på (det billigste passende, gerne i samme butik som de andre tilbud), eller null, hvis ingen tilbud passer. Et tilbud passer kun, hvis det er den samme slags vare.
+- steps: fremgangsmåden fra opskriften, så familien kan lave retten uden at åbne siden. Ét trin pr. punkt, i rækkefølge, skrevet kort og klart med dine egne ord på dansk, med de mængder, tider og temperaturer, opskriften angiver. Følger familien en variation fra beskrivelsen, så skriv trinene efter den. Tom liste, hvis siden ikke kunne læses.
+- servings: hvor mange opskriften er til (fx "4 personer"), eller null.`;
 
-export type Recipe = { url: string; title: string };
-export type RecipeResult = { recipe: Recipe; ingredients: MealIngredient[] | null };
+export type RecipeResult = { recipe: MealRecipe; ingredients: MealIngredient[] | null };
 
 /**
  * Searches the web for a recipe for the day's dish and reads its ingredients, tied to this
@@ -114,11 +124,16 @@ export async function findRecipe(day: MealDayDto, offers: OfferDto[]): Promise<R
     const url = normalizeUrl(chosen.url);
     if (!url || !(searched.has(url) || fetched.has(url))) return null;
 
-    const ingredients = fetched.has(url) ? toIngredients(chosen.ingredients, offers) : [];
+    const read = fetched.has(url);
+    const ingredients = read ? toIngredients(chosen.ingredients, offers) : [];
     return {
       recipe: {
         url: chosen.url.trim(),
         title: (chosen.title.trim() || searched.get(url) || chosen.url).slice(0, 200),
+        steps: read
+          ? chosen.steps.map((step) => step.trim().slice(0, 1000)).filter(Boolean).slice(0, 30)
+          : [],
+        servings: read ? chosen.servings?.trim().slice(0, 60) || null : null,
       },
       ingredients: ingredients.length > 0 ? ingredients : null,
     };

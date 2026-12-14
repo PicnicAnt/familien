@@ -39,7 +39,17 @@ export type MealDayDto = {
   /** Family members who are not home for dinner. Empty = everyone is home. */
   absentMemberIds: string[];
   ingredients: MealIngredient[];
-  recipe: { url: string; title: string } | null;
+  recipe: MealRecipe | null;
+};
+
+/** A recipe found on the web, with its method so it can be read in the app. */
+export type MealRecipe = {
+  url: string;
+  title: string;
+  /** The method, step by step. Empty for recipes found before steps were read. */
+  steps: string[];
+  /** e.g. "4 personer", or null. */
+  servings: string | null;
 };
 
 /** How many days the planner shows, starting today. */

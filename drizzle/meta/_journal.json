@@ -85,6 +85,13 @@
       "when": 1797271056811,
       "tag": "0011_item_ticks",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797277476504,
+      "tag": "0012_recipe_steps",
+      "breakpoints": true
     }
   ]
 }

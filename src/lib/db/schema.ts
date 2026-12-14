@@ -174,6 +174,9 @@ export const mealPlanDays = pgTable("meal_plan_days", {
   /** A recipe found on the web for the dish (only URLs from real search results). */
   recipeUrl: text("recipe_url"),
   recipeTitle: text("recipe_title"),
+  /** The recipe's method, step by step, read from its page. */
+  recipeSteps: jsonb("recipe_steps").$type<string[]>().notNull().default([]),
+  recipeServings: text("recipe_servings"),
   /** MealIngredient[] (see src/lib/meal-types.ts): name, matching offer, whether it's on the list. */
   ingredients: jsonb("ingredients")
     .$type<
