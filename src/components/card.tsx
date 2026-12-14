@@ -10,9 +10,9 @@ export function Card({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-stone-200">
+    <section className="rounded-3xl bg-night/60 p-5 ring-1 ring-[rgba(255,255,255,0.1)] backdrop-blur-md">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="font-semibold">{title}</h2>
+        <h2 className="text-lg font-bold">{title}</h2>
         {action}
       </div>
       {children}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { Avatar } from "@/components/avatar";
 import { addDaysIso, formatWeekday } from "@/lib/dates";
 import {
   COOKING_TIMES,
@@ -278,13 +279,7 @@ function DayCard({
                 home ? "bg-white text-stone-800 ring-stone-300" : "bg-stone-100 text-stone-400 line-through ring-stone-200"
               }`}
             >
-              <span
-                aria-hidden
-                className="flex size-5 items-center justify-center rounded-full text-[10px] text-white"
-                style={{ backgroundColor: home ? member.color : "#a8a29e" }}
-              >
-                {member.name[0]}
-              </span>
+              <Avatar name={member.name} color={home ? member.color : "#5b6787"} size="sm" />
               {member.name}
             </button>
           );

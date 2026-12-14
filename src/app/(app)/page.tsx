@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { Avatar } from "@/components/avatar";
 import { Card } from "@/components/card";
 import { CalendarProblem, EventDays } from "@/components/event-days";
+import { Greeting, WeatherPill } from "@/components/sky";
 import { getCalendarEvents, groupByDay } from "@/lib/calendar";
 import { formatFullDate } from "@/lib/dates";
 import { getFamilyMembers } from "@/lib/family";
@@ -8,30 +10,33 @@ import { getShoppingOverview } from "@/lib/lists";
 import { requireUser } from "@/lib/session";
 import { strings } from "@/lib/strings";
 
+/** How many items each shopping list shows on the overview. */
+const PREVIEW = 4;
+
 export default async function OverviewPage() {
   const user = await requireUser();
   const [shoppingLists, family, calendar] = await Promise.all([
-    getShoppingOverview(),
+    getShoppingOverview(PREVIEW),
     getFamilyMembers(),
     getCalendarEvents(),
   ]);
+  const firstName = user.name.split(" ")[0];
   // The next week, at most a few days, so the overview stays short.
   const upcomingDays = calendar.status === "ok" ? groupByDay(calendar.events, 7).slice(0, 3) : [];
-  const firstName = user.name.split(" ")[0];
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {strings.overview.greeting(firstName)}
-        </h1>
-        <p className="mt-1 text-stone-600 first-letter:uppercase">{formatFullDate(new Date())}</p>
+    <div className="space-y-5">
+      {/* Room on the right for the sun or moon in the sky. */}
+      <div className="pr-24">
+        <p className="text-stone-600 first-letter:uppercase">{formatFullDate(new Date())}</p>
+        <Greeting name={firstName} />
+        <WeatherPill />
       </div>
 
       <Card
         title={strings.overview.upcomingEvents}
         action={
-          <Link href="/calendar" className="text-sm text-stone-500 hover:text-stone-900">
+          <Link href="/calendar" className="text-sm font-medium text-lilac hover:underline">
             {strings.overview.seeAll}
           </Link>
         }
@@ -45,65 +50,53 @@ export default async function OverviewPage() {
         )}
       </Card>
 
-      <Card title={strings.overview.shopping}>
-        {shoppingLists.length === 0 ? (
+      {shoppingLists.length === 0 ? (
+        <Card title={strings.overview.shopping}>
           <p className="text-sm text-stone-500">{strings.overview.noShoppingList}</p>
-        ) : (
-          <ul className="space-y-2">
-            {shoppingLists.map((list) => (
-              <li key={list.id}>
-                <Link
-                  href={`/lists/${list.id}`}
-                  className="block rounded-xl bg-stone-50 px-4 py-3 hover:bg-stone-100"
-                >
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="font-medium">{list.name}</span>
-                    <span className="text-sm text-stone-500">
-                      {strings.overview.openItems(list.openCount)}
-                    </span>
+        </Card>
+      ) : (
+        shoppingLists.map((list) => (
+          <Card
+            key={list.id}
+            title={list.name}
+            action={
+              <Link href={`/lists/${list.id}`} className="text-sm font-medium text-lilac hover:underline">
+                {strings.overview.openItems(list.openCount)}
+              </Link>
+            }
+          >
+            {list.preview.length > 0 && (
+              <Link href={`/lists/${list.id}`} className="flex flex-wrap items-center gap-1.5">
+                {list.preview.map((item) => (
+                  <span key={item.id} className="rounded-full bg-stone-100/80 px-3 py-1.5 text-sm">
+                    {item.text}
+                    {item.emoji && <span className="ml-1">{item.emoji}</span>}
                   </span>
-                  {list.preview.length > 0 && (
-                    <span className="mt-1 block truncate text-sm text-stone-600">
-                      {list.preview
-                        .map((item) => (item.emoji ? `${item.text} ${item.emoji}` : item.text))
-                        .join(", ")}
-                      {list.openCount > list.preview.length && " …"}
-                    </span>
-                  )}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+                ))}
+                {list.openCount > list.preview.length && (
+                  <span className="px-1 text-sm text-stone-500">
+                    {strings.overview.more(list.openCount - list.preview.length)}
+                  </span>
+                )}
+              </Link>
+            )}
+          </Card>
+        ))
+      )}
 
-      <Card
-        title={strings.overview.family}
-        action={
-          <Link href="/family" className="text-sm text-stone-500 hover:text-stone-900">
-            {strings.family.edit}
+      <nav aria-label={strings.family.edit} className="flex flex-wrap gap-2">
+        {family.map((member) => (
+          <Link
+            key={member.id}
+            href={`/family#member-${member.id}`}
+            aria-label={strings.family.preferencesFor(member.name)}
+            className="flex min-h-11 items-center gap-2 rounded-full border border-[rgba(255,255,255,0.12)] bg-night/50 py-1 pr-4 pl-1 text-sm font-medium backdrop-blur-md hover:bg-night/80"
+          >
+            <Avatar name={member.name} color={member.color} size="lg" />
+            {member.name}
           </Link>
-        }
-      >
-        <ul className="flex flex-wrap gap-2">
-          {family.map((member) => (
-            <li
-              key={member.id}
-              className="flex items-center gap-2 rounded-full bg-stone-50 py-1 pr-3 pl-1 text-sm ring-1 ring-stone-200"
-              title={strings.roles[member.role]}
-            >
-              <span
-                aria-hidden
-                className="flex size-6 items-center justify-center rounded-full text-xs font-semibold text-white"
-                style={{ backgroundColor: member.color }}
-              >
-                {member.name[0]}
-              </span>
-              {member.name}
-            </li>
-          ))}
-        </ul>
-      </Card>
+        ))}
+      </nav>
     </div>
   );
 }

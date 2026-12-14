@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, useTransition } from "react";
+import { Avatar } from "@/components/avatar";
 import { strings } from "@/lib/strings";
 import { saveFoodPreferences } from "./actions";
 
@@ -32,7 +33,8 @@ export function PreferencesForm({ member }: { member: Member }) {
 
   return (
     <form
-      className="space-y-3 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-stone-200"
+      id={`member-${member.id}`}
+      className="member-card space-y-3 rounded-3xl bg-night/60 p-5 ring-1 ring-[rgba(255,255,255,0.1)] backdrop-blur-md"
       onSubmit={(event) => {
         event.preventDefault();
         const snapshot = values;
@@ -43,13 +45,7 @@ export function PreferencesForm({ member }: { member: Member }) {
       }}
     >
       <h2 className="flex items-center gap-2 font-semibold">
-        <span
-          aria-hidden
-          className="flex size-7 items-center justify-center rounded-full text-sm text-white"
-          style={{ backgroundColor: member.color }}
-        >
-          {member.name[0]}
-        </span>
+        <Avatar name={member.name} color={member.color} />
         {member.name}
       </h2>
 

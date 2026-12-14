@@ -1,33 +1,31 @@
 import type { Metadata, Viewport } from "next";
-import { Geist } from "next/font/google";
+import { Outfit, Quicksand } from "next/font/google";
 import { strings } from "@/lib/strings";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
+const outfit = Outfit({ variable: "--font-outfit", subsets: ["latin"] });
+const quicksand = Quicksand({ variable: "--font-quicksand", subsets: ["latin"], weight: ["600", "700"] });
 
 export const metadata: Metadata = {
   title: strings.appName,
   description: strings.appDescription,
   applicationName: strings.appName,
   // iPhone: "Føj til hjemmeskærm" opens the app full screen, without Safari's bars.
-  appleWebApp: { capable: true, title: strings.appName, statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: strings.appName, statusBarStyle: "black-translucent" },
   icons: { apple: "/apple-touch-icon.png" },
   formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f5f5f4",
+  themeColor: "#0d1830",
   // Lets the bottom navigation sit above the iPhone home indicator (safe-area padding).
   viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="da" className={`${geistSans.variable} h-full antialiased`}>
-      <body className="min-h-full bg-stone-100 text-stone-900">{children}</body>
+    <html lang="da" className={`${outfit.variable} ${quicksand.variable} h-full antialiased`}>
+      <body className="min-h-full bg-night text-stone-900">{children}</body>
     </html>
   );
 }

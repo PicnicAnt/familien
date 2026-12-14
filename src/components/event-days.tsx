@@ -30,15 +30,17 @@ function timeLabel(event: CalendarEvent, day: string): string {
 }
 
 export function EventDays({ days }: { days: CalendarDay[] }) {
+  const today = todayIso();
   return (
-    <ol className="space-y-5">
+    <ol className="space-y-4">
       {days.map(({ day, events }) => (
-        <li key={day}>
-          <h3 className="mb-2 text-sm font-medium text-stone-500 first-letter:uppercase">{dayLabel(day)}</h3>
-          <ul className="space-y-2">
+        <li key={day} className={day === today ? "text-mint" : "text-lilac"}>
+          <h3 className="mb-1.5 text-sm font-semibold first-letter:uppercase">{dayLabel(day)}</h3>
+          <ul className="space-y-2 border-l-2 border-[rgba(255,255,255,0.12)] pl-4">
             {events.map((event) => (
-              <li key={`${event.id}-${day}`} className="flex gap-3 rounded-xl bg-stone-50 px-4 py-3">
-                <span className="w-24 shrink-0 text-sm text-stone-500 tabular-nums">{timeLabel(event, day)}</span>
+              <li key={`${event.id}-${day}`} className="relative flex gap-3 text-stone-900">
+                <span aria-hidden className={`absolute top-1.5 -left-[23px] size-3 rounded-full ${day === today ? "bg-mint" : "bg-lilac"}`} />
+                <span className="w-20 shrink-0 text-sm text-stone-500 tabular-nums">{timeLabel(event, day)}</span>
                 <span className="min-w-0">
                   <span className="block font-medium break-words">{event.title}</span>
                   {event.endDay > event.startDay && event.endDay !== day && (

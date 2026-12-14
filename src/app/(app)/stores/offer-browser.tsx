@@ -279,7 +279,7 @@ function OfferCard({ offer }: { offer: OfferDto }) {
 
   return (
     <li className="flex flex-col overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-stone-200">
-      <div className="relative aspect-square bg-white p-2">
+      <div className="relative aspect-square bg-[#fff] p-2">
         {offer.imageUrl && (
           <Image
             src={offer.imageUrl}

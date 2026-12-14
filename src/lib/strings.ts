@@ -63,7 +63,8 @@ export const strings = {
     greeting: (name: string) => `Hej, ${name}`,
     upcomingEvents: "Kommende begivenheder",
     shopping: "Indkøb",
-    openItems: (count: number) => (count === 1 ? "1 ting mangler" : `${count} ting mangler`),
+    openItems: (count: number) => (count === 1 ? "1 mangler" : `${count} mangler`),
+    more: (count: number) => `+${count} mere`,
     noShoppingList: "Der er ingen indkøbsliste endnu.",
     family: "Familien",
     seeAll: "Se alle",
@@ -132,6 +133,18 @@ export const strings = {
     saving: "Gemmer…",
     saved: "Gemt",
     edit: "Madpræferencer",
+    preferencesFor: (name: string) => `Madpræferencer for ${name}`,
+  },
+
+  sky: {
+    goodMorning: "Godmorgen",
+    goodDay: "Goddag",
+    goodEvening: "Godaften",
+    goodNight: "Godnat",
+    clear: "Klart",
+    cloudy: "Skyet",
+    rain: "Regn",
+    snow: "Sne",
   },
 
   calendar: {

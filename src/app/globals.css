@@ -1,5 +1,98 @@
 @import "tailwindcss";
 
+/*
+ * "Nattehimmel": a dark theme. The app's markup uses Tailwind's stone, white, amber,
+ * red and emerald classes as if it were light; these scales are turned around here,
+ * so bg-white is a dark card, text-stone-900 is light text and bg-stone-900 is a
+ * light button. Change the look here, not in the components.
+ */
+@theme {
+  --color-white: #121d38;
+  --color-stone-50: #172443;
+  --color-stone-100: #1c2a4c;
+  --color-stone-200: #2a3a62;
+  --color-stone-300: #3a4b75;
+  --color-stone-400: #7484b0;
+  --color-stone-500: #a3b2dc;
+  --color-stone-600: #b8c3e6;
+  --color-stone-700: #c9d1ee;
+  --color-stone-800: #dde3fa;
+  --color-stone-900: #eef1ff;
+  --color-stone-950: #f6f8ff;
+
+  --color-amber-50: #2e2440;
+  --color-amber-100: #3b2d47;
+  --color-amber-200: #5a4256;
+  --color-amber-400: #ffcf6e;
+  --color-amber-800: #ffd99a;
+  --color-amber-900: #ffe08a;
+  --color-amber-950: #fff1c9;
+
+  --color-red-50: #3a1d33;
+  --color-red-600: #ff9fb8;
+  --color-red-700: #ffb3c6;
+  --color-red-800: #ffc6d4;
+
+  --color-emerald-600: #7ee0c3;
+  --color-emerald-700: #7ee0c3;
+
+  /* The theme's own colours. */
+  --color-night: #0d1830;
+  --color-lilac: #c9baff;
+  --color-mint: #7ee0c3;
+}
+
 @theme inline {
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-quicksand), var(--font-outfit), ui-sans-serif, sans-serif;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+h1,
+h2 {
+  font-family: var(--font-display);
+}
+
+/* A family member opened from the overview ("/family#member-…"): bring it into view and mark it. */
+.member-card {
+  scroll-margin-top: 1.5rem;
+}
+.member-card:target {
+  outline: 2px solid var(--color-lilac);
+  outline-offset: 3px;
+}
+
+/* The animated sky behind the app (src/components/sky.tsx). */
+@keyframes sky-twinkle {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+@keyframes sky-drift {
+  from { transform: translateX(-200px); }
+  to { transform: translateX(110vw); }
+}
+@keyframes sky-rain {
+  from { transform: translateY(-40px); }
+  to { transform: translateY(110vh); }
+}
+@keyframes sky-snow {
+  0% { transform: translate(0, -20px); }
+  50% { transform: translate(14px, 55vh); }
+  100% { transform: translate(0, 110vh); }
+}
+@keyframes sky-glow {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.07); }
+}
+.sky-anim {
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sky-anim {
+    animation: none !important;
+  }
 }
