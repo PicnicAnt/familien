@@ -62,9 +62,9 @@ export function MealPlanner({
     );
 
   // Recipe searches run in the background and don't block the day.
-  const [recipeSearch, setRecipeSearch] = useState<Map<string, "searching" | "notFound">>(new Map());
+  const [recipeSearch, setRecipeSearch] = useState<Map<string, RecipeSearch>>(new Map());
 
-  const setRecipeState = (date: string, state: "searching" | "notFound" | null) =>
+  const setRecipeState = (date: string, state: RecipeSearch | null) =>
     setRecipeSearch((current) => {
       const next = new Map(current);
       if (state) next.set(date, state);
@@ -80,10 +80,14 @@ export function MealPlanner({
         .then((result) => {
           const found = result.ok ? result.days[0] : undefined;
           if (found) replace([found]);
-          const changed = !another || found?.recipe?.url !== day.recipe?.url;
-          setRecipeState(day.date, changed && found?.recipe?.steps.length ? null : "notFound");
+          if (another) {
+            const changed = found?.recipe && found.recipe.url !== day.recipe?.url;
+            setRecipeState(day.date, changed ? null : "noOther");
+          } else {
+            setRecipeState(day.date, found?.recipe ? null : "notFound");
+          }
         })
-        .catch(() => setRecipeState(day.date, "notFound"));
+        .catch(() => setRecipeState(day.date, another ? "noOther" : "notFound"));
     }
   }
 
@@ -297,7 +301,7 @@ function DayCard({
   onAbsentChange: (absentMemberIds: string[]) => void;
   onSuggest: () => void;
   isFinding: boolean;
-  recipeSearch: "searching" | "notFound" | null;
+  recipeSearch: RecipeSearch | null;
   onFindRecipe: () => void;
   onAnotherRecipe: () => void;
   onFindIngredients: () => void;
@@ -474,7 +478,7 @@ function RecipeLine({
 }: {
   recipe: MealDayDto["recipe"];
   dish: string;
-  search: "searching" | "notFound" | null;
+  search: RecipeSearch | null;
   disabled: boolean;
   onFind: () => void;
 }) {
@@ -673,6 +677,9 @@ function IngredientList({
 }
 
 /** "valdemarsro.dk" for a recipe's address. */
+/** A recipe search under way, or how the last one ended. */
+type RecipeSearch = "searching" | "notFound" | "noOther";
+
 function siteName(url: string): string {
   try {
     return new URL(url).hostname.replace(/^www\./, "");
@@ -734,7 +741,7 @@ function RecipeSteps({
 }: {
   recipe: MealRecipe;
   disabled: boolean;
-  search: "searching" | "notFound" | null;
+  search: RecipeSearch | null;
   onFetch: () => void;
   onAnother: () => void;
 }) {
@@ -787,7 +794,7 @@ function RecipeSteps({
           <SparkleIcon className={searching ? "animate-pulse" : ""} />
           {searching ? strings.meals.findingRecipeShort : strings.meals.anotherRecipe}
         </button>
-        {search === "notFound" && (
+        {search === "noOther" && (
           <span className="text-sm text-stone-500" role="status">
             {strings.meals.noOtherRecipe}
           </span>
