@@ -359,7 +359,7 @@ function DayCard({
             />
           )}
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {day.dish && day.ingredients.length === 0 && (
               <button
                 type="button"
@@ -377,7 +377,7 @@ function DayCard({
                 type="button"
                 onClick={onSuggest}
                 disabled={anyBusy || homeCount === 0}
-                className="flex items-center gap-1.5 rounded-l-lg px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50"
+                className="flex items-center gap-1.5 rounded-l-lg px-2.5 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50"
               >
                 <SparkleIcon />
                 {day.dish ? strings.meals.newSuggestion : strings.meals.suggestOne}
@@ -390,9 +390,13 @@ function DayCard({
                 type="button"
                 onClick={onClear}
                 disabled={isBusy}
-                className="rounded-lg px-3 py-2 text-sm text-stone-500 hover:bg-stone-100 disabled:opacity-50"
+                aria-label={strings.meals.clear}
+                title={strings.meals.clear}
+                className="ml-auto flex size-10 items-center justify-center rounded-lg text-stone-500 hover:bg-stone-100 hover:text-stone-800 disabled:opacity-50"
               >
-                {strings.meals.clear}
+                <svg aria-hidden viewBox="0 0 20 20" className="size-4.5 fill-none stroke-current stroke-[1.6]">
+                  <path d="M4 6h12M8 6V4h4v2M6 6l.7 10h6.6L14 6M8.5 9v4.5M11.5 9v4.5" />
+                </svg>
               </button>
             )}
           </div>
