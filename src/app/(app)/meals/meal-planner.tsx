@@ -331,7 +331,7 @@ function DayCard({
               onSave={(dish) => onChange({ dish })}
             />
             {day.description && (
-              <p className="mx-3 mb-3 border-l-2 border-lilac/40 pl-3 font-display text-sm leading-relaxed text-stone-500">
+              <p className="mx-4 -mt-1 mb-4 border-l-2 border-lilac/40 py-0.5 pl-3.5 text-[0.9rem] leading-relaxed text-stone-500 italic">
                 {day.description}
               </p>
             )}
@@ -619,7 +619,7 @@ function DishInput({
       enterKeyHint="done"
       placeholder={strings.meals.dishPlaceholder}
       aria-label={label}
-      className="w-full rounded-2xl bg-transparent px-3 py-2.5 text-lg font-semibold outline-none placeholder:font-normal placeholder:text-stone-400 disabled:opacity-60"
+      className="w-full rounded-2xl bg-transparent px-4 py-3 text-lg font-semibold outline-none placeholder:font-normal placeholder:text-stone-400 disabled:opacity-60"
     />
   );
 }
