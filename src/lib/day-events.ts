@@ -9,8 +9,8 @@ export type DayEvent = {
   /** "16.30–17.30", "Hele dagen", "Fra 18.00"… */
   time: string;
   /**
-   * Whether it is during dinner (17.30–18.00, when the family eats) or all day: then it
-   * decides who is home to eat.
+   * Whether it names a family member and is during dinner (17.30–18.00, when the family eats)
+   * or all day: then it decides who is home to eat.
    */
   atDinner: boolean;
 };
@@ -33,8 +33,17 @@ function atDinner(event: CalendarEvent, day: string): boolean {
   return from < DINNER_TILL && till > DINNER_FROM;
 }
 
-/** Each day's events, all-day first, then by start. Days without events are left out. */
-export function eventsByDay(events: CalendarEvent[], days: string[]): Record<string, DayEvent[]> {
+/** Whether the title names one of the family, as a whole word ("Emilie frisør", not "Emiliesen"). */
+function namesMember(title: string, names: string[]): boolean {
+  const words = title.toLocaleLowerCase("da-DK").split(/[^\p{L}]+/u);
+  return names.some((name) => words.includes(name.toLocaleLowerCase("da-DK")));
+}
+
+/**
+ * Each day's events, all-day first, then by start. Days without events are left out.
+ * `names` are the family's first names.
+ */
+export function eventsByDay(events: CalendarEvent[], days: string[], names: string[]): Record<string, DayEvent[]> {
   const result: Record<string, DayEvent[]> = {};
   for (const day of days) {
     const onDay = events
@@ -45,7 +54,7 @@ export function eventsByDay(events: CalendarEvent[], days: string[]): Record<str
         id: event.id,
         title: event.title,
         time: timeLabel(event, day),
-        atDinner: atDinner(event, day),
+        atDinner: namesMember(event.title, names) && atDinner(event, day),
       }));
     }
   }

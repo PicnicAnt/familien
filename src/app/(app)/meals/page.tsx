@@ -31,7 +31,11 @@ async function MealsContent() {
   ]);
   // The calendar beside each day, to see who is home and how busy the day is. None if it can't be read.
   const events =
-    calendar.status === "ok" ? eventsByDay(calendar.events, plan.map((day) => day.date)) : {};
+    calendar.status === "ok" ? eventsByDay(
+          calendar.events,
+          plan.map((day) => day.date),
+          family.map((member) => member.name.split(" ")[0]),
+        ) : {};
 
   return (
     <div className="space-y-4">
