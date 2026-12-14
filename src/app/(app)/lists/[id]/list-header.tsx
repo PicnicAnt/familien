@@ -5,7 +5,7 @@ import { MAX_LIST_NAME_LENGTH } from "@/lib/list-types";
 import { strings } from "@/lib/strings";
 import { deleteList, renameList } from "../actions";
 
-/** The list's name with rename, "Menu og ikon" (opens `settings`) and delete. */
+/** The list's name, and under "Rediger": its name, `settings` (menu and icon) and delete. */
 export function ListHeader({
   listId,
   initialName,
@@ -16,13 +16,11 @@ export function ListHeader({
   settings: ReactNode;
 }) {
   const [name, setName] = useState(initialName);
-  const [isEditing, setIsEditing] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   function save(formData: FormData) {
     const value = String(formData.get("name") ?? "").trim();
-    setIsEditing(false);
     if (!value || value === name) return;
     const previous = name;
     setName(value);
@@ -40,72 +38,52 @@ export function ListHeader({
     startTransition(() => deleteList(listId));
   }
 
-  if (isEditing) {
-    return (
-      <form action={save} className="flex flex-wrap items-center gap-2">
-        <input
-          name="name"
-          defaultValue={name}
-          autoFocus
-          required
-          maxLength={MAX_LIST_NAME_LENGTH}
-          aria-label={strings.lists.newListName}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") setIsEditing(false);
-          }}
-          className="min-w-0 flex-1 rounded-xl border border-stone-300 bg-white px-3 py-2 text-xl font-semibold"
-        />
-        <button
-          type="submit"
-          className="rounded-xl bg-stone-900 px-4 py-2 font-medium text-white"
-        >
-          {strings.lists.save}
-        </button>
-        <button
-          type="button"
-          onClick={() => setIsEditing(false)}
-          className="rounded-xl px-3 py-2 text-stone-600 hover:bg-stone-200"
-        >
-          {strings.lists.cancel}
-        </button>
-      </form>
-    );
-  }
-
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight break-words">
-          {name}
-        </h1>
-        <div className="flex gap-1 text-sm">
-          <button
-            type="button"
-            onClick={() => setShowSettings((value) => !value)}
-            aria-expanded={showSettings}
-            className={`rounded-lg px-3 py-2 hover:bg-stone-200 ${showSettings ? "bg-stone-100 text-stone-900" : "text-stone-600"}`}
-          >
-            {strings.lists.menuSettings}
-          </button>
-          <button
-            type="button"
-            onClick={() => setIsEditing(true)}
-            disabled={isPending}
-            className="rounded-lg px-3 py-2 text-stone-600 hover:bg-stone-200"
-          >
-            {strings.lists.rename}
-          </button>
-          <button
-            type="button"
-            onClick={remove}
-            disabled={isPending}
-            className="rounded-lg px-3 py-2 text-red-700 hover:bg-red-50"
-          >
-            {strings.lists.deleteList}
-          </button>
-        </div>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="min-w-0 text-2xl font-semibold tracking-tight break-words">{name}</h1>
+        <button
+          type="button"
+          onClick={() => setIsOpen((value) => !value)}
+          aria-expanded={isOpen}
+          className={`shrink-0 rounded-lg px-3 py-2 text-sm hover:bg-stone-200 ${isOpen ? "bg-stone-100 font-medium text-stone-900" : "text-stone-600"}`}
+        >
+          {isOpen ? strings.lists.doneEditing : strings.lists.editList}
+        </button>
       </div>
-      {showSettings && settings}
+      {isOpen && (
+        <section className="space-y-4 rounded-3xl bg-night/60 p-4 ring-1 ring-[rgba(255,255,255,0.1)] backdrop-blur-md">
+          <form action={save} className="flex items-center gap-2">
+            <input
+              name="name"
+              key={name}
+              defaultValue={name}
+              required
+              maxLength={MAX_LIST_NAME_LENGTH}
+              aria-label={strings.lists.newListName}
+              className="min-w-0 flex-1 rounded-xl border border-stone-300 bg-white px-3 py-2"
+            />
+            <button
+              type="submit"
+              disabled={isPending}
+              className="rounded-xl bg-stone-900 px-4 py-2 font-medium text-white disabled:opacity-50"
+            >
+              {strings.lists.rename}
+            </button>
+          </form>
+          {settings}
+          <div className="border-t border-stone-200 pt-3">
+            <button
+              type="button"
+              onClick={remove}
+              disabled={isPending}
+              className="rounded-lg px-3 py-2 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50"
+            >
+              {strings.lists.deleteList}
+            </button>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

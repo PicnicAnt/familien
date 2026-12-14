@@ -37,7 +37,7 @@ export function ListMenuSettings({
   }
 
   return (
-    <section className="space-y-3 rounded-3xl bg-night/60 p-4 ring-1 ring-[rgba(255,255,255,0.1)] backdrop-blur-md">
+    <div className="space-y-3">
       <label className="flex min-h-11 items-center justify-between gap-3">
         <span>
           <span className="block font-medium">{strings.lists.showInMenu}</span>
@@ -81,6 +81,6 @@ export function ListMenuSettings({
           {strings.lists.menuSaveFailed}
         </p>
       )}
-    </section>
+    </div>
   );
 }
