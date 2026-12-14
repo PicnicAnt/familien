@@ -374,7 +374,7 @@ function DayCard({
               )}
             </div>
             {day.description && (
-              <p className="mx-3 -mt-0.5 mb-2 border-l-2 border-lilac/40 py-0.5 pl-3.5 text-[0.9rem] leading-relaxed text-stone-500 italic">
+              <p className="mx-3 -mt-0.5 border-l-2 border-lilac/40 pt-0.5 pb-3 pl-3.5 text-[0.9rem] leading-relaxed text-stone-500 italic">
                 {day.description}
               </p>
             )}
@@ -673,8 +673,13 @@ function Foldable({
   children: ReactNode;
 }) {
   return (
-    <details open={defaultOpen} className="group border-t border-stone-200 pt-1">
-      <summary className="-mx-2 flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-2 select-none hover:bg-stone-50/60 [&::-webkit-details-marker]:hidden">
+    // Hangs on the line left of the description, each title marked by a dot on it.
+    <details open={defaultOpen} className="group -mt-3 border-l-2 border-lilac/40 pl-3.5">
+      <summary className="relative flex min-h-11 cursor-pointer list-none items-center gap-2 select-none hover:text-stone-900 [&::-webkit-details-marker]:hidden">
+        <span
+          aria-hidden
+          className="absolute top-1/2 -left-[19px] size-2 -translate-y-1/2 rounded-full bg-lilac"
+        />
         <span className="font-medium">{title}</span>
         {note && <span className="text-sm text-stone-500">{note}</span>}
         <svg
