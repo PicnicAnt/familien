@@ -10,6 +10,7 @@ import { STORES, formatPrice, storeName, type OfferDto } from "@/lib/stores";
 import { StoreIcon } from "@/components/store-icon";
 import { strings } from "@/lib/strings";
 import { addOfferToShoppingList, refreshAllOffers } from "./actions";
+import { updateItemText } from "../lists/actions";
 
 const PAGE_SIZE = 60;
 /** How many days ahead the date filter offers. */
@@ -259,7 +260,11 @@ function FilterChip({
   );
 }
 
-type AddState = "idle" | "editing" | "saving" | "added" | "failed" | "noList";
+/**
+ * "+" puts the offer on the list at once; then its text can be changed ("editing", "saving").
+ * "editFailed": the item is on the list, but the new text was not saved.
+ */
+type AddState = "idle" | "adding" | "added" | "editing" | "saving" | "failed" | "editFailed" | "noList";
 
 /** `showStore`: mark the image with the store's icon (when offers from several stores show). */
 function OfferCard({ offer, showStore }: { offer: OfferDto; showStore: boolean }) {
@@ -268,14 +273,32 @@ function OfferCard({ offer, showStore }: { offer: OfferDto; showStore: boolean }
   const [text, setText] = useState(offer.heading);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  const [placed, setPlaced] = useState<{ listId: string; itemId: string; text: string } | null>(null);
+
   async function add() {
-    const value = text.trim();
-    if (!value) return;
-    setState("saving");
+    setState("adding");
     try {
-      setState((await addOfferToShoppingList(value)) ? "added" : "noList");
+      const result = await addOfferToShoppingList(offer.heading);
+      if (!result) return setState("noList");
+      setPlaced({ ...result, text: offer.heading });
+      setText(offer.heading);
+      setState("added");
     } catch {
       setState("failed");
+    }
+  }
+
+  async function saveText() {
+    const value = text.trim();
+    if (!placed || !value) return;
+    if (value === placed.text) return setState("added");
+    setState("saving");
+    try {
+      await updateItemText(placed.listId, placed.itemId, value);
+      setPlaced({ ...placed, text: value });
+      setState("added");
+    } catch {
+      setState("editFailed");
     }
   }
 
@@ -312,42 +335,55 @@ function OfferCard({ offer, showStore }: { offer: OfferDto; showStore: boolean }
         )}
         <div className="mt-auto flex items-end justify-between gap-2 pt-1">
           <p className="min-w-0 text-xs text-stone-500">
-            <span className="block truncate">{storeName(offer.storeId)}</span>
+            {/* The image shows the store's icon; the name is for screen readers. */}
+            <span className="sr-only">{storeName(offer.storeId)}</span>
             <span className="block">
               {startsLater
                 ? strings.stores.validFrom(formatShortDate(offer.runFrom))
                 : strings.stores.validUntil(formatShortDate(offer.runTill))}
             </span>
           </p>
-          {state === "added" ? (
+          {placed ? (
             <span className="shrink-0 text-xs font-medium text-emerald-700" role="status">
               ✓ {strings.stores.added}
             </span>
           ) : (
-            state !== "editing" &&
-            state !== "saving" && (
-              <button
-                type="button"
-                onClick={() => {
-                  setState("editing");
-                  // Select the text so it can be replaced by typing (e.g. a shorter name).
-                  requestAnimationFrame(() => inputRef.current?.select());
-                }}
-                aria-label={strings.stores.addToList(offer.heading)}
-                className="flex size-9 shrink-0 items-center justify-center rounded-full bg-stone-100 text-xl leading-none text-stone-700 hover:bg-stone-200"
-              >
-                <span aria-hidden>+</span>
-              </button>
-            )
+            <button
+              type="button"
+              onClick={() => void add()}
+              disabled={state === "adding"}
+              aria-label={strings.stores.addToList(offer.heading)}
+              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-stone-100 text-xl leading-none text-stone-700 hover:bg-stone-200 disabled:opacity-50"
+            >
+              <span aria-hidden>+</span>
+            </button>
           )}
         </div>
+
+        {placed && (state === "added" || state === "editFailed") && (
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="min-w-0 truncate text-stone-500">{placed.text}</span>
+            <button
+              type="button"
+              onClick={() => {
+                setState("editing");
+                // Select the text so it can be replaced by typing (e.g. a shorter name).
+                requestAnimationFrame(() => inputRef.current?.select());
+              }}
+              aria-label={strings.stores.editTextFor(offer.heading)}
+              className="shrink-0 rounded-md px-1.5 py-1 font-medium text-lilac hover:underline"
+            >
+              {strings.stores.editText}
+            </button>
+          </div>
+        )}
 
         {(state === "editing" || state === "saving") && (
           <form
             className="mt-1 space-y-2"
             onSubmit={(event) => {
               event.preventDefault();
-              void add();
+              void saveText();
             }}
           >
             <input
@@ -355,7 +391,7 @@ function OfferCard({ offer, showStore }: { offer: OfferDto; showStore: boolean }
               value={text}
               onChange={(event) => setText(event.target.value)}
               onKeyDown={(event) => {
-                if (event.key === "Escape") setState("idle");
+                if (event.key === "Escape") setState("added");
               }}
               maxLength={MAX_ITEM_LENGTH}
               enterKeyHint="done"
@@ -369,11 +405,14 @@ function OfferCard({ offer, showStore }: { offer: OfferDto; showStore: boolean }
                 disabled={!text.trim() || state === "saving"}
                 className="flex-1 rounded-lg bg-stone-900 px-2 py-1.5 text-sm font-medium text-white disabled:opacity-40"
               >
-                {strings.stores.add}
+                {strings.stores.save}
               </button>
               <button
                 type="button"
-                onClick={() => setState("idle")}
+                onClick={() => {
+                  setText(placed?.text ?? offer.heading);
+                  setState("added");
+                }}
                 className="rounded-lg px-2 py-1.5 text-sm text-stone-500 hover:bg-stone-100"
               >
                 {strings.stores.cancel}
@@ -382,9 +421,13 @@ function OfferCard({ offer, showStore }: { offer: OfferDto; showStore: boolean }
           </form>
         )}
 
-        {(state === "failed" || state === "noList") && (
+        {(state === "failed" || state === "noList" || state === "editFailed") && (
           <p role="alert" className="text-xs text-amber-900">
-            {state === "noList" ? strings.stores.noShoppingList : strings.stores.addFailed}
+            {state === "noList"
+              ? strings.stores.noShoppingList
+              : state === "editFailed"
+                ? strings.stores.saveFailed
+                : strings.stores.addFailed}
           </p>
         )}
       </div>

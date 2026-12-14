@@ -27,13 +27,17 @@ export async function refreshStaleOffers(): Promise<boolean> {
   return fetched;
 }
 
-/** Puts an offer on the family's shopping list. Returns false if there is no shopping list. */
-export async function addOfferToShoppingList(text: string): Promise<boolean> {
+/**
+ * Puts an offer on the family's shopping list. Returns where it went, so its text can be
+ * changed afterwards (updateItemText), or null if there is no shopping list.
+ */
+export async function addOfferToShoppingList(text: string): Promise<{ listId: string; itemId: string } | null> {
   const user = await requireUser();
   const value = z.string().trim().min(1).max(MAX_ITEM_LENGTH).parse(text);
   const listId = await getMainShoppingListId();
-  if (!listId) return false;
-  await insertItems(listId, [{ id: crypto.randomUUID(), text: value }], user.id);
+  if (!listId) return null;
+  const itemId = crypto.randomUUID();
+  await insertItems(listId, [{ id: itemId, text: value }], user.id);
   changed("lists");
-  return true;
+  return { listId, itemId };
 }
