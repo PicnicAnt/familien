@@ -5,7 +5,8 @@ import { db, schema } from "@/lib/db";
 import { categoryKey } from "@/lib/grocery-sections";
 import type { ListItemDto, SuggestionDto } from "@/lib/list-types";
 import { restockSuggestions, type RestockSuggestion } from "@/lib/restock";
-import { requireUser } from "@/lib/session";
+import { cacheLife, cacheTag } from "next/cache";
+import { TAGS } from "@/lib/cache-tags";
 
 const { listItemHistory, listItemTicks, todoItems, todoLists } = schema;
 
@@ -37,9 +38,10 @@ async function getRestock(listId: string, items: ListItemDto[]): Promise<Restock
 
 export const isUuid = (value: string) => z.uuid().safeParse(value).success;
 
-/** All lists with the number of items not yet done. */
+/** All lists with the number of items not yet done. Cached: callers check the login first. */
 export async function getListsWithOpenCounts() {
-  await requireUser();
+  "use cache";
+  cacheTag(TAGS.lists);
   return db
     .select({
       id: todoLists.id,
@@ -57,7 +59,8 @@ export type ListLink = { id: string; name: string; icon: string; showInMenu: boo
 
 /** All lists for the switcher on a list page and the menu, in the lists' order. */
 export async function getListLinks(): Promise<ListLink[]> {
-  await requireUser();
+  "use cache";
+  cacheTag(TAGS.lists);
   return db
     .select({ id: todoLists.id, name: todoLists.name, icon: todoLists.icon, showInMenu: todoLists.showInMenu })
     .from(todoLists)
@@ -66,7 +69,8 @@ export async function getListLinks(): Promise<ListLink[]> {
 
 /** The list the app shortcut opens: the first one in the menu, else the first shopping list, else any. */
 export async function getDefaultList(): Promise<{ id: string } | null> {
-  await requireUser();
+  "use cache";
+  cacheTag(TAGS.lists);
   const [row] = await db
     .select({ id: todoLists.id })
     .from(todoLists)
@@ -115,7 +119,10 @@ export async function listExists(listId: string): Promise<boolean> {
 
 /** One list with its items, or null if the id is unknown or malformed. */
 export async function getListWithItems(id: string) {
-  await requireUser();
+  "use cache";
+  cacheTag(TAGS.lists);
+  // "Mangler vi?" depends on today's date.
+  cacheLife("hours");
   if (!isUuid(id)) return null;
 
   const [list] = await db.select().from(todoLists).where(eq(todoLists.id, id)).limit(1);
@@ -165,6 +172,8 @@ export async function getSuggestions(listId: string, limit = 500): Promise<Sugge
 
 /** Shopping lists with their first few open items, for the overview page. */
 export async function getShoppingOverview(previewCount = 5) {
+  "use cache";
+  cacheTag(TAGS.lists);
   const lists = (await getListsWithOpenCounts()).filter((list) => list.type === "shopping");
   return Promise.all(
     lists.map(async (list) => {

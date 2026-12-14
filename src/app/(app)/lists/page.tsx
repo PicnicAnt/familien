@@ -4,8 +4,21 @@ import { MAX_LIST_NAME_LENGTH } from "@/lib/list-types";
 import { getListsWithOpenCounts } from "@/lib/lists";
 import { strings } from "@/lib/strings";
 import { createList } from "./actions";
+import { Suspense } from "react";
+import ListsLoading from "./loading";
+import { requireUser } from "@/lib/session";
 
-export default async function ListsPage() {
+/** The frame shows at once (the skeleton); the content waits for the login check. */
+export default function ListsPage() {
+  return (
+    <Suspense fallback={<ListsLoading />}>
+      <ListsContent />
+    </Suspense>
+  );
+}
+
+async function ListsContent() {
+  await requireUser();
   const lists = await getListsWithOpenCounts();
 
   return (

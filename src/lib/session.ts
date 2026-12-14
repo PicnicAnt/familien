@@ -1,4 +1,5 @@
 import "server-only";
+import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { auth, findAllowedUser } from "@/auth";
@@ -17,6 +18,9 @@ export type CurrentUser = {
  * from the allowlist (or made inactive) loses access at once instead of when the cookie expires.
  */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+  // Belongs to this request: Auth.js reads the clock before the cookie, which Cache
+  // Components would otherwise take for part of the prerendered page.
+  await connection();
   const session = await auth();
   const email = session?.user?.email;
   if (!email) return null;

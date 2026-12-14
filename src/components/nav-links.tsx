@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { ListIcon } from "@/components/list-icons";
 import { strings } from "@/lib/strings";
 
@@ -72,10 +72,56 @@ function menu(lists: MenuList[], pathname: string) {
   ];
 }
 
-/** Navigation links. Rendered as a top bar on desktop and a bottom bar on phones. */
-export function NavLinks({ variant, lists }: { variant: "top" | "bottom"; lists: MenuList[] }) {
-  const pathname = usePathname();
-  const links = menu(lists, pathname);
+const STORAGE_KEY = "menu-lists";
+const noSubscribe = () => () => {};
+
+/**
+ * The menu's lists as last shown, so the menu looks the same while the page's frame waits
+ * for the login check (the lists are only read after it). Null on the server.
+ */
+function useRememberedLists(lists: MenuList[] | null): MenuList[] {
+  const stored = useSyncExternalStore(
+    noSubscribe,
+    () => localStorage.getItem(STORAGE_KEY),
+    () => null,
+  );
+  useEffect(() => {
+    if (lists) localStorage.setItem(STORAGE_KEY, JSON.stringify(lists));
+  }, [lists]);
+  if (lists) return lists;
+  try {
+    return stored ? (JSON.parse(stored) as MenuList[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Navigation links. Rendered as a top bar on desktop and a bottom bar on phones.
+ * `lists` is null while they load: the menu then shows the ones remembered from last time.
+ */
+export function NavLinks({ variant, lists }: { variant: "top" | "bottom"; lists: MenuList[] | null }) {
+  return <NavBar variant={variant} lists={lists} pathname={usePathname()} />;
+}
+
+/**
+ * The menu in the page's prerendered frame, before the address is known: the same links,
+ * none marked as the current page yet.
+ */
+export function NavFrame({ variant }: { variant: "top" | "bottom" }) {
+  return <NavBar variant={variant} lists={null} pathname="" />;
+}
+
+function NavBar({
+  variant,
+  lists,
+  pathname,
+}: {
+  variant: "top" | "bottom";
+  lists: MenuList[] | null;
+  pathname: string;
+}) {
+  const links = menu(useRememberedLists(lists), pathname);
 
   if (variant === "top") {
     return (

@@ -1,5 +1,6 @@
 "use server";
 
+import { changed } from "@/lib/cache-tags";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -21,5 +22,6 @@ export async function saveFoodPreferences(input: z.input<typeof preferences>): P
     .update(schema.familyMembers)
     .set(values)
     .where(eq(schema.familyMembers.id, memberId));
+  changed("family");
   revalidatePath("/family");
 }

@@ -1,7 +1,8 @@
 "use server";
 
+import { changed } from "@/lib/cache-tags";
 import { and, eq, inArray, max, sql } from "drizzle-orm";
-import { refresh, revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { LIST_ICONS } from "@/components/list-icons";
@@ -37,6 +38,7 @@ async function withList(
     throw new Error("List not found");
   }
   await mutate(id, user.id);
+  changed("lists");
   return queryListItems(id);
 }
 
@@ -245,7 +247,7 @@ export async function createList(formData: FormData): Promise<void> {
     .values({ name, type, icon: type === "shopping" ? "basket" : "check", sortOrder: (row?.value ?? -1) + 1 })
     .returning({ id: todoLists.id });
 
-  revalidatePath("/", "layout");
+  changed("lists");
   redirect(`/lists/${list.id}`);
 }
 
@@ -253,7 +255,8 @@ export async function renameList(listId: string, name: string): Promise<void> {
   await requireUser();
   const id = uuid.parse(listId);
   await db.update(todoLists).set({ name: listName.parse(name) }).where(eq(todoLists.id, id));
-  // The menu shows the default list's name.
+  // The menu shows the list's name.
+  changed("lists");
   refresh();
 }
 
@@ -265,6 +268,7 @@ export async function setListMenu(listId: string, settings: { showInMenu: boolea
     .object({ showInMenu: z.boolean(), icon: z.enum(LIST_ICONS as [string, ...string[]]) })
     .parse(settings);
   await db.update(todoLists).set({ showInMenu, icon }).where(eq(todoLists.id, id));
+  changed("lists");
   refresh();
 }
 
@@ -273,6 +277,6 @@ export async function deleteList(listId: string): Promise<void> {
   await requireUser();
   const id = uuid.parse(listId);
   await db.delete(todoLists).where(eq(todoLists.id, id));
-  revalidatePath("/", "layout");
+  changed("lists");
   redirect("/lists");
 }

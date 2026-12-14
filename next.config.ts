@@ -13,8 +13,12 @@ function lanAddresses(): string[] {
 }
 
 const nextConfig: NextConfig = {
-  // Cache Components is off: every page is per-user and dynamic, so the
-  // classic rendering model is simpler here. Revisit if caching becomes useful.
+  // Each page's frame (headings, skeletons) is prerendered and shown at once; the family's
+  // data streams in behind it, from a server cache that every change clears by tag
+  // (src/lib/cache-tags.ts). Nothing private is in the prerendered frame: it is read only
+  // after the login check, inside <Suspense>.
+  cacheComponents: true,
+  partialPrefetching: true,
   experimental: {
     // Pages stay in the browser for 3 minutes: going back to one shows it at once, as it
     // was, and RefreshIfStale fetches it again in the background.

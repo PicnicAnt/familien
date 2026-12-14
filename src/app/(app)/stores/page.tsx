@@ -1,14 +1,25 @@
-import { getOffers, getStoreStatus, refreshOffers } from "@/lib/offers";
+import { getCachedStorePage, lastOfferSync, refreshOffers } from "@/lib/offers";
 import { Fresh } from "@/components/fresh";
 import { requireUser } from "@/lib/session";
 import { strings } from "@/lib/strings";
 import { OfferBrowser } from "./offer-browser";
+import { Suspense } from "react";
+import StoresLoading from "./loading";
 
-export default async function StoresPage() {
+/** The frame shows at once (the skeleton); the content waits for the login check. */
+export default function StoresPage() {
+  return (
+    <Suspense fallback={<StoresLoading />}>
+      <StoresContent />
+    </Suspense>
+  );
+}
+
+async function StoresContent() {
   await requireUser();
   // Offers older than 12 hours are fetched again (a few seconds, about twice a day).
   await refreshOffers();
-  const [offers, status] = await Promise.all([getOffers(), getStoreStatus()]);
+  const { offers, status } = await getCachedStorePage((await lastOfferSync())?.toISOString() ?? null);
 
   return (
     <div className="space-y-4">

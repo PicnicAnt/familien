@@ -2,8 +2,21 @@ import { getFamilyMembers } from "@/lib/family";
 import { Fresh } from "@/components/fresh";
 import { strings } from "@/lib/strings";
 import { PreferencesForm } from "./preferences-form";
+import { Suspense } from "react";
+import FamilyLoading from "./loading";
+import { requireUser } from "@/lib/session";
 
-export default async function FamilyPage() {
+/** The frame shows at once (the skeleton); the content waits for the login check. */
+export default function FamilyPage() {
+  return (
+    <Suspense fallback={<FamilyLoading />}>
+      <FamilyContent />
+    </Suspense>
+  );
+}
+
+async function FamilyContent() {
+  await requireUser();
   const family = await getFamilyMembers();
 
   return (

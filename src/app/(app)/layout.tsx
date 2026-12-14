@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { cacheLife } from "next/cache";
+import { Suspense } from "react";
 import { signOut } from "@/auth";
-import { NavLinks } from "@/components/nav-links";
+import { NavFrame, NavLinks } from "@/components/nav-links";
 import { SkyBackground, SkyProvider } from "@/components/sky";
 import { TIME_ZONE } from "@/lib/dates";
 import { phaseForHour } from "@/lib/sky";
@@ -13,14 +15,26 @@ async function logOut() {
   await signOut({ redirectTo: "/login" });
 }
 
-export default async function AppLayout({ children }: LayoutProps<"/">) {
-  const user = await requireUser();
-  const menuLists = (await getListLinks()).filter((list) => list.showInMenu);
-  // The sky's time of day for the first paint; the browser keeps it up to date.
-  const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: TIME_ZONE }).format(new Date()));
+/**
+ * The sky's time of day for the first paint, shared by everyone and redone every few
+ * minutes; the browser keeps it up to date after that.
+ */
+async function skyPhase() {
+  "use cache";
+  cacheLife("minutes");
+  const hour = Number(
+    new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: TIME_ZONE }).format(new Date()),
+  );
+  return phaseForHour(hour);
+}
 
+/**
+ * The frame of every page. It is prerendered and shown at once: the parts that need the
+ * login (the user's name, the lists in the menu) stream in after it.
+ */
+export default async function AppLayout({ children }: LayoutProps<"/">) {
   return (
-    <SkyProvider initialPhase={phaseForHour(hour)}>
+    <SkyProvider initialPhase={await skyPhase()}>
       <SkyBackground />
       <div className="flex min-h-screen flex-col">
         {/* Transparent over the sky; on iPhone it also clears the status bar. */}
@@ -29,9 +43,13 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             <Link href="/" className="font-display text-xl font-bold tracking-tight">
               {strings.appName}
             </Link>
-            <NavLinks variant="top" lists={menuLists} />
+            <Suspense fallback={<NavFrame variant="top" />}>
+              <Menu variant="top" />
+            </Suspense>
             <div className="flex items-center gap-3 text-sm">
-              <span className="hidden text-stone-600 sm:inline">{user.name}</span>
+              <Suspense>
+                <UserName />
+              </Suspense>
               <form action={logOut}>
                 <button
                   type="submit"
@@ -46,8 +64,26 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
 
         <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-4 pb-28 sm:pb-10">{children}</main>
 
-        <NavLinks variant="bottom" lists={menuLists} />
+        <Suspense fallback={<NavFrame variant="bottom" />}>
+          <Menu variant="bottom" />
+        </Suspense>
       </div>
     </SkyProvider>
   );
+}
+
+async function Menu({ variant }: { variant: "top" | "bottom" }) {
+  await requireUser();
+  const lists = (await getListLinks()).filter((list) => list.showInMenu);
+  return (
+    <NavLinks
+      variant={variant}
+      lists={lists.map((list) => ({ id: list.id, name: list.name, icon: list.icon }))}
+    />
+  );
+}
+
+async function UserName() {
+  const user = await requireUser();
+  return <span className="hidden text-stone-600 sm:inline">{user.name}</span>;
 }

@@ -1,5 +1,7 @@
 import "server-only";
 import { and, asc, desc, gte, lt, lte, ne } from "drizzle-orm";
+import { cacheTag } from "next/cache";
+import { TAGS } from "@/lib/cache-tags";
 import { addDaysIso } from "@/lib/dates";
 import { db, schema } from "@/lib/db";
 import {
@@ -60,6 +62,13 @@ export async function getMealPlan(from: string, days: number): Promise<MealDayDt
     const date = addDaysIso(from, index);
     return byDate.get(date) ?? newDay(date, byDate);
   });
+}
+
+/** getMealPlan for the page, cached until a day changes. Callers check the login first. */
+export async function getCachedMealPlan(from: string, days: number): Promise<MealDayDto[]> {
+  "use cache";
+  cacheTag(TAGS.meals);
+  return getMealPlan(from, days);
 }
 
 /** One day, as getMealPlan would show it. */

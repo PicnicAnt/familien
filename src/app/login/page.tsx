@@ -1,5 +1,6 @@
 import { AuthError } from "next-auth";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { auth, isDevLoginEnabled, signIn } from "@/auth";
 import { strings } from "@/lib/strings";
 
@@ -21,28 +22,17 @@ async function signInWithDevLogin(formData: FormData) {
   }
 }
 
-export default async function LoginPage({ searchParams }: PageProps<"/login">) {
-  if ((await auth())?.user) {
-    redirect("/");
-  }
-
-  const { error } = await searchParams;
-  const errorCode = typeof error === "string" ? error : undefined;
-  const errorMessage = errorCode
-    ? (strings.auth.errors[errorCode] ?? strings.auth.errors.default)
-    : undefined;
-
+/** The page is prerendered; only the login check and an error from the address wait. */
+export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <main className="flex min-h-screen items-center justify-center p-6">
       <div className="w-full max-w-sm rounded-3xl bg-white p-8 shadow-sm ring-1 ring-stone-200">
         <h1 className="text-3xl font-semibold tracking-tight">{strings.appName}</h1>
         <p className="mt-2 text-stone-600">{strings.auth.intro}</p>
 
-        {errorMessage && (
-          <p role="alert" className="mt-6 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">
-            {errorMessage}
-          </p>
-        )}
+        <Suspense>
+          <LoginState searchParams={searchParams} />
+        </Suspense>
 
         <form action={signInWithGoogle} className="mt-8">
           <button
@@ -80,5 +70,20 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         )}
       </div>
     </main>
+  );
+}
+
+/** Sends someone already logged in on to the app, and shows a login error from the address. */
+async function LoginState({ searchParams }: Pick<PageProps<"/login">, "searchParams">) {
+  if ((await auth())?.user) {
+    redirect("/");
+  }
+  const { error } = await searchParams;
+  const errorCode = typeof error === "string" ? error : undefined;
+  if (!errorCode) return null;
+  return (
+    <p role="alert" className="mt-6 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">
+      {strings.auth.errors[errorCode] ?? strings.auth.errors.default}
+    </p>
   );
 }

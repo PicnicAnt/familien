@@ -4,10 +4,21 @@ import { CalendarProblem, EventDays } from "@/components/event-days";
 import { getCalendarEvents, groupByDay } from "@/lib/calendar";
 import { requireUser } from "@/lib/session";
 import { strings } from "@/lib/strings";
+import { Suspense } from "react";
+import CalendarLoading from "./loading";
 
 const DAYS = 30;
 
-export default async function CalendarPage() {
+/** The frame shows at once (the skeleton); the content waits for the login check. */
+export default function CalendarPage() {
+  return (
+    <Suspense fallback={<CalendarLoading />}>
+      <CalendarContent />
+    </Suspense>
+  );
+}
+
+async function CalendarContent() {
   await requireUser();
   const result = await getCalendarEvents();
 

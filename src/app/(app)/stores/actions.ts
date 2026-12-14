@@ -1,5 +1,6 @@
 "use server";
 
+import { changed } from "@/lib/cache-tags";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { MAX_ITEM_LENGTH } from "@/lib/list-types";
@@ -11,6 +12,7 @@ import { requireUser } from "@/lib/session";
 export async function refreshAllOffers(): Promise<void> {
   await requireUser();
   await refreshOffers({ force: true });
+  changed("offers");
   revalidatePath("/stores");
 }
 
@@ -21,5 +23,6 @@ export async function addOfferToShoppingList(text: string): Promise<boolean> {
   const listId = await getMainShoppingListId();
   if (!listId) return false;
   await insertItems(listId, [{ id: crypto.randomUUID(), text: value }], user.id);
+  changed("lists");
   return true;
 }

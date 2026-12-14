@@ -4,8 +4,21 @@ import { getListWithItems } from "@/lib/lists";
 import { ListHeader } from "./list-header";
 import { ListMenuSettings } from "./list-menu-settings";
 import { ListView } from "./list-view";
+import { Suspense } from "react";
+import ListLoading from "./loading";
+import { requireUser } from "@/lib/session";
 
-export default async function ListPage({ params }: PageProps<"/lists/[id]">) {
+/** The frame shows at once (the skeleton); the content waits for the login check. */
+export default function ListPage({ params }: PageProps<"/lists/[id]">) {
+  return (
+    <Suspense fallback={<ListLoading />}>
+      <ListContent params={params} />
+    </Suspense>
+  );
+}
+
+async function ListContent({ params }: Pick<PageProps<"/lists/[id]">, "params">) {
+  await requireUser();
   const { id } = await params;
   const list = await getListWithItems(id);
   if (!list) notFound();

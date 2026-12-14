@@ -12,11 +12,21 @@ import { getFamilyMembers } from "@/lib/family";
 import { getShoppingOverview } from "@/lib/lists";
 import { requireUser } from "@/lib/session";
 import { strings } from "@/lib/strings";
+import OverviewLoading from "./loading";
 
 /** How many items each shopping list shows on the overview. */
 const PREVIEW = 4;
 
-export default async function OverviewPage() {
+/** The frame shows at once (the skeleton); the content waits for the login check. */
+export default function OverviewPage() {
+  return (
+    <Suspense fallback={<OverviewLoading />}>
+      <OverviewContent />
+    </Suspense>
+  );
+}
+
+async function OverviewContent() {
   const user = await requireUser();
   const [shoppingLists, family] = await Promise.all([getShoppingOverview(PREVIEW), getFamilyMembers()]);
   const firstName = user.name.split(" ")[0];

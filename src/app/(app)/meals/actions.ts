@@ -1,5 +1,6 @@
 "use server";
 
+import { changed } from "@/lib/cache-tags";
 import { asc } from "drizzle-orm";
 import { z } from "zod";
 import { todayIso } from "@/lib/dates";
@@ -68,6 +69,7 @@ async function writeDay(day: MealDayDto): Promise<MealDayDto> {
     .values({ date: day.date, ...values })
     .onConflictDoUpdate({ target: mealPlanDays.date, set: values })
     .returning();
+  changed("meals");
   return toDto(row);
 }
 
@@ -230,6 +232,7 @@ export async function addIngredientsToShoppingList(
       toAdd.map((item) => ({ id: crypto.randomUUID(), text: item.name })),
       user.id,
     );
+    changed("lists");
   }
   return writeDay({
     ...day,

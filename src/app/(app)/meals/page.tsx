@@ -6,8 +6,21 @@ import { PLAN_DAYS } from "@/lib/meal-types";
 import { getMealPlan } from "@/lib/meals";
 import { strings } from "@/lib/strings";
 import { MealPlanner } from "./meal-planner";
+import { Suspense } from "react";
+import MealsLoading from "./loading";
+import { requireUser } from "@/lib/session";
 
-export default async function MealsPage() {
+/** The frame shows at once (the skeleton); the content waits for the login check. */
+export default function MealsPage() {
+  return (
+    <Suspense fallback={<MealsLoading />}>
+      <MealsContent />
+    </Suspense>
+  );
+}
+
+async function MealsContent() {
+  await requireUser();
   const today = todayIso();
   const [family, plan] = await Promise.all([getFamilyMembers(), getMealPlan(today, PLAN_DAYS)]);
 

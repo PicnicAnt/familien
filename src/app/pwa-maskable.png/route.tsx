@@ -1,7 +1,6 @@
 import { appIconResponse } from "@/lib/app-icon";
 
-// Rendered once at build time.
-export const dynamic = "force-static";
+// No request data: prerendered once at build time.
 
 /** Android crops this to its own shape: the house stays inside the middle 80%. */
 export function GET() {

@@ -1,4 +1,6 @@
 import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
+import { TAGS } from "@/lib/cache-tags";
 import { and, asc, eq, gte, lt, lte, max, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { STORES, type OfferDto, type StoreId } from "@/lib/stores";
@@ -235,6 +237,20 @@ export async function getStoreStatus(): Promise<StoreStatus[]> {
         sync?.error && (!sync.syncedAt || sync.attemptedAt > sync.syncedAt) ? sync.error : null,
     };
   });
+}
+
+/**
+ * Offers and store status for the Tilbud page. Cached per sync: `syncedAt` (lastOfferSync)
+ * is part of the key, so new offers show as soon as they are fetched. Callers check the login.
+ */
+export async function getCachedStorePage(syncedAt: string | null) {
+  "use cache";
+  cacheTag(TAGS.offers);
+  // Ended offers drop out within the hour.
+  cacheLife("hours");
+  void syncedAt;
+  const [offers, status] = await Promise.all([getOffers(), getStoreStatus()]);
+  return { offers, status };
 }
 
 /** When offers last changed (the newest successful sync), used to know when cached matches are stale. */
