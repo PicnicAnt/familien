@@ -5,6 +5,7 @@ export const strings = {
 
   nav: {
     overview: "Oversigt",
+    shopping: "Indkøb",
     calendar: "Kalender",
     lists: "Lister",
     meals: "Madplan",
@@ -24,6 +25,13 @@ export const strings = {
     fetchFailed: (store: string) => `Kunne ikke hente tilbud fra ${store}. Viser de seneste, vi har.`,
     validUntil: (date: string) => `Til ${date}`,
     validFrom: (date: string) => `Fra ${date}`,
+    dateFilter: "Dato",
+    allDates: "Alle datoer",
+    today: (date: string) => `I dag (${date})`,
+    tomorrow: (date: string) => `I morgen (${date})`,
+    catalogFilter: "Tilbudsavis",
+    allCatalogs: "Alle aviser",
+    unknownCatalog: "Tilbud",
     count: (count: number) => (count === 1 ? "1 tilbud" : `${count} tilbud`),
     showMore: (count: number) => `Vis ${count} mere`,
     addToList: (heading: string) => `Læg ${heading} på indkøbslisten`,

@@ -111,6 +111,9 @@ export const storeOffers = pgTable(
     quantity: text("quantity"),
     priceOre: integer("price_ore").notNull(),
     imageUrl: text("image_url"),
+    /** Tjek's catalogue (tilbudsavis) id and its name, e.g. "Uge 51A". */
+    catalogId: text("catalog_id"),
+    catalogLabel: text("catalog_label"),
     runFrom: timestamp("run_from", { withTimezone: true }).notNull(),
     runTill: timestamp("run_till", { withTimezone: true }).notNull(),
     fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull(),

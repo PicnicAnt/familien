@@ -4,35 +4,101 @@ import Image from "next/image";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { categoryKey } from "@/lib/grocery-sections";
 import { MAX_ITEM_LENGTH } from "@/lib/list-types";
-import { formatShortDate, formatStamp } from "@/lib/dates";
+import { addDaysIso, formatShortDate, formatStamp, formatWeekday, todayIso } from "@/lib/dates";
 import type { StoreStatus } from "@/lib/offers";
 import { STORES, formatPrice, storeColor, storeName, type OfferDto } from "@/lib/stores";
 import { strings } from "@/lib/strings";
 import { addOfferToShoppingList, refreshAllOffers } from "./actions";
 
 const PAGE_SIZE = 60;
+/** How many days ahead the date filter offers. */
+const MAX_DAYS = 14;
+const ALL = "all";
+
+/** First and last day an offer runs, "YYYY-MM-DD" in Copenhagen. */
+const offerDays = (offer: OfferDto) => ({ from: todayIso(new Date(offer.runFrom)), till: todayIso(new Date(offer.runTill)) });
+const catalogKey = (offer: OfferDto) => `${offer.storeId}|${offer.catalogId ?? ""}`;
+
+function dayLabel(day: string, today: string): string {
+  const date = formatWeekday(`${day}T12:00:00Z`);
+  if (day === today) return strings.stores.today(date);
+  if (day === addDaysIso(today, 1)) return strings.stores.tomorrow(date);
+  return date;
+}
+
+type Catalog = { key: string; storeId: string; label: string; from: string; till: string; count: number };
+
+/** The tilbudsaviser the offers come from, by store and start date. */
+function catalogsOf(offers: OfferDto[]): Catalog[] {
+  const byKey = new Map<string, Catalog>();
+  for (const offer of offers) {
+    const key = catalogKey(offer);
+    const { from, till } = offerDays(offer);
+    const entry = byKey.get(key);
+    if (entry) {
+      entry.count++;
+      if (from < entry.from) entry.from = from;
+      if (till > entry.till) entry.till = till;
+    } else {
+      byKey.set(key, { key, storeId: offer.storeId, label: offer.catalogLabel ?? strings.stores.unknownCatalog, from, till, count: 1 });
+    }
+  }
+  const order = (storeId: string) => STORES.findIndex((store) => store.id === storeId);
+  return [...byKey.values()].sort((a, b) => order(a.storeId) - order(b.storeId) || a.from.localeCompare(b.from));
+}
 
 export function OfferBrowser({ offers, status }: { offers: OfferDto[]; status: StoreStatus[] }) {
   const [store, setStore] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const today = todayIso();
+  // Today by default: those are the offers you can buy in the store now.
+  const [day, setDay] = useState<string>(today);
+  const [catalog, setCatalog] = useState<string>(ALL);
   const [shown, setShown] = useState(PAGE_SIZE);
   const [isRefreshing, startRefresh] = useTransition();
 
+  const days = useMemo(() => {
+    const last = offers.reduce((max, offer) => {
+      const { till } = offerDays(offer);
+      return till > max ? till : max;
+    }, today);
+    const result: string[] = [];
+    for (let entry = today; entry <= last && result.length < MAX_DAYS; entry = addDaysIso(entry, 1)) result.push(entry);
+    return result;
+  }, [offers, today]);
+
+  const catalogs = useMemo(
+    () => catalogsOf(offers).filter((entry) => !store || entry.storeId === store),
+    [offers, store],
+  );
+
+  /** Offers matching the date and tilbudsavis choice (not the store or search). */
+  const inPeriod = useMemo(
+    () =>
+      offers.filter((offer) => {
+        if (catalog !== ALL && catalogKey(offer) !== catalog) return false;
+        if (day === ALL) return true;
+        const { from, till } = offerDays(offer);
+        return from <= day && till >= day;
+      }),
+    [offers, day, catalog],
+  );
+
   const counts = useMemo(() => {
     const result = new Map<string, number>();
-    for (const offer of offers) result.set(offer.storeId, (result.get(offer.storeId) ?? 0) + 1);
+    for (const offer of inPeriod) result.set(offer.storeId, (result.get(offer.storeId) ?? 0) + 1);
     return result;
-  }, [offers]);
+  }, [inPeriod]);
 
   const filtered = useMemo(() => {
     const words = categoryKey(query).split(" ").filter(Boolean);
-    return offers.filter((offer) => {
+    return inPeriod.filter((offer) => {
       if (store && offer.storeId !== store) return false;
       if (words.length === 0) return true;
       const haystack = categoryKey(`${offer.heading} ${offer.description}`);
       return words.every((word) => haystack.includes(word));
     });
-  }, [offers, store, query]);
+  }, [inPeriod, store, query]);
 
   const failed = status.filter((entry) => entry.error);
   const newest = status
@@ -45,7 +111,7 @@ export function OfferBrowser({ offers, status }: { offers: OfferDto[]; status: S
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2" role="group" aria-label={strings.stores.title}>
         <FilterChip active={store === null} onClick={() => setStore(null)}>
-          {strings.stores.all} <span className="text-stone-400">{offers.length}</span>
+          {strings.stores.all} <span className="text-stone-400">{inPeriod.length}</span>
         </FilterChip>
         {STORES.map((entry) => (
           <FilterChip
@@ -53,6 +119,8 @@ export function OfferBrowser({ offers, status }: { offers: OfferDto[]; status: S
             active={store === entry.id}
             onClick={() => {
               setStore(entry.id);
+              // A tilbudsavis from another store would show nothing.
+              if (catalog !== ALL && !catalog.startsWith(`${entry.id}|`)) setCatalog(ALL);
               setShown(PAGE_SIZE);
             }}
           >
@@ -60,6 +128,50 @@ export function OfferBrowser({ offers, status }: { offers: OfferDto[]; status: S
             {entry.name} <span className="text-stone-400">{counts.get(entry.id) ?? 0}</span>
           </FilterChip>
         ))}
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <label className="space-y-1">
+          <span className="block text-xs font-medium text-stone-500">{strings.stores.dateFilter}</span>
+          <select
+            value={day}
+            onChange={(event) => {
+              setDay(event.target.value);
+              // A tilbudsavis outside that day would show nothing.
+              if (event.target.value !== ALL) setCatalog(ALL);
+              setShown(PAGE_SIZE);
+            }}
+            className={selectClass}
+          >
+            <option value={ALL}>{strings.stores.allDates}</option>
+            {days.map((entry) => (
+              <option key={entry} value={entry}>
+                {dayLabel(entry, today)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="space-y-1">
+          <span className="block text-xs font-medium text-stone-500">{strings.stores.catalogFilter}</span>
+          <select
+            value={catalog}
+            onChange={(event) => {
+              setCatalog(event.target.value);
+              // A tilbudsavis has its own dates: show all of it.
+              if (event.target.value !== ALL) setDay(ALL);
+              setShown(PAGE_SIZE);
+            }}
+            className={selectClass}
+          >
+            <option value={ALL}>{strings.stores.allCatalogs}</option>
+            {catalogs.map((entry) => (
+              <option key={entry.key} value={entry.key}>
+                {store ? "" : `${storeName(entry.storeId)} · `}
+                {entry.label} ({formatShortDate(`${entry.from}T12:00:00Z`)}–{formatShortDate(`${entry.till}T12:00:00Z`)})
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
 
       <input
@@ -119,6 +231,9 @@ export function OfferBrowser({ offers, status }: { offers: OfferDto[]; status: S
     </div>
   );
 }
+
+const selectClass =
+  "w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-stone-500 focus:ring-2 focus:ring-stone-200";
 
 function FilterChip({
   active,

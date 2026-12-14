@@ -1,11 +1,19 @@
 /** The grocery stores whose offers the app follows. Offers come from Tjek (eTilbudsavis). */
+/**
+ * Offers are fetched for the family's local store of each chain, all in 9440 Aabybro.
+ * The chains run national catalogues today, so this mostly changes nothing, but keeps
+ * the offers right if a store has its own. Find store ids with Tjek's
+ * /v2/stores?dealer_ids=<dealer>&r_lat=57.162&r_lng=9.731&order_by=distance.
+ */
 export const STORES = [
-  // Pinned to REMA 1000 Aabybro Centret (9440 Aabybro). Rema runs one national catalogue today,
-  // so this changes nothing yet, but keeps the offers right if prices ever vary by store.
+  // Aabybro Centret 2 C
   { id: "rema", name: "Rema 1000", tjekDealerId: "11deC", tjekStoreId: "XKCeSLUy", color: "#1e3a8a" },
-  { id: "netto", name: "Netto", tjekDealerId: "9ba51", color: "#ca8a04" },
-  { id: "365", name: "365discount", tjekDealerId: "DWZE1w", color: "#dc2626" },
-  { id: "meny", name: "Meny", tjekDealerId: "267e1m", color: "#15803d" },
+  // Østergade 29-31
+  { id: "netto", name: "Netto", tjekDealerId: "9ba51", tjekStoreId: "b25alJm", color: "#ca8a04" },
+  // Passagen 70
+  { id: "365", name: "365discount", tjekDealerId: "DWZE1w", tjekStoreId: "vuRws48VekEcC5v9bi7ds", color: "#dc2626" },
+  // Aabybrocentret 12
+  { id: "meny", name: "Meny", tjekDealerId: "267e1m", tjekStoreId: "dd9fWmD", color: "#15803d" },
 ] as const;
 
 export type StoreId = (typeof STORES)[number]["id"];
@@ -24,6 +32,9 @@ export type OfferDto = {
   /** In øre, to avoid floating point. */
   priceOre: number;
   imageUrl: string | null;
+  /** The tilbudsavis the offer is from, e.g. "Uge 51A". Null for offers fetched before this was stored. */
+  catalogId: string | null;
+  catalogLabel: string | null;
   runFrom: string;
   runTill: string;
 };

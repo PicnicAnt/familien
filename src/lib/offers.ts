@@ -28,13 +28,14 @@ type TjekOffer = {
     pieces?: { from: number | null; to: number | null } | null;
   } | null;
   images?: { thumb?: string | null } | null;
+  catalog_id?: string | null;
   run_from: string;
   run_till: string;
 };
 
-async function fetchDealerOffers(dealerId: string, storeId?: string): Promise<TjekOffer[]> {
+async function fetchStoreOffers(dealerId: string, storeId: string): Promise<TjekOffer[]> {
   const offers: TjekOffer[] = [];
-  const storeFilter = storeId ? `&store_ids=${storeId}` : "";
+  const storeFilter = `&store_ids=${storeId}`;
   for (let page = 0; page < MAX_PAGES; page++) {
     const url = `${TJEK_API}/offers?dealer_ids=${dealerId}${storeFilter}&limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`;
     const response = await fetch(url, {
@@ -48,6 +49,22 @@ async function fetchDealerOffers(dealerId: string, storeId?: string): Promise<Tj
     if (batch.length < PAGE_SIZE) break;
   }
   return offers;
+}
+
+/** Names of the dealer's catalogues by id, e.g. "Uge 51A". Empty if Tjek doesn't answer. */
+async function fetchCatalogLabels(dealerId: string): Promise<Map<string, string>> {
+  try {
+    const response = await fetch(`${TJEK_API}/catalogs?dealer_ids=${dealerId}&limit=100`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) return new Map();
+    const catalogs = (await response.json()) as { id: string; label?: string | null }[];
+    if (!Array.isArray(catalogs)) return new Map();
+    return new Map(catalogs.filter((c) => c.label?.trim()).map((c) => [c.id, c.label!.trim()]));
+  } catch {
+    return new Map();
+  }
 }
 
 /** "JULIANE FRITGÅENDE AND*" becomes "Juliane fritgående and"; normal text is left alone. */
@@ -81,9 +98,11 @@ function formatQuantity(quantity: TjekOffer["quantity"]): string | null {
 async function syncStore(store: (typeof STORES)[number]): Promise<void> {
   const attemptedAt = new Date();
   try {
-    const offers = (await fetchDealerOffers(store.tjekDealerId, "tjekStoreId" in store ? store.tjekStoreId : undefined)).filter(
-      (offer) => offer.heading && typeof offer.pricing?.price === "number",
-    );
+    const [allOffers, catalogLabels] = await Promise.all([
+      fetchStoreOffers(store.tjekDealerId, store.tjekStoreId),
+      fetchCatalogLabels(store.tjekDealerId),
+    ]);
+    const offers = allOffers.filter((offer) => offer.heading && typeof offer.pricing?.price === "number");
     // Insert or update first, then remove what is no longer offered:
     // no transaction needed, and the old offers stay visible if something fails half-way.
     for (let start = 0; start < offers.length; start += 100) {
@@ -95,6 +114,8 @@ async function syncStore(store: (typeof STORES)[number]): Promise<void> {
         quantity: formatQuantity(offer.quantity),
         priceOre: Math.round((offer.pricing.price ?? 0) * 100),
         imageUrl: offer.images?.thumb ?? null,
+        catalogId: offer.catalog_id ?? null,
+        catalogLabel: (offer.catalog_id && catalogLabels.get(offer.catalog_id)) || null,
         runFrom: new Date(offer.run_from),
         runTill: new Date(offer.run_till),
         fetchedAt: attemptedAt,
@@ -111,6 +132,8 @@ async function syncStore(store: (typeof STORES)[number]): Promise<void> {
             quantity: sqlExcluded("quantity"),
             priceOre: sqlExcluded("price_ore"),
             imageUrl: sqlExcluded("image_url"),
+            catalogId: sqlExcluded("catalog_id"),
+            catalogLabel: sqlExcluded("catalog_label"),
             runFrom: sqlExcluded("run_from"),
             runTill: sqlExcluded("run_till"),
             fetchedAt: sqlExcluded("fetched_at"),
@@ -187,6 +210,8 @@ export async function getOffers({ storeId, validNow = false }: { storeId?: Store
     quantity: row.quantity,
     priceOre: row.priceOre,
     imageUrl: row.imageUrl,
+    catalogId: row.catalogId,
+    catalogLabel: row.catalogLabel,
     runFrom: row.runFrom.toISOString(),
     runTill: row.runTill.toISOString(),
   }));
