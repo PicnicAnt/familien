@@ -10,21 +10,22 @@ const t = strings.lists;
 
 /**
  * The stores whose offers show under the items, in place of "Vis tilbud" once offers are
- * on. Opens a list of every store with what it saves on this list; unticking the last one
- * turns offers off.
+ * on. Opens a list of every store with what it saves on this list. With none ticked no
+ * offers show; "Skjul tilbud" turns them off.
  */
 export function OfferStorePicker({
   chosen,
   recommendation,
   failed,
   onChange,
+  onHide,
 }: {
   chosen: string[];
   /** Null while offers are looked up. */
   recommendation: Recommendation | null;
   failed: boolean;
-  /** An empty list turns offers off. */
   onChange: (stores: string[]) => void;
+  onHide: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -54,13 +55,12 @@ export function OfferStorePicker({
   function toggle(storeId: string) {
     const next = chosen.includes(storeId) ? chosen.filter((id) => id !== storeId) : [...chosen, storeId];
     onChange(next);
-    if (next.length === 0) setOpen(false);
   }
 
   let label: ReactNode;
   if (loading) label = t.findingOffers;
   else if (failed) label = t.offersUnavailable;
-  else if (chosen.length === 0) label = t.noOffersShort;
+  else if (chosen.length === 0) label = recommendation?.stores.length ? t.chooseStore : t.noOffersShort;
   else
     label = (
       <>
@@ -166,7 +166,7 @@ export function OfferStorePicker({
             type="button"
             onClick={() => {
               setOpen(false);
-              onChange([]);
+              onHide();
             }}
             className="mt-1 w-full rounded-lg border-t border-stone-200 px-2.5 py-2 text-left text-sm font-medium text-stone-600 hover:bg-stone-100"
           >

@@ -239,6 +239,7 @@ export const strings = {
     findingOffers: "Finder tilbud…",
     offersUnavailable: "Tilbud kan ikke hentes",
     noOffersShort: "Ingen tilbud",
+    chooseStore: "Vælg butik",
     storesChosen: (count: number) => `${count} butikker`,
     recommended: "Anbefalet",
     storeSaving: (saving: string) => `spar ca. ${saving}`,
