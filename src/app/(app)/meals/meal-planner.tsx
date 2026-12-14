@@ -329,20 +329,18 @@ function DayCard({
         <>
           {/* The dish and its description, as one. */}
           <div className="rounded-2xl bg-stone-50 ring-1 ring-[rgba(255,255,255,0.06)] transition focus-within:ring-lilac/60">
-            <DishInput
-              key={day.dish}
-              value={day.dish}
-              label={strings.meals.dishLabel(label)}
-              disabled={isBusy}
-              onSave={(dish) => onChange({ dish })}
-            />
-            {day.description && (
-              <p className="mx-4 -mt-1 mb-3 border-l-2 border-lilac/40 py-0.5 pl-3.5 text-[0.9rem] leading-relaxed text-stone-500 italic">
-                {day.description}
-              </p>
-            )}
-            {day.dish && (
-              <div className="mx-4 -mt-1 mb-3.5">
+            <div className="flex items-start gap-2 pr-3">
+              <div className="min-w-0 flex-1">
+                <DishInput
+                  key={day.dish}
+                  value={day.dish}
+                  label={strings.meals.dishLabel(label)}
+                  disabled={isBusy}
+                  onSave={(dish) => onChange({ dish })}
+                />
+              </div>
+              {day.dish && (
+                <div className="pt-2">
                 <RecipeLine
                   recipe={day.recipe}
                   dish={day.dish}
@@ -350,7 +348,13 @@ function DayCard({
                   disabled={isBusy}
                   onFind={onFindRecipe}
                 />
-              </div>
+                </div>
+              )}
+            </div>
+            {day.description && (
+              <p className="mx-4 -mt-1 mb-3 border-l-2 border-lilac/40 py-0.5 pl-3.5 text-[0.9rem] leading-relaxed text-stone-500 italic">
+                {day.description}
+              </p>
             )}
           </div>
 
@@ -431,39 +435,41 @@ function RecipeLine({
   if (recipe) {
     const site = new URL(recipe.url).hostname.replace(/^www\./, "");
     return (
-      <p className="flex items-center gap-2 text-sm">
+      <a
+        href={recipe.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        title={recipe.title}
+        aria-label={`${recipe.title}, ${site} ${t.opensInNewTab}`}
+        className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium ring-1 bg-night/60 text-stone-800 ring-[rgba(255,255,255,0.12)] hover:ring-lilac/60"
+      >
         <BookIcon />
-        <a
-          href={recipe.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="min-w-0 font-medium text-stone-900 underline decoration-stone-300 underline-offset-2 hover:decoration-stone-900"
-        >
-          {recipe.title}
-          <span className="sr-only"> {t.opensInNewTab}</span>
-        </a>
-        <span className="shrink-0 text-xs text-stone-500">{site}</span>
-      </p>
+        {site}
+      </a>
     );
   }
   if (search === "searching") {
     return (
-      <p role="status" className="flex animate-pulse items-center gap-2 text-sm text-stone-500">
+      <span
+        role="status"
+        aria-label={t.findingRecipe}
+        className="flex min-h-9 shrink-0 animate-pulse items-center gap-1.5 rounded-full px-3 text-xs font-medium text-stone-500"
+      >
         <BookIcon />
-        {t.findingRecipe}
-      </p>
+        {t.findingRecipeShort}
+      </span>
     );
   }
   return (
-    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-      <BookIcon />
-      {search === "notFound" && <span className="text-stone-500">{t.noRecipe}</span>}
+    <div className="flex shrink-0 flex-col items-end gap-0.5">
       <button
         type="button"
         onClick={onFind}
         disabled={disabled}
-        className="font-medium text-stone-700 underline decoration-stone-300 underline-offset-2 hover:decoration-stone-900 disabled:opacity-50"
+        title={search === "notFound" ? t.noRecipe : undefined}
+        className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium ring-1 text-stone-600 ring-[rgba(255,255,255,0.12)] hover:text-stone-900 hover:ring-lilac/60 disabled:opacity-50"
       >
+        <BookIcon />
         {search === "notFound" ? t.findRecipeAgain : t.findRecipe}
       </button>
       {search === "notFound" && (
@@ -471,18 +477,18 @@ function RecipeLine({
           href={`https://www.google.com/search?q=${encodeURIComponent(`opskrift ${dish}`)}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-stone-500 underline decoration-stone-300 underline-offset-2"
+          className="px-1 text-[11px] text-stone-500 underline decoration-stone-300 underline-offset-2"
         >
           {t.searchYourself}
         </a>
       )}
-    </p>
+    </div>
   );
 }
 
 function BookIcon() {
   return (
-    <svg aria-hidden viewBox="0 0 20 20" className="size-4 shrink-0 fill-none stroke-stone-500 stroke-[1.6]">
+    <svg aria-hidden viewBox="0 0 20 20" className="size-4 shrink-0 fill-none stroke-current stroke-[1.6] opacity-70">
       <path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H16v12H5.5A1.5 1.5 0 0 0 4 16.5v-12ZM4 16.5A1.5 1.5 0 0 0 5.5 18H16" />
     </svg>
   );
@@ -610,15 +616,21 @@ function DishInput({
   onSave: (dish: string) => void;
 }) {
   const [draft, setDraft] = useState(value);
+  // A textarea that grows with the text, so a long dish wraps instead of being cut off.
+  // It is still one line of text: Enter saves.
   return (
-    <input
+    <textarea
+      rows={1}
       value={draft}
-      onChange={(event) => setDraft(event.target.value)}
+      onChange={(event) => setDraft(event.target.value.replace(/\n/g, " "))}
       onBlur={() => {
         if (draft.trim() !== value) onSave(draft.trim());
       }}
       onKeyDown={(event) => {
-        if (event.key === "Enter") event.currentTarget.blur();
+        if (event.key === "Enter") {
+          event.preventDefault();
+          event.currentTarget.blur();
+        }
         if (event.key === "Escape") setDraft(value);
       }}
       disabled={disabled}
@@ -626,7 +638,7 @@ function DishInput({
       enterKeyHint="done"
       placeholder={strings.meals.dishPlaceholder}
       aria-label={label}
-      className="w-full rounded-2xl bg-transparent px-4 py-3 text-lg font-semibold outline-none placeholder:font-normal placeholder:text-stone-400 disabled:opacity-60"
+      className="block field-sizing-content w-full resize-none rounded-2xl bg-transparent px-4 py-3 text-lg leading-snug font-semibold outline-none placeholder:font-normal placeholder:text-stone-400 disabled:opacity-60"
     />
   );
 }
