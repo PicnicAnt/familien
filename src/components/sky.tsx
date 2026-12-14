@@ -23,13 +23,18 @@ function currentPosition(): Promise<GeolocationCoordinates | null> {
   );
 }
 
-async function loadWeather(): Promise<Weather | null> {
+function cachedWeather(): { at: number; weather: Weather } | null {
   try {
-    const cached = JSON.parse(localStorage.getItem(CACHE_KEY) ?? "null") as { at: number; weather: Weather } | null;
-    if (cached && Date.now() - cached.at < CACHE_MS) return cached.weather;
+    return JSON.parse(localStorage.getItem(CACHE_KEY) ?? "null") as { at: number; weather: Weather } | null;
   } catch {
     // A broken cache entry: fetch again.
+    return null;
   }
+}
+
+async function loadWeather(): Promise<Weather | null> {
+  const cached = cachedWeather();
+  if (cached && Date.now() - cached.at < CACHE_MS) return cached.weather;
   const coords = await currentPosition();
   // Two decimals (about 1 km) is plenty for the weather.
   const latitude = (coords?.latitude ?? HOME.latitude).toFixed(2);
@@ -62,6 +67,11 @@ export function SkyProvider({ initialPhase, children }: { initialPhase: SkyPhase
     update();
     const timer = setInterval(update, 5 * 60 * 1000);
     let active = true;
+    // The last known weather straight away (before any network), even if old.
+    void Promise.resolve().then(() => {
+      const cached = cachedWeather();
+      if (active && cached) setWeather(cached.weather);
+    });
     const refresh = () =>
       loadWeather()
         .then((value) => active && value && setWeather(value))
@@ -91,12 +101,15 @@ const STARS = [
 export function SkyBackground() {
   const { phase, weather } = useSky();
   const sky = SKIES[phase];
+  // Until the weather is known, only the gradient (and the stars at night): a sun drawn
+  // for "clear" would flash and vanish when the weather turns out to be rain.
+  const known = weather !== null;
   const kind = weather?.kind ?? "clear";
   const clear = kind === "clear";
   const wet = kind === "rain" || kind === "snow";
 
   const starCount = phase === "night" ? (clear ? STARS.length : 5) : phase === "evening" && clear ? 6 : 0;
-  const cloudCount = clear ? (phase === "day" ? 1 : 0) : 3;
+  const cloudCount = !known ? 0 : clear ? (phase === "day" ? 1 : 0) : 3;
 
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" style={{ background: sky.base }}>
@@ -120,7 +133,7 @@ export function SkyBackground() {
           }}
         />
       ))}
-      {phase === "night" && !wet && (
+      {known && phase === "night" && !wet && (
         <svg
           className="sky-anim absolute"
           style={{ left: "calc(100% - 90px)", top: 104, animationName: "sky-glow", animationDuration: "6s", animationTimingFunction: "ease-in-out" }}
@@ -131,7 +144,7 @@ export function SkyBackground() {
           <path d="M40 8 a26 26 0 1 0 18 40 a20 20 0 1 1 -18 -40z" fill="#ffe08a" />
         </svg>
       )}
-      {sky.sun && !wet && (
+      {known && sky.sun && !wet && (
         <span
           className="sky-anim absolute size-14 rounded-full"
           style={{
