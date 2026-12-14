@@ -8,7 +8,10 @@ export type DayEvent = {
   title: string;
   /** "16.30–17.30", "Hele dagen", "Fra 18.00"… */
   time: string;
-  /** Whether it is during dinner (17.30–18.00, when the family eats), when it decides who is home to eat. */
+  /**
+   * Whether it is during dinner (17.30–18.00, when the family eats) or all day: then it
+   * decides who is home to eat.
+   */
   atDinner: boolean;
 };
 
@@ -23,7 +26,8 @@ function minutes(iso: string): number {
 }
 
 function atDinner(event: CalendarEvent, day: string): boolean {
-  if (event.allDay || !event.start || !event.end) return false;
+  // An all-day event (a trip, a camp) means someone is away for dinner too.
+  if (event.allDay || !event.start || !event.end) return true;
   const from = event.startDay === day ? minutes(event.start) : 0;
   const till = event.endDay === day ? minutes(event.end) : 24 * 60;
   return from < DINNER_TILL && till > DINNER_FROM;
