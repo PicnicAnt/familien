@@ -37,13 +37,15 @@ export async function knownEmojis(listId: string, texts: string[]): Promise<Map<
 /**
  * Adds items to a list. An item that is already on the list is skipped;
  * one that was ticked off earlier is put back on the list instead of duplicated.
- * Callers must have checked the user and that the list exists.
+ * Returns the id each item has on the list, in order: the existing item's id when it was
+ * already there. Callers must have checked the user and that the list exists.
  */
 export async function insertItems(
   listId: string,
   items: { id: string; text: string }[],
   userId: string | null,
-): Promise<void> {
+): Promise<string[]> {
+  const ids: string[] = [];
   const existing = await db
     .select({ id: todoItems.id, text: todoItems.text, isDone: todoItems.isDone })
     .from(todoItems)
@@ -54,6 +56,7 @@ export async function insertItems(
 
   for (const item of items) {
     const match = byText.get(normalize(item.text));
+    ids.push(match?.id ?? item.id);
     if (match && !match.isDone) continue;
 
     if (match) {
@@ -77,6 +80,7 @@ export async function insertItems(
       byText.set(normalize(item.text), { id: item.id, text: item.text, isDone: false });
     }
   }
+  return ids;
 }
 
 /** The family's main shopping list (the first one), or null if there is none. */

@@ -51,7 +51,9 @@ export async function addItems(
   items: { id: string; text: string }[],
 ): Promise<ListItemDto[]> {
   const parsed = z.array(z.object({ id: uuid, text: itemText })).min(1).max(100).parse(items);
-  return withList(listId, (id, userId) => insertItems(id, parsed, userId));
+  return withList(listId, async (id, userId) => {
+    await insertItems(id, parsed, userId);
+  });
 }
 
 export async function setItemDone(

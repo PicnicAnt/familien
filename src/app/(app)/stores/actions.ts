@@ -36,8 +36,8 @@ export async function addOfferToShoppingList(text: string): Promise<{ listId: st
   const value = z.string().trim().min(1).max(MAX_ITEM_LENGTH).parse(text);
   const listId = await getMainShoppingListId();
   if (!listId) return null;
-  const itemId = crypto.randomUUID();
-  await insertItems(listId, [{ id: itemId, text: value }], user.id);
+  // Already on the list: the existing item is the one whose text can be changed.
+  const [itemId] = await insertItems(listId, [{ id: crypto.randomUUID(), text: value }], user.id);
   changed("lists");
   return { listId, itemId };
 }
