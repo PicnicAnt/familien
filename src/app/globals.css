@@ -113,7 +113,7 @@ select {
 
 /*
  * A rainbow border on what AI (Claude) estimated or guessed, such as an estimated discount, and
- * on "Find opskrift", where Claude picks the recipe. Drawn inside the element's own edge, so it changes no size, and on top
+ * on the buttons where Claude picks dishes and recipes. Drawn inside the element's own edge, so it changes no size, and on top
  * of any background. Positioned elements only: add `relative` unless the element is absolute.
  */
 .ai-border::before {

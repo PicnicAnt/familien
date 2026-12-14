@@ -213,7 +213,7 @@ export function MealPlanner({
           onClick={() => suggest(emptyDates)}
           disabled={busy.size > 0}
           aria-busy={isSuggestingAll}
-          className="flex items-center gap-2 rounded-xl bg-night/60 px-4 py-3 font-medium text-stone-900 ring-1 ring-[rgba(255,255,255,0.12)] backdrop-blur-md hover:bg-night/80 disabled:opacity-50"
+          className="ai-border relative flex items-center gap-2 rounded-xl bg-night/60 px-4 py-3 font-medium text-stone-900 backdrop-blur-md hover:bg-night/80 disabled:opacity-50"
         >
           <SparkleIcon className={isSuggestingAll ? "animate-pulse" : ""} />
           {strings.meals.suggestEmpty}
@@ -479,7 +479,7 @@ function DayCard({
                 type="button"
                 onClick={onSuggest}
                 disabled={anyBusy || homeCount === 0}
-                className="flex items-center gap-1.5 rounded-l-lg px-2 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50"
+                className="ai-border relative flex items-center gap-1.5 rounded-l-lg px-2 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50"
               >
                 <SparkleIcon />
                 {day.dish ? strings.meals.newSuggestion : strings.meals.suggestOne}
