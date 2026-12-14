@@ -170,6 +170,8 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
       ? recommendStores(openItemKeys.map((key) => offers[key] ?? []), openItemKeys.length)
       : null;
   const shownStores = offerSettings.stores ?? recommendation?.stores ?? [];
+  // With one store, its name on every tag says nothing: tags show what the offer is instead.
+  const oneStore = offerSettings.mode !== "all" && shownStores.length === 1;
 
   /** The offer tags to show under an item, following the chosen tag mode. */
   function tagsFor(text: string): MatchedOffer[] | undefined {
@@ -587,6 +589,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
                       <ItemRow
                         item={item}
                         offers={tagsFor(item.text)}
+                        oneStore={oneStore}
                         handle={handle}
                         isEditing={editingId === item.id}
                         onToggle={() => toggle(item)}
@@ -747,6 +750,7 @@ function SortableRow({
 function ItemRow({
   item,
   offers,
+  oneStore = false,
   timesTicked = 0,
   handle,
   isEditing,
@@ -758,6 +762,8 @@ function ItemRow({
 }: {
   item: ListItemDto;
   offers?: MatchedOffer[];
+  /** Only one store is shown: tags leave out the store and say what the offer is. */
+  oneStore?: boolean;
   /** On how many days this item has been ticked off, shown on ticked-off rows in the left slot. */
   timesTicked?: number;
   handle?: ReactNode;
@@ -837,7 +843,9 @@ function ItemRow({
               </span>
             )}
           </button>
-          {!item.isDone && offers && offers.length > 0 && <OfferTags offers={offers} itemText={item.text} />}
+          {!item.isDone && offers && offers.length > 0 && (
+            <OfferTags offers={offers} itemText={item.text} oneStore={oneStore} />
+          )}
         </div>
       )}
 
@@ -1003,7 +1011,15 @@ function OfferPanel({
 
 
 /** Small store/price tags under an item; tapping them shows which offer it is. */
-function OfferTags({ offers, itemText }: { offers: MatchedOffer[]; itemText: string }) {
+function OfferTags({
+  offers,
+  itemText,
+  oneStore,
+}: {
+  offers: MatchedOffer[];
+  itemText: string;
+  oneStore: boolean;
+}) {
   const [open, setOpen] = useState(false);
   // Size and grade (e.g. "400g 8-12%") only matter when the offers differ in them.
   const details = offers.map((offer) => offerDetail(offer, itemText));
@@ -1015,17 +1031,30 @@ function OfferTags({ offers, itemText }: { offers: MatchedOffer[]; itemText: str
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-label={strings.lists.onOffer(offers.length)}
-        className="flex flex-wrap gap-1 text-left"
+        className="flex max-w-full flex-wrap gap-1 text-left"
       >
         {offers.map((offer, index) => (
           <span
             key={offer.id}
-            className="flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900 ring-1 ring-amber-200"
+            className="flex max-w-full items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900 ring-1 ring-amber-200"
           >
-            <span aria-hidden className="size-2 rounded-full" style={{ background: storeColor(offer.storeId) }} />
-            {storeName(offer.storeId)} {formatKroner(offer.priceOre)}
-            {showDetails && details[index] && (
-              <span className="font-normal text-amber-800"> ({details[index]})</span>
+            <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: storeColor(offer.storeId) }} />
+            {oneStore ? (
+              // "14 kr - ØGO gulerødder 800g"
+              <span className="min-w-0 truncate">
+                {formatKroner(offer.priceOre)}
+                <span className="font-normal text-amber-800">
+                  {" "}
+                  - {[offer.heading, details[index]].filter(Boolean).join(" ")}
+                </span>
+              </span>
+            ) : (
+              <>
+                {storeName(offer.storeId)} {formatKroner(offer.priceOre)}
+                {showDetails && details[index] && (
+                  <span className="font-normal text-amber-800"> ({details[index]})</span>
+                )}
+              </>
             )}
           </span>
         ))}
