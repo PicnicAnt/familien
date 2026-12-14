@@ -203,6 +203,7 @@ export const strings = {
     autoSortError: "Automatisk sortering virker ikke lige nu. Prøv igen senere.",
     suggestions: "Forslag fra tidligere",
     restockTitle: "Mangler vi?",
+    timesTicked: (count: number) => (count === 1 ? "Krydset af 1 gang" : `Krydset af ${count} gange`),
     onOffer: (count: number) => (count === 1 ? "På tilbud ét sted" : `På tilbud ${count} steder`),
     offerTag: (store: string, price: string, heading: string) => `${store}: ${heading}, ${price}`,
     showOffers: "Vis tilbud",

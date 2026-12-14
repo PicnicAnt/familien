@@ -130,6 +130,8 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
   const openItems = items.filter((item) => !item.isDone);
   const doneItems = items.filter((item) => item.isDone);
   const matches = matchSuggestions(suggestions, draft, openItems);
+  const timesTicked = new Map(suggestions.map((suggestion) => [suggestion.key, suggestion.timesCompleted]));
+  const ticksOf = (text: string) => timesTicked.get(categoryKey(text)) ?? 0;
   // Look up offers again only when the set of open item texts changes.
   const openKeys = type === "shopping" ? [...new Set(openItems.map((item) => categoryKey(item.text)))].sort().join("\n") : "";
 
@@ -632,6 +634,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
                 <li key={item.id}>
                   <ItemRow
                     item={item}
+                    timesTicked={ticksOf(item.text)}
                     isEditing={false}
                     onToggle={() => toggle(item)}
                     onDelete={() => remove(item)}
@@ -741,6 +744,7 @@ function SortableRow({
 function ItemRow({
   item,
   offers,
+  timesTicked = 0,
   handle,
   isEditing,
   onToggle,
@@ -751,6 +755,8 @@ function ItemRow({
 }: {
   item: ListItemDto;
   offers?: MatchedOffer[];
+  /** How often this item has been ticked off, shown on ticked-off rows in the left slot. */
+  timesTicked?: number;
   handle?: ReactNode;
   isEditing: boolean;
   onToggle: () => void;
@@ -761,9 +767,19 @@ function ItemRow({
 }) {
   return (
     <div className="flex min-h-12 items-center gap-1 pr-2 pl-1">
-      {handle ?? (
-        <span className="size-10 shrink-0" />
-      )}
+      {handle ??
+        (timesTicked > 0 ? (
+          <span
+            title={strings.lists.timesTicked(timesTicked)}
+            className="flex size-10 shrink-0 items-center justify-center gap-0.5 text-xs text-stone-400 tabular-nums opacity-70"
+          >
+            <span aria-hidden>★</span>
+            <span aria-hidden>{timesTicked}</span>
+            <span className="sr-only">{strings.lists.timesTicked(timesTicked)}</span>
+          </span>
+        ) : (
+          <span className="size-10 shrink-0" />
+        ))}
 
       <button
         type="button"
@@ -1053,7 +1069,7 @@ function RestockChips({
               type="button"
               onClick={() => onAdd(item.text)}
               aria-label={strings.lists.addSuggestion(item.text)}
-              className="flex min-h-10 items-center gap-1.5 rounded-full bg-night/50 px-3.5 text-sm font-medium text-stone-800 ring-1 ring-[rgba(255,255,255,0.14)] ring-dashed backdrop-blur-md hover:bg-night/80"
+              className="flex min-h-10 items-center gap-1.5 rounded-full bg-night/50 px-3.5 text-sm font-medium text-stone-800 ring-1 ring-[rgba(255,255,255,0.14)] backdrop-blur-md hover:bg-night/80"
             >
               <span aria-hidden className="text-mint">+</span>
               {item.text}
