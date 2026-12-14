@@ -65,11 +65,14 @@ type TagMode = "all" | "chosen" | "hidden";
 type OfferSettings = { enabled: boolean; mode: TagMode; stores: string[] | null };
 const DEFAULT_OFFER_SETTINGS: OfferSettings = { enabled: false, mode: "chosen", stores: null };
 
-/** Offer settings are kept per list on this device. */
+/**
+ * Offer settings are kept per list on this device, except whether offers show: a list always
+ * opens without them.
+ */
 function readOfferSettings(listId: string): OfferSettings {
   try {
     const saved = JSON.parse(localStorage.getItem(`offers:${listId}`) ?? "null");
-    return saved ? { ...DEFAULT_OFFER_SETTINGS, ...saved } : DEFAULT_OFFER_SETTINGS;
+    return saved ? { ...DEFAULT_OFFER_SETTINGS, ...saved, enabled: false } : DEFAULT_OFFER_SETTINGS;
   } catch {
     return DEFAULT_OFFER_SETTINGS;
   }

@@ -7,15 +7,19 @@ import { Bone } from "@/components/skeleton";
 import { CalendarProblem, EventDays } from "@/components/event-days";
 import { Greeting, WeatherPill } from "@/components/sky";
 import { getCalendarEvents, groupByDay } from "@/lib/calendar";
-import { formatFullDate } from "@/lib/dates";
+import { pageTime } from "@/lib/clock";
+import { addDaysIso, formatFullDate, formatWeekday, todayIso } from "@/lib/dates";
 import { getFamilyMembers } from "@/lib/family";
 import { getShoppingOverview } from "@/lib/lists";
+import { getCachedMealPlan } from "@/lib/meals";
 import { requireUser } from "@/lib/session";
 import { strings } from "@/lib/strings";
 import OverviewLoading from "./loading";
 
 /** How many items each shopping list shows on the overview. */
 const PREVIEW = 4;
+/** How many days of the meal plan the overview shows, from today. */
+const MEAL_DAYS = 3;
 
 /** The frame shows at once (the skeleton); the content waits for the login check. */
 export default function OverviewPage() {
@@ -28,14 +32,20 @@ export default function OverviewPage() {
 
 async function OverviewContent() {
   const user = await requireUser();
-  const [shoppingLists, family] = await Promise.all([getShoppingOverview(PREVIEW), getFamilyMembers()]);
+  const now = await pageTime();
+  const today = todayIso(new Date(now));
+  const [shoppingLists, family, meals] = await Promise.all([
+    getShoppingOverview(PREVIEW),
+    getFamilyMembers(),
+    getCachedMealPlan(today, MEAL_DAYS),
+  ]);
   const firstName = user.name.split(" ")[0];
 
   return (
     <div className="space-y-5">
       {/* Room on the right for the sun or moon in the sky. */}
       <div className="pr-24">
-        <p className="text-stone-600 first-letter:uppercase">{formatFullDate(new Date())}</p>
+        <p className="text-stone-600 first-letter:uppercase">{formatFullDate(new Date(now))}</p>
         <Greeting name={firstName} />
         <WeatherPill />
       </div>
@@ -88,6 +98,36 @@ async function OverviewContent() {
         ))
       )}
 
+      <Card
+        title={strings.overview.meals}
+        action={
+          <Link href="/meals" className="text-sm font-medium text-lilac hover:underline">
+            {strings.overview.seeMealPlan}
+          </Link>
+        }
+      >
+        <ul className="space-y-2.5">
+          {meals.slice(0, MEAL_DAYS).map((day) => (
+            <li key={day.date}>
+              <Link href="/meals" className="flex items-baseline gap-3">
+                <span
+                  className={`w-20 shrink-0 text-sm font-semibold first-letter:uppercase ${
+                    day.date === today ? "text-mint" : "text-lilac"
+                  }`}
+                >
+                  {mealDayLabel(day.date, today)}
+                </span>
+                {day.dish ? (
+                  <span className="min-w-0 font-medium break-words">{day.dish}</span>
+                ) : (
+                  <span className="text-sm text-stone-500">{strings.overview.noDish}</span>
+                )}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Card>
+
       <Fresh />
       <nav aria-label={strings.family.edit} className="flex flex-wrap gap-2">
         {family.map((member) => (
@@ -108,11 +148,11 @@ async function OverviewContent() {
 
 /** The next week, at most a few days, so the overview stays short. */
 async function UpcomingEvents() {
-  const calendar = await getCalendarEvents();
+  const [calendar, now] = await Promise.all([getCalendarEvents(), pageTime()]);
   if (calendar.status !== "ok") return <CalendarProblem result={calendar} />;
-  const days = groupByDay(calendar.events, 7).slice(0, 3);
+  const days = groupByDay(calendar.events, 7, new Date(now)).slice(0, 3);
   if (days.length === 0) return <p className="text-sm text-stone-500">{strings.calendar.emptySoon}</p>;
-  return <EventDays days={days} />;
+  return <EventDays days={days} now={now} />;
 }
 
 function EventsSkeleton() {
@@ -126,4 +166,12 @@ function EventsSkeleton() {
       ))}
     </div>
   );
+}
+
+/** "I dag", "I morgen" or the weekday. */
+function mealDayLabel(date: string, today: string): string {
+  if (date === today) return strings.calendar.today;
+  if (date === addDaysIso(today, 1)) return strings.calendar.tomorrow;
+  // Only the weekday ("onsdag"): the next few days need no date.
+  return formatWeekday(`${date}T12:00:00Z`).split(" ")[0];
 }

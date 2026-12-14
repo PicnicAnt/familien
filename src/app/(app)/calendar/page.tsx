@@ -2,6 +2,7 @@ import { Card } from "@/components/card";
 import { Fresh } from "@/components/fresh";
 import { CalendarProblem, EventDays } from "@/components/event-days";
 import { getCalendarEvents, groupByDay } from "@/lib/calendar";
+import { pageTime } from "@/lib/clock";
 import { requireUser } from "@/lib/session";
 import { strings } from "@/lib/strings";
 import { Suspense } from "react";
@@ -20,7 +21,7 @@ export default function CalendarPage() {
 
 async function CalendarContent() {
   await requireUser();
-  const result = await getCalendarEvents();
+  const [result, now] = await Promise.all([getCalendarEvents(), pageTime()]);
 
   return (
     <div className="space-y-6">
@@ -31,11 +32,11 @@ async function CalendarContent() {
           <CalendarProblem result={result} />
         ) : (
           (() => {
-            const days = groupByDay(result.events, DAYS);
+            const days = groupByDay(result.events, DAYS, new Date(now));
             return days.length === 0 ? (
               <p className="text-sm text-stone-500">{strings.calendar.empty(DAYS)}</p>
             ) : (
-              <EventDays days={days} />
+              <EventDays days={days} now={now} />
             );
           })()
         )}

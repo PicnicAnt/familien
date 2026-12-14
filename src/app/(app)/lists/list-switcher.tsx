@@ -25,6 +25,7 @@ export function ListSwitcher({ lists }: { lists: ListLink[] | null }) {
           <li key={list.id}>
             <Link
               href={`/lists/${list.id}`}
+              prefetch
               aria-current={list.id === currentId ? "page" : undefined}
               className={`flex min-h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium ring-1 ${
                 list.id === currentId

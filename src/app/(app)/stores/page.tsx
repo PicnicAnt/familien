@@ -1,8 +1,9 @@
-import { getCachedStorePage, lastOfferSync, refreshOffers } from "@/lib/offers";
+import { getCachedStorePage } from "@/lib/offers";
 import { Fresh } from "@/components/fresh";
 import { requireUser } from "@/lib/session";
 import { strings } from "@/lib/strings";
 import { OfferBrowser } from "./offer-browser";
+import { RefreshOffers } from "./refresh-offers";
 import { Suspense } from "react";
 import StoresLoading from "./loading";
 
@@ -17,13 +18,12 @@ export default function StoresPage() {
 
 async function StoresContent() {
   await requireUser();
-  // Offers older than 12 hours are fetched again (a few seconds, about twice a day).
-  await refreshOffers();
-  const { offers, status } = await getCachedStorePage((await lastOfferSync())?.toISOString() ?? null);
+  const { offers, status } = await getCachedStorePage();
 
   return (
     <div className="space-y-4">
       <Fresh />
+      <RefreshOffers />
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">{strings.stores.title}</h1>
         <p className="text-sm text-stone-500">{strings.stores.intro}</p>

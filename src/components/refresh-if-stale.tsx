@@ -1,24 +1,32 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 
-/** Render tokens this tab has already shown. */
-const seen = new Set<string>();
+/** Whether this tab has shown a page yet: the first one comes fresh from the server. */
+let shownOne = false;
+/** When each page was last fetched again, so quick back-and-forth doesn't ask every time. */
+const refreshedAt = new Map<string, number>();
+const MIN_GAP_MS = 10_000;
 
 /**
- * Pages are kept in the browser for a while (staleTimes in next.config.ts), so going back
- * to one shows it at once, as it was. This then fetches it again in the background and
- * swaps in the fresh version without a loading state.
- *
- * Each server render has its own token: the first time a token mounts the page is fresh;
- * mounting it again means it came from the browser's cache.
+ * Pages are prefetched and kept in the browser, so a page change shows one at once, as it
+ * was then. This fetches it again in the background and swaps in the fresh version without a
+ * loading state, so changes made on another phone show up too.
  */
-export function RefreshIfStale({ token }: { token: string }) {
+export function RefreshIfStale() {
   const router = useRouter();
+  const pathname = usePathname();
   useEffect(() => {
-    if (seen.has(token)) router.refresh();
-    else seen.add(token);
-  }, [token, router]);
+    if (!shownOne) {
+      shownOne = true;
+      refreshedAt.set(pathname, Date.now());
+      return;
+    }
+    const last = refreshedAt.get(pathname) ?? 0;
+    if (Date.now() - last < MIN_GAP_MS) return;
+    refreshedAt.set(pathname, Date.now());
+    router.refresh();
+  }, [pathname, router]);
   return null;
 }

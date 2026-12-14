@@ -11,8 +11,7 @@ const time = (iso: string) => timeFormat.format(new Date(iso));
 /** Noon UTC, so the date is the same day in Copenhagen. */
 const noon = (day: string) => `${day}T12:00:00Z`;
 
-function dayLabel(day: string): string {
-  const today = todayIso();
+function dayLabel(day: string, today: string): string {
   if (day === today) return strings.calendar.today;
   if (day === addDaysIso(today, 1)) return strings.calendar.tomorrow;
   return formatWeekday(noon(day));
@@ -29,13 +28,14 @@ function timeLabel(event: CalendarEvent, day: string): string {
   return strings.calendar.allDay;
 }
 
-export function EventDays({ days }: { days: CalendarDay[] }) {
-  const today = todayIso();
+/** `now` is the page's time (ISO), so the page can be prerendered and prefetched. */
+export function EventDays({ days, now }: { days: CalendarDay[]; now: string }) {
+  const today = todayIso(new Date(now));
   return (
     <ol className="space-y-4">
       {days.map(({ day, events }) => (
         <li key={day} className={day === today ? "text-mint" : "text-lilac"}>
-          <h3 className="mb-1.5 text-sm font-semibold first-letter:uppercase">{dayLabel(day)}</h3>
+          <h3 className="mb-1.5 text-sm font-semibold first-letter:uppercase">{dayLabel(day, today)}</h3>
           <ul className="space-y-2 border-l-2 border-[rgba(255,255,255,0.12)] pl-4">
             {events.map((event) => (
               <li key={`${event.id}-${day}`} className="relative flex gap-3 text-stone-900">

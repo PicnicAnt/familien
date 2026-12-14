@@ -1,7 +1,6 @@
 import "server-only";
-import { connection } from "next/server";
+import { cacheLife } from "next/cache";
 import { redirect } from "next/navigation";
-import { cache } from "react";
 import { auth, findAllowedUser } from "@/auth";
 
 export type CurrentUser = {
@@ -17,17 +16,19 @@ export type CurrentUser = {
  * login cookie: the cookie's id goes stale if the database is rebuilt, and a user removed
  * from the allowlist (or made inactive) loses access at once instead of when the cookie expires.
  */
-export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
-  // Belongs to this request: Auth.js reads the clock before the cookie, which Cache
-  // Components would otherwise take for part of the prerendered page.
-  await connection();
+export async function getCurrentUser(): Promise<CurrentUser | null> {
+  // Private to this login (it reads the cookie): kept only in this browser, never on the
+  // server, and calls within one request share the result. That lets the menu links prefetch
+  // a page's content for this user, so a page change shows it at once.
+  "use cache: private";
+  cacheLife("default");
   const session = await auth();
   const email = session?.user?.email;
   if (!email) return null;
   const allowed = await findAllowedUser(email);
   if (!allowed) return null;
   return { id: allowed.id, name: allowed.displayName, email: allowed.email };
-});
+}
 
 /**
  * Returns the logged-in user, or redirects to /login.

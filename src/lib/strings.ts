@@ -69,6 +69,9 @@ export const strings = {
     noShoppingList: "Der er ingen indkøbsliste endnu.",
     family: "Familien",
     seeAll: "Se alle",
+    meals: "Madplan",
+    seeMealPlan: "Se madplan",
+    noDish: "Ikke planlagt endnu",
   },
 
   meals: {

@@ -171,9 +171,9 @@ async function saveSync(
 
 /**
  * Fetches offers for stores whose offers are older than 12 hours
- * (or all stores when `force` is set). Never throws.
+ * (or all stores when `force` is set). Never throws. Returns whether any store was fetched.
  */
-export async function refreshOffers({ force = false } = {}): Promise<void> {
+export async function refreshOffers({ force = false } = {}): Promise<boolean> {
   const syncs = await db.select().from(storeSyncs);
   const now = Date.now();
   const stale = STORES.filter((store) => {
@@ -184,6 +184,7 @@ export async function refreshOffers({ force = false } = {}): Promise<void> {
     return !sync.syncedAt || now - sync.syncedAt.getTime() > MAX_AGE_MS;
   });
   await Promise.all(stale.map(syncStore));
+  return stale.length > 0;
 }
 
 /**
@@ -240,15 +241,14 @@ export async function getStoreStatus(): Promise<StoreStatus[]> {
 }
 
 /**
- * Offers and store status for the Tilbud page. Cached per sync: `syncedAt` (lastOfferSync)
- * is part of the key, so new offers show as soon as they are fetched. Callers check the login.
+ * Offers and store status for the Tilbud page. Fetching offers clears it (the offers tag).
+ * Callers check the login.
  */
-export async function getCachedStorePage(syncedAt: string | null) {
+export async function getCachedStorePage() {
   "use cache";
   cacheTag(TAGS.offers);
   // Ended offers drop out within the hour.
   cacheLife("hours");
-  void syncedAt;
   const [offers, status] = await Promise.all([getOffers(), getStoreStatus()]);
   return { offers, status };
 }

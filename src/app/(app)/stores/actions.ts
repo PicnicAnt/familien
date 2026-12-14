@@ -16,6 +16,17 @@ export async function refreshAllOffers(): Promise<void> {
   revalidatePath("/stores");
 }
 
+/**
+ * Fetches offers older than 12 hours (a few seconds, about twice a day). Called by the Tilbud
+ * page after it shows, so the page itself never waits. Returns whether there are new offers.
+ */
+export async function refreshStaleOffers(): Promise<boolean> {
+  await requireUser();
+  const fetched = await refreshOffers();
+  if (fetched) changed("offers");
+  return fetched;
+}
+
 /** Puts an offer on the family's shopping list. Returns false if there is no shopping list. */
 export async function addOfferToShoppingList(text: string): Promise<boolean> {
   const user = await requireUser();

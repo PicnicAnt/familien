@@ -1,3 +1,4 @@
+import { cacheLife } from "next/cache";
 import "server-only";
 import { JWT } from "google-auth-library";
 import { TIME_ZONE, addDaysIso, todayIso } from "@/lib/dates";
@@ -132,8 +133,18 @@ class CalendarError extends Error {
   }
 }
 
-/** Upcoming events from the family calendar, cached for 5 minutes. Never throws. */
+/**
+ * Upcoming events from the family calendar. Never throws. Cached for a few minutes, so pages
+ * (and the menu's prefetches) don't wait for Google.
+ */
 export async function getCalendarEvents(): Promise<CalendarResult> {
+  "use cache";
+  cacheLife("minutes");
+  return fetchCalendarEvents();
+}
+
+/** Fetches the events, keeping the last good ones for when Google fails. */
+async function fetchCalendarEvents(): Promise<CalendarResult> {
   const settings = config();
   if (!settings) return { status: "not-configured" };
   if (cache && Date.now() - cache.at < CACHE_MS) return { status: "ok", events: cache.events };

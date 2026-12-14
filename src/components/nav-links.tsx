@@ -130,6 +130,7 @@ function NavBar({
           <Link
             key={link.href}
             href={link.href}
+            prefetch
             aria-current={link.active ? "page" : undefined}
             className={`rounded-xl px-3 py-2 text-sm font-medium transition ${
               link.active ? "bg-lilac text-night" : "text-stone-600 hover:bg-stone-100"
@@ -148,6 +149,7 @@ function NavBar({
         <Link
           key={link.href}
           href={link.href}
+          prefetch
           aria-current={link.active ? "page" : undefined}
           className={`flex min-h-13 flex-col items-center justify-center gap-1 text-[11px] font-semibold ${
             link.active ? "text-lilac" : "text-stone-500"

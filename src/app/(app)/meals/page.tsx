@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { Fresh } from "@/components/fresh";
-import { todayIso } from "@/lib/dates";
+import { pageToday } from "@/lib/clock";
 import { getFamilyMembers } from "@/lib/family";
 import { PLAN_DAYS } from "@/lib/meal-types";
-import { getMealPlan } from "@/lib/meals";
+import { getCachedMealPlan } from "@/lib/meals";
 import { strings } from "@/lib/strings";
 import { MealPlanner } from "./meal-planner";
 import { Suspense } from "react";
@@ -21,8 +21,8 @@ export default function MealsPage() {
 
 async function MealsContent() {
   await requireUser();
-  const today = todayIso();
-  const [family, plan] = await Promise.all([getFamilyMembers(), getMealPlan(today, PLAN_DAYS)]);
+  const today = await pageToday();
+  const [family, plan] = await Promise.all([getFamilyMembers(), getCachedMealPlan(today, PLAN_DAYS)]);
 
   return (
     <div className="space-y-4">
