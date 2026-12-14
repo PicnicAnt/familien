@@ -502,8 +502,6 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
         </p>
       </form>
 
-      <RestockChips restock={restock} openItems={openItems} onAdd={(text) => add([text])} />
-
       {type === "shopping" && openItems.length >= 1 && (
         <div className="flex flex-wrap justify-end gap-1">
           <button
@@ -603,6 +601,8 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
           </DndContext>
         )}
       </div>
+
+      <RestockChips restock={restock} openItems={openItems} onAdd={(text) => add([text])} />
 
       {doneItems.length > 0 && (
         <section className="rounded-2xl bg-white/60 ring-1 ring-stone-200">
