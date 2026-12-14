@@ -734,15 +734,26 @@ function HomePicker({
         aria-label={`${strings.meals.home}: ${summary}`}
         className="flex min-h-9 items-center gap-1.5 rounded-full py-1 pr-2.5 pl-1.5 text-sm font-medium ring-1 ring-[rgba(255,255,255,0.12)] hover:ring-lilac/60"
       >
-        {home.length === family.length || home.length === 0 ? (
+        {home.length === 0 ? (
           <span className="px-1.5">{summary}</span>
         ) : (
-          <span className="flex -space-x-1.5">
+          <span className="relative flex -space-x-2">
             {home.map((member) => (
               <span key={member.id} className="rounded-full ring-2 ring-night">
                 <Avatar name={member.name} color={member.color} size="sm" />
               </span>
             ))}
+            {home.length === family.length && (
+              // Everyone eats with us: a small green tick on the last circle.
+              <span
+                aria-hidden
+                className="absolute -right-1 -bottom-1 flex size-3.5 items-center justify-center rounded-full bg-mint text-night ring-2 ring-night"
+              >
+                <svg viewBox="0 0 20 20" className="size-2.5 fill-none stroke-current stroke-[3.5]">
+                  <path d="M5 10.5l3.5 3.5L15 7" />
+                </svg>
+              </span>
+            )}
           </span>
         )}
         <svg aria-hidden viewBox="0 0 20 20" className={`size-3.5 fill-none stroke-current stroke-2 opacity-60 transition ${open ? "rotate-180" : ""}`}>
