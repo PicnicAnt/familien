@@ -271,6 +271,21 @@ function DayCard({
     onChange({ absentMemberIds: absent });
   }
 
+  const timeSelect = (
+    <select
+      value={day.cookingTime}
+      onChange={(event) => onChange({ cookingTime: event.target.value as CookingTime })}
+      aria-label={strings.meals.cookingTime}
+      className="rounded-lg bg-transparent py-2 pr-1 pl-2.5 text-sm text-stone-700 outline-none focus-visible:ring-2 focus-visible:ring-lilac"
+    >
+      {COOKING_TIMES.map((time) => (
+        <option key={time} value={time}>
+          {strings.meals.cookingTimes[time]}
+        </option>
+      ))}
+    </select>
+  );
+
   return (
     <section
       aria-labelledby={`${id}-title`}
@@ -279,30 +294,15 @@ function DayCard({
         noCooking ? "bg-stone-50" : "bg-white"
       }`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id={`${id}-title`} className="font-semibold">
-          {label}
-        </h2>
-        <label className="flex items-center gap-2 text-sm text-stone-600">
-          <span className="sr-only">{strings.meals.cookingTime}</span>
-          <select
-            value={day.cookingTime}
-            onChange={(event) => onChange({ cookingTime: event.target.value as CookingTime })}
-            className="rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm"
-          >
-            {COOKING_TIMES.map((time) => (
-              <option key={time} value={time}>
-                {strings.meals.cookingTimes[time]}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      <h2 id={`${id}-title`} className="font-semibold">
+        {label}
+      </h2>
 
       <HomePicker family={family} absentIds={day.absentMemberIds} onToggle={toggleMember} />
 
       {noCooking ? (
-        <p className="text-sm text-stone-500">{strings.meals.noCooking}</p>
+        // The choice says it all: "Ingen madlavning".
+        <div className="w-fit rounded-lg ring-1 ring-stone-300">{timeSelect}</div>
       ) : (
         <>
           {/* The dish and its description, as one. */}
@@ -369,15 +369,20 @@ function DayCard({
                 {strings.meals.findIngredients}
               </button>
             )}
-            <button
-              type="button"
-              onClick={onSuggest}
-              disabled={anyBusy || homeCount === 0}
-              className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-100 disabled:opacity-50"
-            >
-              <SparkleIcon />
-              {strings.meals.newSuggestion}
-            </button>
+            {/* The time decides what is suggested, so the two sit together. */}
+            <div className="flex items-stretch rounded-lg ring-1 ring-stone-300">
+              {timeSelect}
+              <span aria-hidden className="w-px bg-stone-300" />
+              <button
+                type="button"
+                onClick={onSuggest}
+                disabled={anyBusy || homeCount === 0}
+                className="flex items-center gap-1.5 rounded-r-lg px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50"
+              >
+                <SparkleIcon />
+                {day.dish ? strings.meals.newSuggestion : strings.meals.suggestOne}
+              </button>
+            </div>
             {day.dish && (
               <button
                 type="button"
