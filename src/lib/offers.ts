@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, gte, lt, max, sql } from "drizzle-orm";
+import { and, asc, eq, gte, lt, lte, max, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { STORES, type OfferDto, type StoreId } from "@/lib/stores";
 
@@ -32,10 +32,11 @@ type TjekOffer = {
   run_till: string;
 };
 
-async function fetchDealerOffers(dealerId: string): Promise<TjekOffer[]> {
+async function fetchDealerOffers(dealerId: string, storeId?: string): Promise<TjekOffer[]> {
   const offers: TjekOffer[] = [];
+  const storeFilter = storeId ? `&store_ids=${storeId}` : "";
   for (let page = 0; page < MAX_PAGES; page++) {
-    const url = `${TJEK_API}/offers?dealer_ids=${dealerId}&limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`;
+    const url = `${TJEK_API}/offers?dealer_ids=${dealerId}${storeFilter}&limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`;
     const response = await fetch(url, {
       cache: "no-store",
       signal: AbortSignal.timeout(15_000),
@@ -80,7 +81,7 @@ function formatQuantity(quantity: TjekOffer["quantity"]): string | null {
 async function syncStore(store: (typeof STORES)[number]): Promise<void> {
   const attemptedAt = new Date();
   try {
-    const offers = (await fetchDealerOffers(store.tjekDealerId)).filter(
+    const offers = (await fetchDealerOffers(store.tjekDealerId, "tjekStoreId" in store ? store.tjekStoreId : undefined)).filter(
       (offer) => offer.heading && typeof offer.pricing?.price === "number",
     );
     // Insert or update first, then remove what is no longer offered:
@@ -160,14 +161,20 @@ export async function refreshOffers({ force = false } = {}): Promise<void> {
   await Promise.all(stale.map(syncStore));
 }
 
-/** Offers that haven't ended yet, by store, then heading. */
-export async function getOffers(storeId?: StoreId): Promise<OfferDto[]> {
+/**
+ * Offers that haven't ended yet, by store, then heading. These include next week's
+ * catalogues, which Tjek publishes a few days early. With `validNow`, only offers
+ * that can be bought in the store today.
+ */
+export async function getOffers({ storeId, validNow = false }: { storeId?: StoreId; validNow?: boolean } = {}): Promise<OfferDto[]> {
+  const now = new Date();
   const rows = await db
     .select()
     .from(storeOffers)
     .where(
       and(
-        gte(storeOffers.runTill, new Date()),
+        gte(storeOffers.runTill, now),
+        validNow ? lte(storeOffers.runFrom, now) : undefined,
         storeId ? eq(storeOffers.storeId, storeId) : undefined,
       ),
     )

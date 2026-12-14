@@ -51,7 +51,8 @@ export async function getOfferMatches(texts: string[]): Promise<Map<string, Matc
   if (keys.length === 0) return result;
 
   await refreshOffers();
-  const [offers, syncedAt] = await Promise.all([getOffers(), lastOfferSync()]);
+  // Only offers in today's catalogues: the list is for shopping now, not next week.
+  const [offers, syncedAt] = await Promise.all([getOffers({ validNow: true }), lastOfferSync()]);
   if (offers.length === 0) return result;
   const offerById = new Map(offers.map((offer) => [offer.id, offer]));
 

@@ -1,6 +1,8 @@
 /** The grocery stores whose offers the app follows. Offers come from Tjek (eTilbudsavis). */
 export const STORES = [
-  { id: "rema", name: "Rema 1000", tjekDealerId: "11deC", color: "#1e3a8a" },
+  // Pinned to REMA 1000 Aabybro Centret (9440 Aabybro). Rema runs one national catalogue today,
+  // so this changes nothing yet, but keeps the offers right if prices ever vary by store.
+  { id: "rema", name: "Rema 1000", tjekDealerId: "11deC", tjekStoreId: "XKCeSLUy", color: "#1e3a8a" },
   { id: "netto", name: "Netto", tjekDealerId: "9ba51", color: "#ca8a04" },
   { id: "365", name: "365discount", tjekDealerId: "DWZE1w", color: "#dc2626" },
   { id: "meny", name: "Meny", tjekDealerId: "267e1m", color: "#15803d" },
