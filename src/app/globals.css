@@ -110,3 +110,23 @@ select {
   background-size: 1rem;
   padding-right: 2rem;
 }
+
+/*
+ * A rainbow border on anything that asks AI (Claude) or shows what it worked out, such as an
+ * estimated discount. Drawn inside the element's own edge, so it changes no size, and on top
+ * of any background. Positioned elements only: add `relative` unless the element is absolute.
+ */
+.ai-border::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: linear-gradient(110deg, #ff6b8a, #ffb86b, #ffe66b, #7ee0c3, #6bb8ff, #b48cff, #ff6b8a);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}

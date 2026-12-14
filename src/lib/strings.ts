@@ -40,6 +40,11 @@ export const strings = {
     add: "Tilføj",
     cancel: "Annullér",
     added: "På listen",
+    discount: (percent: number, estimated: boolean) => (estimated ? `ca. -${percent} %` : `-${percent} %`),
+    discountLabel: (percent: number, normal: string, estimated: boolean) =>
+      estimated
+        ? `Ca. ${percent} % billigere end normalt (skønnet normalpris ${normal})`
+        : `${percent} % billigere end normalprisen ${normal}`,
     editText: "Ret tekst",
     editTextFor: (heading: string) => `Ret teksten for ${heading} på indkøbslisten`,
     save: "Gem",

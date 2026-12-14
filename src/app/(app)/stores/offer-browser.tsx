@@ -6,7 +6,7 @@ import { categoryKey } from "@/lib/grocery-sections";
 import { MAX_ITEM_LENGTH } from "@/lib/list-types";
 import { addDaysIso, formatShortDate, formatStamp, formatWeekday, todayIso } from "@/lib/dates";
 import type { StoreStatus } from "@/lib/offers";
-import { STORES, formatPrice, storeName, type OfferDto } from "@/lib/stores";
+import { STORES, discountPercent, formatPrice, storeName, type OfferDto } from "@/lib/stores";
 import { StoreIcon } from "@/components/store-icon";
 import { strings } from "@/lib/strings";
 import { addOfferToShoppingList, refreshAllOffers } from "./actions";
@@ -202,7 +202,7 @@ export function OfferBrowser({ offers, status }: { offers: OfferDto[]; status: S
             type="button"
             onClick={() => startRefresh(() => refreshAllOffers())}
             disabled={isRefreshing}
-            className="rounded-lg px-2 py-1 font-medium text-stone-600 hover:bg-stone-200 disabled:opacity-60"
+            className="ai-border relative rounded-lg px-2 py-1 font-medium text-stone-600 hover:bg-stone-200 disabled:opacity-60"
           >
             {isRefreshing ? strings.stores.refreshing : strings.stores.refresh}
           </button>
@@ -269,6 +269,7 @@ type AddState = "idle" | "adding" | "added" | "editing" | "saving" | "failed" | 
 /** `showStore`: mark the image with the store's icon (when offers from several stores show). */
 function OfferCard({ offer, showStore }: { offer: OfferDto; showStore: boolean }) {
   const startsLater = new Date(offer.runFrom) > new Date();
+  const discount = discountPercent(offer);
   const [state, setState] = useState<AddState>("idle");
   const [text, setText] = useState(offer.heading);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -324,6 +325,19 @@ function OfferCard({ offer, showStore }: { offer: OfferDto; showStore: boolean }
         <span className="absolute bottom-2 left-2 rounded-lg bg-stone-900/90 px-2 py-0.5 text-sm font-semibold text-white">
           {formatPrice(offer.priceOre)}
         </span>
+        {discount !== null && (
+          <span
+            title={strings.stores.discountLabel(discount, formatPrice(offer.beforeOre ?? 0), offer.beforeEstimated)}
+            className={`absolute right-2 bottom-2 rounded-lg px-1.5 py-0.5 text-xs font-bold ${
+              offer.beforeEstimated ? "ai-border bg-[#1a1f3a] text-[#ffffff]" : "bg-[#dc2626] text-[#ffffff]"
+            }`}
+          >
+            <span aria-hidden>{strings.stores.discount(discount, offer.beforeEstimated)}</span>
+            <span className="sr-only">
+              {strings.stores.discountLabel(discount, formatPrice(offer.beforeOre ?? 0), offer.beforeEstimated)}
+            </span>
+          </span>
+        )}
       </div>
 
       <div className="flex flex-1 flex-col gap-1 border-t border-stone-100 px-3 pt-2 pb-3">

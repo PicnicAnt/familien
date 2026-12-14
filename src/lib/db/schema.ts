@@ -139,6 +139,10 @@ export const storeOffers = pgTable(
     runFrom: timestamp("run_from", { withTimezone: true }).notNull(),
     runTill: timestamp("run_till", { withTimezone: true }).notNull(),
     fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull(),
+    /** The price without the offer, in øre, when known: from the store, or estimated by Claude. */
+    normalOre: integer("normal_ore"),
+    /** Where normalOre came from: "store", "estimate", or "none" (Claude had no good guess). Null: not looked at yet. */
+    normalSource: text("normal_source"),
   },
   (table) => [index("store_offers_store_id_idx").on(table.storeId)],
 );

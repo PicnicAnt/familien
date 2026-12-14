@@ -99,6 +99,13 @@
       "when": 1797278213901,
       "tag": "0013_spice_emojis",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797284559914,
+      "tag": "0014_offer_normal_price",
+      "breakpoints": true
     }
   ]
 }

@@ -23,7 +23,7 @@ type TjekOffer = {
   id: string;
   heading: string;
   description: string | null;
-  pricing: { price: number | null };
+  pricing: { price: number | null; pre_price?: number | null };
   quantity?: {
     unit?: { symbol?: string } | null;
     size?: { from: number | null; to: number | null } | null;
@@ -108,20 +108,26 @@ async function syncStore(store: (typeof STORES)[number]): Promise<void> {
     // Insert or update first, then remove what is no longer offered:
     // no transaction needed, and the old offers stay visible if something fails half-way.
     for (let start = 0; start < offers.length; start += 100) {
-      const rows = offers.slice(start, start + 100).map((offer) => ({
+      const rows = offers.slice(start, start + 100).map((offer) => {
+        const priceOre = Math.round((offer.pricing.price ?? 0) * 100);
+        const normalOre = storeNormalOre(offer, priceOre);
+        return {
         id: offer.id,
         storeId: store.id,
         heading: tidyHeading(offer.heading),
         description: (offer.description ?? "").trim().slice(0, 500),
         quantity: formatQuantity(offer.quantity),
-        priceOre: Math.round((offer.pricing.price ?? 0) * 100),
+        priceOre,
+        normalOre,
+        normalSource: normalOre === null ? null : "store",
         imageUrl: offer.images?.thumb ?? null,
         catalogId: offer.catalog_id ?? null,
         catalogLabel: (offer.catalog_id && catalogLabels.get(offer.catalog_id)) || null,
         runFrom: new Date(offer.run_from),
         runTill: new Date(offer.run_till),
         fetchedAt: attemptedAt,
-      }));
+        };
+      });
       await db
         .insert(storeOffers)
         .values(rows)
@@ -139,6 +145,14 @@ async function syncStore(store: (typeof STORES)[number]): Promise<void> {
             runFrom: sqlExcluded("run_from"),
             runTill: sqlExcluded("run_till"),
             fetchedAt: sqlExcluded("fetched_at"),
+            // The store's own price wins. Otherwise an earlier estimate stays, unless the price
+            // changed or the store's price disappeared: then it is estimated again.
+            normalOre: sql`case when excluded.normal_ore is not null then excluded.normal_ore
+              when ${storeOffers.normalSource} = 'store' or ${storeOffers.priceOre} <> excluded.price_ore then null
+              else ${storeOffers.normalOre} end`,
+            normalSource: sql`case when excluded.normal_ore is not null then excluded.normal_source
+              when ${storeOffers.normalSource} = 'store' or ${storeOffers.priceOre} <> excluded.price_ore then null
+              else ${storeOffers.normalSource} end`,
           },
         });
     }
@@ -153,6 +167,21 @@ async function syncStore(store: (typeof STORES)[number]): Promise<void> {
       error: error instanceof Error ? error.message : String(error),
     });
   }
+}
+
+/**
+ * The price without the offer, in øre, when the store gives it: Tjek's before-price, Rema's
+ * "Ved køb af flere end 6 stk. … er prisen op til 14.95", or 365discount's "Medlemsrabat: 7,05"
+ * (the member price is the offer price). Null when unknown or not above the offer price.
+ */
+export function storeNormalOre(offer: Pick<TjekOffer, "pricing" | "description">, priceOre: number): number | null {
+  const kroner = (text: string | undefined) => (text ? Math.round(Number(text.replace(",", ".")) * 100) : NaN);
+  const description = offer.description ?? "";
+  let normal = NaN;
+  if (typeof offer.pricing.pre_price === "number") normal = Math.round(offer.pricing.pre_price * 100);
+  else if (/prisen op til/i.test(description)) normal = kroner(/prisen op til\s*(\d+(?:[.,]\d+)?)/i.exec(description)?.[1]);
+  else if (/medlemsrabat/i.test(description)) normal = priceOre + kroner(/medlemsrabat:?\s*(\d+(?:[.,]\d+)?)/i.exec(description)?.[1]);
+  return Number.isFinite(normal) && normal > priceOre ? normal : null;
 }
 
 function sqlExcluded(column: string) {
@@ -217,6 +246,8 @@ export async function getOffers({ storeId, validNow = false }: { storeId?: Store
     catalogLabel: row.catalogLabel,
     runFrom: row.runFrom.toISOString(),
     runTill: row.runTill.toISOString(),
+    beforeOre: row.normalSource === "store" || row.normalSource === "estimate" ? row.normalOre : null,
+    beforeEstimated: row.normalSource === "estimate",
   }));
 }
 

@@ -37,7 +37,18 @@ export type OfferDto = {
   catalogLabel: string | null;
   runFrom: string;
   runTill: string;
+  /** The price without the offer, in øre, when known (see store_offers.normal_ore). */
+  beforeOre: number | null;
+  /** True when beforeOre is Claude's estimate rather than the store's own price. */
+  beforeEstimated: boolean;
 };
+
+/** How much an offer saves, in whole percent of the normal price; null when unknown or under 5 %. */
+export function discountPercent(offer: Pick<OfferDto, "priceOre" | "beforeOre">): number | null {
+  if (!offer.beforeOre || offer.beforeOre <= offer.priceOre) return null;
+  const percent = Math.round((1 - offer.priceOre / offer.beforeOre) * 100);
+  return percent >= 5 ? percent : null;
+}
 
 /** An offer matched to a shopping-list item, with Claude's estimate of its normal price. */
 export type MatchedOffer = OfferDto & {
