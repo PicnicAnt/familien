@@ -78,6 +78,8 @@ export function MealPlanner({
       setRecipeState(day.date, "searching");
       void findMealRecipe(day.date, another)
         .then((result) => {
+          // A failed search (e.g. the AI service is unavailable) is not the same as no recipe.
+          if (!result.ok) setMessage(strings.meals.recipeError);
           const found = result.ok ? result.days[0] : undefined;
           if (found) replace([found]);
           if (another) {
@@ -87,7 +89,10 @@ export function MealPlanner({
             setRecipeState(day.date, found?.recipe ? null : "notFound");
           }
         })
-        .catch(() => setRecipeState(day.date, another ? "noOther" : "notFound"));
+        .catch(() => {
+          setMessage(strings.meals.recipeError);
+          setRecipeState(day.date, another ? "noOther" : "notFound");
+        });
     }
   }
 

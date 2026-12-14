@@ -128,9 +128,15 @@ export async function findRecipe(
     if (response.stop_reason === "refusal") throw new Error("Claude declined to find a recipe");
 
     const chosen = response.parsed_output;
-    if (!chosen?.url) return null;
+    if (!chosen?.url) {
+      console.warn("Recipe search: none chosen", { dish: day.dish, stop: response.stop_reason, searched: [...searched.keys()] });
+      return null;
+    }
     const url = normalizeUrl(chosen.url);
-    if (!url || !(searched.has(url) || fetched.has(url))) return null;
+    if (!url || !(searched.has(url) || fetched.has(url))) {
+      console.warn("Recipe search: URL not from the results", { url: chosen.url, searched: [...searched.keys()], fetched: [...fetched] });
+      return null;
+    }
     if (exclude.some((other) => normalizeUrl(other) === url)) return null;
 
     const read = fetched.has(url);

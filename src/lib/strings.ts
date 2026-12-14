@@ -77,6 +77,7 @@ export const strings = {
     suggestEmpty: "Foreslå retter",
     suggesting: "Foreslår retter… (op til et minut)",
     suggestError: "Kunne ikke lave forslag lige nu. Prøv igen senere.",
+    recipeError: "Kunne ikke søge efter opskrifter lige nu. Prøv igen senere.",
     nothingToSuggest: "Alle dage har allerede en ret.",
     today: "I dag",
     tomorrow: "I morgen",
