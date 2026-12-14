@@ -22,7 +22,7 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     // Long-press the app icon on Android to jump straight to these.
     shortcuts: [
-      { name: strings.nav.shopping, url: "/shopping" },
+      { name: strings.nav.list, url: "/shopping" },
       { name: strings.nav.calendar, url: "/calendar" },
       { name: strings.nav.meals, url: "/meals" },
       { name: strings.nav.stores, url: "/stores" },

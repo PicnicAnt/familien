@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq } from "drizzle-orm";
+import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/lib/db";
 import type { ListItemDto, SuggestionDto } from "@/lib/list-types";
@@ -25,16 +25,31 @@ export async function getListsWithOpenCounts() {
     .orderBy(asc(todoLists.sortOrder), asc(todoLists.name));
 }
 
-/** The main shopping list (the first one in the lists' order), or null if there is none. */
-export async function getMainShoppingListId(): Promise<string | null> {
+export type ListLink = { id: string; name: string; icon: string; showInMenu: boolean };
+
+/** All lists for the switcher on a list page and the menu, in the lists' order. */
+export async function getListLinks(): Promise<ListLink[]> {
+  await requireUser();
+  return db
+    .select({ id: todoLists.id, name: todoLists.name, icon: todoLists.icon, showInMenu: todoLists.showInMenu })
+    .from(todoLists)
+    .orderBy(asc(todoLists.sortOrder), asc(todoLists.name));
+}
+
+/** The list the app shortcut opens: the first one in the menu, else the first shopping list, else any. */
+export async function getDefaultList(): Promise<{ id: string } | null> {
   await requireUser();
   const [row] = await db
     .select({ id: todoLists.id })
     .from(todoLists)
-    .where(eq(todoLists.type, "shopping"))
-    .orderBy(asc(todoLists.sortOrder), asc(todoLists.name))
+    .orderBy(
+      desc(todoLists.showInMenu),
+      sql`${todoLists.type} = 'shopping' desc`,
+      asc(todoLists.sortOrder),
+      asc(todoLists.name),
+    )
     .limit(1);
-  return row?.id ?? null;
+  return row ?? null;
 }
 
 /**
@@ -79,7 +94,15 @@ export async function getListWithItems(id: string) {
   if (!list) return null;
 
   const [items, suggestions] = await Promise.all([queryListItems(id), getSuggestions(id)]);
-  return { id: list.id, name: list.name, type: list.type, items, suggestions };
+  return {
+    id: list.id,
+    name: list.name,
+    type: list.type,
+    icon: list.icon,
+    showInMenu: list.showInMenu,
+    items,
+    suggestions,
+  };
 }
 
 /** Items ticked off on this list before, most used first. Callers must have checked the user. */

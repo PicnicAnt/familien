@@ -1,0 +1,38 @@
+import Link from "next/link";
+import { ListIcon } from "@/components/list-icons";
+import type { ListLink } from "@/lib/lists";
+import { strings } from "@/lib/strings";
+
+/** All lists as a row of chips at the top of a list, so any list is one tap away. */
+export function ListSwitcher({ lists, currentId }: { lists: ListLink[]; currentId: string }) {
+  return (
+    <nav aria-label={strings.lists.switcher} className="-mx-4 overflow-x-auto px-4 pb-1">
+      <ul className="flex w-max gap-2">
+        {lists.map((list) => (
+          <li key={list.id}>
+            <Link
+              href={`/lists/${list.id}`}
+              aria-current={list.id === currentId ? "page" : undefined}
+              className={`flex min-h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium ring-1 ${
+                list.id === currentId
+                  ? "bg-lilac text-night ring-lilac"
+                  : "bg-night/50 text-stone-700 ring-[rgba(255,255,255,0.12)] backdrop-blur-md hover:bg-night/80"
+              }`}
+            >
+              <ListIcon icon={list.icon} size={16} />
+              {list.name}
+            </Link>
+          </li>
+        ))}
+        <li>
+          <Link
+            href="/lists"
+            className="flex min-h-10 items-center rounded-full px-3.5 text-sm font-medium text-stone-500 ring-1 ring-[rgba(255,255,255,0.12)] ring-dashed hover:text-stone-800"
+          >
+            {strings.lists.allLists}
+          </Link>
+        </li>
+      </ul>
+    </nav>
+  );
+}

@@ -4,7 +4,7 @@ import { NavLinks } from "@/components/nav-links";
 import { SkyBackground, SkyProvider } from "@/components/sky";
 import { TIME_ZONE } from "@/lib/dates";
 import { phaseForHour } from "@/lib/sky";
-import { getMainShoppingListId } from "@/lib/lists";
+import { getListLinks } from "@/lib/lists";
 import { requireUser } from "@/lib/session";
 import { strings } from "@/lib/strings";
 
@@ -15,8 +15,7 @@ async function logOut() {
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser();
-  const shoppingListId = await getMainShoppingListId();
-  const shoppingHref = shoppingListId ? `/lists/${shoppingListId}` : "/shopping";
+  const menuLists = (await getListLinks()).filter((list) => list.showInMenu);
   // The sky's time of day for the first paint; the browser keeps it up to date.
   const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: TIME_ZONE }).format(new Date()));
 
@@ -30,7 +29,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             <Link href="/" className="font-display text-xl font-bold tracking-tight">
               {strings.appName}
             </Link>
-            <NavLinks variant="top" shoppingHref={shoppingHref} />
+            <NavLinks variant="top" lists={menuLists} />
             <div className="flex items-center gap-3 text-sm">
               <span className="hidden text-stone-600 sm:inline">{user.name}</span>
               <form action={logOut}>
@@ -47,7 +46,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
 
         <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-4 pb-28 sm:pb-10">{children}</main>
 
-        <NavLinks variant="bottom" shoppingHref={shoppingHref} />
+        <NavLinks variant="bottom" lists={menuLists} />
       </div>
     </SkyProvider>
   );

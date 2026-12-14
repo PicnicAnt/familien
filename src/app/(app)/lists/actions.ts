@@ -1,8 +1,10 @@
 "use server";
 
 import { and, eq, inArray, max, sql } from "drizzle-orm";
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { LIST_ICONS } from "@/components/list-icons";
 import { getItemInfo } from "@/lib/categorize";
 import { db, schema } from "@/lib/db";
 import { categoryKey, sectionRank } from "@/lib/grocery-sections";
@@ -235,7 +237,7 @@ export async function createList(formData: FormData): Promise<void> {
   const [row] = await db.select({ value: max(todoLists.sortOrder) }).from(todoLists);
   const [list] = await db
     .insert(todoLists)
-    .values({ name, type, sortOrder: (row?.value ?? -1) + 1 })
+    .values({ name, type, icon: type === "shopping" ? "basket" : "check", sortOrder: (row?.value ?? -1) + 1 })
     .returning({ id: todoLists.id });
 
   redirect(`/lists/${list.id}`);
@@ -245,6 +247,19 @@ export async function renameList(listId: string, name: string): Promise<void> {
   await requireUser();
   const id = uuid.parse(listId);
   await db.update(todoLists).set({ name: listName.parse(name) }).where(eq(todoLists.id, id));
+  // The menu shows the default list's name.
+  refresh();
+}
+
+/** Shows or hides the list in the menu, and sets its icon there. */
+export async function setListMenu(listId: string, settings: { showInMenu: boolean; icon: string }): Promise<void> {
+  await requireUser();
+  const id = uuid.parse(listId);
+  const { showInMenu, icon } = z
+    .object({ showInMenu: z.boolean(), icon: z.enum(LIST_ICONS as [string, ...string[]]) })
+    .parse(settings);
+  await db.update(todoLists).set({ showInMenu, icon }).where(eq(todoLists.id, id));
+  refresh();
 }
 
 /** Deletes a list and all its items, then goes back to all lists. */

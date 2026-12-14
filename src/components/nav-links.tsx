@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { ListIcon } from "@/components/list-icons";
 import { strings } from "@/lib/strings";
 
 const icon = (children: ReactNode) => (
@@ -23,19 +24,12 @@ const icon = (children: ReactNode) => (
 
 const ICONS = {
   overview: icon(<path d="M3 11l9-8 9 8v10H3z" />),
-  shopping: icon(
-    <>
-      <path d="M5 7h14l-1.5 12h-11z" />
-      <path d="M9 7a3 3 0 0 1 6 0" />
-    </>,
-  ),
   calendar: icon(
     <>
       <rect x="3" y="5" width="18" height="16" rx="3" />
       <path d="M3 10h18M8 3v4M16 3v4" />
     </>,
   ),
-  lists: icon(<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />),
   meals: icon(
     <>
       <path d="M4 13h16a8 8 0 0 1-16 0z" />
@@ -50,34 +44,38 @@ const ICONS = {
   ),
 };
 
-/** The menu. The shopping list comes right after the overview: it is the most used page. */
-function menu(shoppingHref: string) {
+export type MenuList = { id: string; name: string; icon: string };
+
+const within = (pathname: string, ...prefixes: string[]) =>
+  prefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+
+/**
+ * The menu. Lists marked "Vis i menuen" come right after the overview, by their own name
+ * and icon; the other lists are a tap away from any list. With none marked, "Lister".
+ */
+function menu(lists: MenuList[], pathname: string) {
+  const listLinks =
+    lists.length > 0
+      ? lists.map((list) => ({
+          href: `/lists/${list.id}`,
+          label: list.name,
+          icon: <ListIcon icon={list.icon} />,
+          active: within(pathname, `/lists/${list.id}`),
+        }))
+      : [{ href: "/lists", label: strings.nav.lists, icon: <ListIcon icon="list" />, active: within(pathname, "/lists") }];
   return [
-    { href: "/", label: strings.nav.overview, icon: ICONS.overview },
-    { href: shoppingHref, label: strings.nav.shopping, icon: ICONS.shopping },
-    { href: "/calendar", label: strings.nav.calendar, icon: ICONS.calendar },
-    { href: "/lists", label: strings.nav.lists, icon: ICONS.lists },
-    { href: "/meals", label: strings.nav.meals, icon: ICONS.meals },
-    { href: "/stores", label: strings.nav.stores, icon: ICONS.stores },
+    { href: "/", label: strings.nav.overview, icon: ICONS.overview, active: pathname === "/" },
+    ...listLinks,
+    { href: "/calendar", label: strings.nav.calendar, icon: ICONS.calendar, active: within(pathname, "/calendar") },
+    { href: "/meals", label: strings.nav.meals, icon: ICONS.meals, active: within(pathname, "/meals") },
+    { href: "/stores", label: strings.nav.stores, icon: ICONS.stores, active: within(pathname, "/stores") },
   ];
 }
 
-/** The most specific menu entry for the page: on the shopping list, "Indkøb" rather than "Lister". */
-function activeHref(pathname: string, hrefs: string[]): string | null {
-  const matches = hrefs.filter((href) =>
-    href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`),
-  );
-  return matches.sort((a, b) => b.length - a.length)[0] ?? null;
-}
-
 /** Navigation links. Rendered as a top bar on desktop and a bottom bar on phones. */
-export function NavLinks({ variant, shoppingHref }: { variant: "top" | "bottom"; shoppingHref: string }) {
+export function NavLinks({ variant, lists }: { variant: "top" | "bottom"; lists: MenuList[] }) {
   const pathname = usePathname();
-  const links = menu(shoppingHref);
-  const active = activeHref(
-    pathname,
-    links.map((link) => link.href),
-  );
+  const links = menu(lists, pathname);
 
   if (variant === "top") {
     return (
@@ -86,9 +84,9 @@ export function NavLinks({ variant, shoppingHref }: { variant: "top" | "bottom";
           <Link
             key={link.href}
             href={link.href}
-            aria-current={link.href === active ? "page" : undefined}
+            aria-current={link.active ? "page" : undefined}
             className={`rounded-xl px-3 py-2 text-sm font-medium transition ${
-              link.href === active ? "bg-lilac text-night" : "text-stone-600 hover:bg-stone-100"
+              link.active ? "bg-lilac text-night" : "text-stone-600 hover:bg-stone-100"
             }`}
           >
             {link.label}
@@ -104,13 +102,13 @@ export function NavLinks({ variant, shoppingHref }: { variant: "top" | "bottom";
         <Link
           key={link.href}
           href={link.href}
-          aria-current={link.href === active ? "page" : undefined}
+          aria-current={link.active ? "page" : undefined}
           className={`flex min-h-13 flex-col items-center justify-center gap-1 text-[11px] font-semibold ${
-            link.href === active ? "text-lilac" : "text-stone-500"
+            link.active ? "text-lilac" : "text-stone-500"
           }`}
         >
           {link.icon}
-          {link.label}
+          <span className="max-w-full truncate px-0.5">{link.label}</span>
         </Link>
       ))}
     </nav>

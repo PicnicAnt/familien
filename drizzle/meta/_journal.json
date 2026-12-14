@@ -71,6 +71,13 @@
       "when": 1797265179527,
       "tag": "0009_offer_catalog",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797270807574,
+      "tag": "0010_list_menu",
+      "breakpoints": true
     }
   ]
 }

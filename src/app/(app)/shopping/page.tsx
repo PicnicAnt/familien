@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
-import { getMainShoppingListId } from "@/lib/lists";
+import { getDefaultList } from "@/lib/lists";
 
-/** A stable address for the shopping list (used by the app shortcut): opens the main one. */
+/** A stable address for the default list (used by the app shortcut). */
 export default async function ShoppingPage() {
-  const id = await getMainShoppingListId();
-  redirect(id ? `/lists/${id}` : "/lists");
+  const list = await getDefaultList();
+  redirect(list ? `/lists/${list.id}` : "/lists");
 }

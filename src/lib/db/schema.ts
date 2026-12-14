@@ -41,6 +41,10 @@ export const todoLists = pgTable("todo_lists", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
   type: listType("type").notNull(),
+  /** Shown in the menu (bottom bar), by its name and icon. */
+  showInMenu: boolean("show_in_menu").notNull().default(false),
+  /** Icon key, see src/components/list-icons.tsx. */
+  icon: text("icon").notNull().default("list"),
   sortOrder: integer("sort_order").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
