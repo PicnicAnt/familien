@@ -103,6 +103,24 @@ export const listItemHistory = pgTable(
   (table) => [primaryKey({ columns: [table.listId, table.key] })],
 );
 
+/**
+ * The days an item was ticked off on a list: one row per item and day (Copenhagen time),
+ * however often it was ticked that day. Used for "Mangler vi?": things bought regularly
+ * that are due again.
+ */
+export const listItemTicks = pgTable(
+  "list_item_ticks",
+  {
+    listId: uuid("list_id")
+      .notNull()
+      .references(() => todoLists.id, { onDelete: "cascade" }),
+    /** Normalised text, as list_item_history.key. */
+    key: text("key").notNull(),
+    day: date("day", { mode: "string" }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.listId, table.key, table.day] })],
+);
+
 /** Current offers per store, fetched from Tjek and replaced on every sync. */
 export const storeOffers = pgTable(
   "store_offers",

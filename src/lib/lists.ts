@@ -2,10 +2,38 @@ import "server-only";
 import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/lib/db";
+import { categoryKey } from "@/lib/grocery-sections";
 import type { ListItemDto, SuggestionDto } from "@/lib/list-types";
+import { restockSuggestions, type RestockSuggestion } from "@/lib/restock";
 import { requireUser } from "@/lib/session";
 
-const { listItemHistory, todoItems, todoLists } = schema;
+const { listItemHistory, listItemTicks, todoItems, todoLists } = schema;
+
+/** Today in Copenhagen, as YYYY-MM-DD. */
+const today = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Copenhagen" }).format(new Date());
+
+/** "Mangler vi?" for a list: what is usually bought by now and isn't on it. */
+async function getRestock(listId: string, items: ListItemDto[]): Promise<RestockSuggestion[]> {
+  const stats = await db
+    .select({
+      key: listItemTicks.key,
+      text: listItemHistory.text,
+      emoji: listItemHistory.emoji,
+      days: sql<number>`count(*)::int`,
+      firstDay: sql<string>`min(${listItemTicks.day})::text`,
+      lastDay: sql<string>`max(${listItemTicks.day})::text`,
+    })
+    .from(listItemTicks)
+    .innerJoin(
+      listItemHistory,
+      and(eq(listItemHistory.listId, listItemTicks.listId), eq(listItemHistory.key, listItemTicks.key)),
+    )
+    // The last half year: habits change.
+    .where(and(eq(listItemTicks.listId, listId), sql`${listItemTicks.day} > current_date - 180`))
+    .groupBy(listItemTicks.key, listItemHistory.text, listItemHistory.emoji);
+  const onList = new Set(items.filter((item) => !item.isDone).map((item) => categoryKey(item.text)));
+  return restockSuggestions(stats, today(), onList);
+}
 
 export const isUuid = (value: string) => z.uuid().safeParse(value).success;
 
@@ -94,6 +122,7 @@ export async function getListWithItems(id: string) {
   if (!list) return null;
 
   const [items, suggestions] = await Promise.all([queryListItems(id), getSuggestions(id)]);
+  const restock = list.type === "shopping" ? await getRestock(id, items) : [];
   return {
     id: list.id,
     name: list.name,
@@ -102,6 +131,7 @@ export async function getListWithItems(id: string) {
     showInMenu: list.showInMenu,
     items,
     suggestions,
+    restock,
   };
 }
 

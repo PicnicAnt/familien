@@ -33,6 +33,7 @@ export default async function ListPage({ params }: PageProps<"/lists/[id]">) {
         type={list.type}
         initialItems={list.items}
         initialSuggestions={list.suggestions}
+        restock={list.restock}
       />
     </div>
   );

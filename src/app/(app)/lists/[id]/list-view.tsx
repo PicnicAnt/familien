@@ -32,6 +32,7 @@ import {
   type ReactNode,
 } from "react";
 import { categoryKey } from "@/lib/grocery-sections";
+import type { RestockSuggestion } from "@/lib/restock";
 import { recommendStores, type Recommendation } from "@/lib/store-recommendation";
 import { formatKroner, offerDetail, STORES, storeColor, storeName, type MatchedOffer } from "@/lib/stores";
 import {
@@ -79,9 +80,11 @@ type Props = {
   type: ListType;
   initialItems: ListItemDto[];
   initialSuggestions: SuggestionDto[];
+  /** "Mangler vi?": usually bought by now, not on the list. */
+  restock: RestockSuggestion[];
 };
 
-export function ListView({ listId, type, initialItems, initialSuggestions }: Props) {
+export function ListView({ listId, type, initialItems, initialSuggestions, restock }: Props) {
   const router = useRouter();
   const [items, setItems] = useState(initialItems);
   const [draft, setDraft] = useState("");
@@ -498,6 +501,8 @@ export function ListView({ listId, type, initialItems, initialSuggestions }: Pro
           {suggestionsOpen ? strings.lists.suggestionCount(matches.length) : ""}
         </p>
       </form>
+
+      <RestockChips restock={restock} openItems={openItems} onAdd={(text) => add([text])} />
 
       {type === "shopping" && openItems.length >= 1 && (
         <div className="flex flex-wrap justify-end gap-1">
@@ -1020,5 +1025,43 @@ function OfferTags({ offers, itemText }: { offers: MatchedOffer[]; itemText: str
         </ul>
       )}
     </div>
+  );
+}
+
+/** "Mangler vi?": things bought regularly that are due again. A tap puts one on the list. */
+function RestockChips({
+  restock,
+  openItems,
+  onAdd,
+}: {
+  restock: RestockSuggestion[];
+  openItems: { text: string }[];
+  onAdd: (text: string) => void;
+}) {
+  const onList = new Set(openItems.map((item) => categoryKey(item.text)));
+  const shown = restock.filter((item) => !onList.has(item.key));
+  if (shown.length === 0) return null;
+  return (
+    <section aria-labelledby="restock-title" className="space-y-2">
+      <h2 id="restock-title" className="text-sm font-semibold text-stone-600">
+        {strings.lists.restockTitle}
+      </h2>
+      <ul className="flex flex-wrap gap-2">
+        {shown.map((item) => (
+          <li key={item.key}>
+            <button
+              type="button"
+              onClick={() => onAdd(item.text)}
+              aria-label={strings.lists.addSuggestion(item.text)}
+              className="flex min-h-10 items-center gap-1.5 rounded-full bg-night/50 px-3.5 text-sm font-medium text-stone-800 ring-1 ring-[rgba(255,255,255,0.14)] ring-dashed backdrop-blur-md hover:bg-night/80"
+            >
+              <span aria-hidden className="text-mint">+</span>
+              {item.text}
+              {item.emoji && <span aria-hidden>{item.emoji}</span>}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

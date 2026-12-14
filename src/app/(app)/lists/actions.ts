@@ -19,7 +19,7 @@ import { getOfferMatches } from "@/lib/offer-matching";
 import type { MatchedOffer } from "@/lib/stores";
 import { requireUser } from "@/lib/session";
 
-const { listItemHistory, todoItems, todoLists } = schema;
+const { listItemHistory, listItemTicks, todoItems, todoLists } = schema;
 
 const uuid = z.uuid();
 const itemText = z.string().trim().min(1).max(MAX_ITEM_LENGTH);
@@ -120,6 +120,11 @@ async function rememberItem(listId: string, text: string, emoji: string | null):
         lastCompletedAt: sql`now()`,
       },
     });
+  // Counted once per day, for "Mangler vi?".
+  await db
+    .insert(listItemTicks)
+    .values({ listId, key, day: sql`(now() at time zone 'Europe/Copenhagen')::date` })
+    .onConflictDoNothing();
 }
 
 /** Gives the items sort orders 0, 1, 2, … in the order of the array. */

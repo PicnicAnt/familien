@@ -202,6 +202,7 @@ export const strings = {
     autoSorting: "Sorterer…",
     autoSortError: "Automatisk sortering virker ikke lige nu. Prøv igen senere.",
     suggestions: "Forslag fra tidligere",
+    restockTitle: "Mangler vi?",
     onOffer: (count: number) => (count === 1 ? "På tilbud ét sted" : `På tilbud ${count} steder`),
     offerTag: (store: string, price: string, heading: string) => `${store}: ${heading}, ${price}`,
     showOffers: "Vis tilbud",
