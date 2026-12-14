@@ -40,7 +40,10 @@ export const strings = {
     add: "Tilføj",
     cancel: "Annullér",
     added: "På listen",
-    discount: (percent: number, estimated: boolean) => (estimated ? `ca. -${percent} %` : `-${percent} %`),
+    sortLabel: "Sortér",
+    sortAlpha: "Alfabetisk",
+    sortDiscount: "Rabat",
+    sortOften: "Ofte købt",
     discountLabel: (percent: number, normal: string, estimated: boolean) =>
       estimated
         ? `Ca. ${percent} % billigere end normalt (skønnet normalpris ${normal})`

@@ -519,7 +519,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
             type="button"
             onClick={() => setOfferSettings({ enabled: !offerSettings.enabled })}
             aria-pressed={offerSettings.enabled}
-            className={`ai-border relative flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${
+            className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${
               offerSettings.enabled ? "bg-amber-100 text-amber-900" : "text-stone-600 hover:bg-stone-200"
             }`}
           >
@@ -535,7 +535,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
               onClick={autoSort}
               disabled={isSorting}
               aria-busy={isSorting}
-              className="ai-border relative flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-200 disabled:opacity-60"
+              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-200 disabled:opacity-60"
             >
               <svg
                 aria-hidden
@@ -924,7 +924,7 @@ function OfferPanel({
   return (
     <section
       aria-label={t.offersTitle}
-      className="ai-border relative space-y-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-950"
+      className="space-y-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-950 ring-1 ring-amber-200"
     >
       <p role="status">
         <span className="font-semibold">
@@ -932,12 +932,14 @@ function OfferPanel({
             ? t.recommendTwo(names[0], names[1])
             : t.recommendOne(names[0])}
         </span>{" "}
-        {recommendation.saving > 0
-          ? t.recommendSaving(
-              formatKroner(recommendation.saving),
-              recommendation.items,
-            )
-          : t.recommendItems(recommendation.items)}
+        {recommendation.saving > 0 ? (
+          // Estimated from Claude's normal prices: marked like other AI estimates.
+          <span className="ai-border relative inline-block rounded-md px-1.5">
+            {t.recommendSaving(formatKroner(recommendation.saving), recommendation.items)}
+          </span>
+        ) : (
+          t.recommendItems(recommendation.items)
+        )}
       </p>
 
       <fieldset>

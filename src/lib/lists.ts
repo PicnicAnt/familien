@@ -187,3 +187,24 @@ export async function getShoppingOverview(previewCount = 5) {
     }),
   );
 }
+
+/** An item the family has ticked off on its shopping lists, and how often (see listItemHistory). */
+export type BoughtItem = { key: string; times: number };
+
+/**
+ * What the family buys, most bought first: used to sort Tilbud by "Ofte købt".
+ * Callers check the login.
+ */
+export async function getBoughtItems(): Promise<BoughtItem[]> {
+  "use cache";
+  cacheTag(TAGS.lists);
+  const times = sql<number>`sum(${listItemHistory.timesCompleted})::int`;
+  return db
+    .select({ key: listItemHistory.key, times })
+    .from(listItemHistory)
+    .innerJoin(todoLists, eq(todoLists.id, listItemHistory.listId))
+    .where(eq(todoLists.type, "shopping"))
+    .groupBy(listItemHistory.key)
+    .orderBy(desc(times))
+    .limit(300);
+}

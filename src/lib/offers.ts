@@ -171,17 +171,18 @@ async function syncStore(store: (typeof STORES)[number]): Promise<void> {
 
 /**
  * The price without the offer, in øre, when the store gives it: Tjek's before-price, Rema's
- * "Ved køb af flere end 6 stk. … er prisen op til 14.95", or 365discount's "Medlemsrabat: 7,05"
- * (the member price is the offer price). Null when unknown or not above the offer price.
+ * "Ved køb af flere end 6 stk. … er prisen (op til) 14.95", or 365discount's "Medlemsrabat: 7,05"
+ * (the member price is the offer price). Null when unknown, not above the offer price, or over
+ * four times it (e.g. a per-bottle price for an offer on a whole crate).
  */
 export function storeNormalOre(offer: Pick<TjekOffer, "pricing" | "description">, priceOre: number): number | null {
   const kroner = (text: string | undefined) => (text ? Math.round(Number(text.replace(",", ".")) * 100) : NaN);
   const description = offer.description ?? "";
   let normal = NaN;
   if (typeof offer.pricing.pre_price === "number") normal = Math.round(offer.pricing.pre_price * 100);
-  else if (/prisen op til/i.test(description)) normal = kroner(/prisen op til\s*(\d+(?:[.,]\d+)?)/i.exec(description)?.[1]);
+  else if (/er prisen/i.test(description)) normal = kroner(/er prisen\s+(?:op til\s+)?(\d+(?:[.,]\d+)?)/i.exec(description)?.[1]);
   else if (/medlemsrabat/i.test(description)) normal = priceOre + kroner(/medlemsrabat:?\s*(\d+(?:[.,]\d+)?)/i.exec(description)?.[1]);
-  return Number.isFinite(normal) && normal > priceOre ? normal : null;
+  return Number.isFinite(normal) && normal > priceOre && normal <= priceOre * 4 ? normal : null;
 }
 
 function sqlExcluded(column: string) {

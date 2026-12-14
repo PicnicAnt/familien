@@ -1,4 +1,5 @@
 import { getCachedStorePage } from "@/lib/offers";
+import { getBoughtItems } from "@/lib/lists";
 import { Fresh } from "@/components/fresh";
 import { requireUser } from "@/lib/session";
 import { strings } from "@/lib/strings";
@@ -18,7 +19,7 @@ export default function StoresPage() {
 
 async function StoresContent() {
   await requireUser();
-  const { offers, status } = await getCachedStorePage();
+  const [{ offers, status }, bought] = await Promise.all([getCachedStorePage(), getBoughtItems()]);
 
   return (
     <div className="space-y-4">
@@ -28,7 +29,7 @@ async function StoresContent() {
         <h1 className="text-2xl font-semibold tracking-tight">{strings.stores.title}</h1>
         <p className="text-sm text-stone-500">{strings.stores.intro}</p>
       </div>
-      <OfferBrowser offers={offers} status={status} />
+      <OfferBrowser offers={offers} status={status} bought={bought} />
     </div>
   );
 }

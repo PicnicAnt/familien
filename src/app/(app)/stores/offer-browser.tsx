@@ -6,8 +6,10 @@ import { categoryKey } from "@/lib/grocery-sections";
 import { MAX_ITEM_LENGTH } from "@/lib/list-types";
 import { addDaysIso, formatShortDate, formatStamp, formatWeekday, todayIso } from "@/lib/dates";
 import type { StoreStatus } from "@/lib/offers";
+import type { BoughtItem } from "@/lib/lists";
 import { STORES, discountPercent, formatPrice, storeName, type OfferDto } from "@/lib/stores";
 import { StoreIcon } from "@/components/store-icon";
+import { DiscountStar } from "./discount-star";
 import { strings } from "@/lib/strings";
 import { addOfferToShoppingList, refreshAllOffers } from "./actions";
 import { updateItemText } from "../lists/actions";
@@ -49,8 +51,36 @@ function catalogsOf(offers: OfferDto[]): Catalog[] {
   return [...byKey.values()].sort((a, b) => order(a.storeId) - order(b.storeId) || a.from.localeCompare(b.from));
 }
 
-export function OfferBrowser({ offers, status }: { offers: OfferDto[]; status: StoreStatus[] }) {
+type SortOrder = "alpha" | "discount" | "often";
+
+/**
+ * How much the family buys what an offer is, from the shopping lists' history: the times
+ * ticked off of every bought item whose words all appear in the offer ("smør" in "Lurpak
+ * smør"). 0 when nothing matches.
+ */
+function boughtScore(offer: OfferDto, bought: BoughtItem[]): number {
+  const haystack = categoryKey(`${offer.heading} ${offer.description}`);
+  let score = 0;
+  for (const item of bought) {
+    const words = item.key.split(" ").filter((word) => word.length >= 3);
+    if (words.length > 0 && words.every((word) => haystack.includes(word))) score += item.times;
+  }
+  return score;
+}
+
+const byHeading = (a: OfferDto, b: OfferDto) => a.heading.localeCompare(b.heading, "da");
+
+export function OfferBrowser({
+  offers,
+  status,
+  bought,
+}: {
+  offers: OfferDto[];
+  status: StoreStatus[];
+  bought: BoughtItem[];
+}) {
   const [store, setStore] = useState<string | null>(null);
+  const [sort, setSort] = useState<SortOrder>("alpha");
   const [query, setQuery] = useState("");
   const today = todayIso();
   // Today by default: those are the offers you can buy in the store now.
@@ -101,6 +131,18 @@ export function OfferBrowser({ offers, status }: { offers: OfferDto[]; status: S
       return words.every((word) => haystack.includes(word));
     });
   }, [inPeriod, store, query]);
+
+  const scores = useMemo(() => new Map(offers.map((offer) => [offer.id, boughtScore(offer, bought)])), [offers, bought]);
+
+  const sorted = useMemo(() => {
+    const list = [...filtered];
+    if (sort === "alpha") return list.sort(byHeading);
+    if (sort === "discount") {
+      // Unknown discounts last.
+      return list.sort((a, b) => (discountPercent(b) ?? -1) - (discountPercent(a) ?? -1) || byHeading(a, b));
+    }
+    return list.sort((a, b) => (scores.get(b.id) ?? 0) - (scores.get(a.id) ?? 0) || byHeading(a, b));
+  }, [filtered, sort, scores]);
 
   const failed = status.filter((entry) => entry.error);
   const newest = status
@@ -176,17 +218,32 @@ export function OfferBrowser({ offers, status }: { offers: OfferDto[]; status: S
         </label>
       </div>
 
-      <input
-        type="search"
-        value={query}
-        onChange={(event) => {
-          setQuery(event.target.value);
-          setShown(PAGE_SIZE);
-        }}
-        placeholder={strings.stores.search}
-        aria-label={strings.stores.search}
-        className="w-full rounded-xl border border-stone-300 bg-white px-4 py-3 text-base outline-none focus:border-stone-500 focus:ring-2 focus:ring-stone-200"
-      />
+      <div className="flex gap-2">
+        <input
+          type="search"
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setShown(PAGE_SIZE);
+          }}
+          placeholder={strings.stores.search}
+          aria-label={strings.stores.search}
+          className="min-w-0 flex-1 rounded-xl border border-stone-300 bg-white px-4 py-3 text-base outline-none focus:border-stone-500 focus:ring-2 focus:ring-stone-200"
+        />
+        <select
+          value={sort}
+          onChange={(event) => {
+            setSort(event.target.value as SortOrder);
+            setShown(PAGE_SIZE);
+          }}
+          aria-label={strings.stores.sortLabel}
+          className={selectClass.replace("w-full", "w-auto shrink-0")}
+        >
+          <option value="alpha">{strings.stores.sortAlpha}</option>
+          <option value="discount">{strings.stores.sortDiscount}</option>
+          <option value="often">{strings.stores.sortOften}</option>
+        </select>
+      </div>
 
       {failed.map((entry) => (
         <p key={entry.storeId} role="alert" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -202,7 +259,7 @@ export function OfferBrowser({ offers, status }: { offers: OfferDto[]; status: S
             type="button"
             onClick={() => startRefresh(() => refreshAllOffers())}
             disabled={isRefreshing}
-            className="ai-border relative rounded-lg px-2 py-1 font-medium text-stone-600 hover:bg-stone-200 disabled:opacity-60"
+            className="rounded-lg px-2 py-1 font-medium text-stone-600 hover:bg-stone-200 disabled:opacity-60"
           >
             {isRefreshing ? strings.stores.refreshing : strings.stores.refresh}
           </button>
@@ -215,7 +272,7 @@ export function OfferBrowser({ offers, status }: { offers: OfferDto[]; status: S
         </p>
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {filtered.slice(0, shown).map((offer) => (
+          {sorted.slice(0, shown).map((offer) => (
             <OfferCard key={offer.id} offer={offer} showStore={store === null} />
           ))}
         </ul>
@@ -326,16 +383,12 @@ function OfferCard({ offer, showStore }: { offer: OfferDto; showStore: boolean }
           {formatPrice(offer.priceOre)}
         </span>
         {discount !== null && (
-          <span
-            title={strings.stores.discountLabel(discount, formatPrice(offer.beforeOre ?? 0), offer.beforeEstimated)}
-            className={`absolute right-2 bottom-2 rounded-lg px-1.5 py-0.5 text-xs font-bold ${
-              offer.beforeEstimated ? "ai-border bg-[#1a1f3a] text-[#ffffff]" : "bg-[#dc2626] text-[#ffffff]"
-            }`}
-          >
-            <span aria-hidden>{strings.stores.discount(discount, offer.beforeEstimated)}</span>
-            <span className="sr-only">
-              {strings.stores.discountLabel(discount, formatPrice(offer.beforeOre ?? 0), offer.beforeEstimated)}
-            </span>
+          <span className="absolute top-1 right-1">
+            <DiscountStar
+              percent={discount}
+              estimated={offer.beforeEstimated}
+              label={strings.stores.discountLabel(discount, formatPrice(offer.beforeOre ?? 0), offer.beforeEstimated)}
+            />
           </span>
         )}
       </div>
