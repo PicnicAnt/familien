@@ -10,7 +10,8 @@ import {
   type MealIngredient,
   type MealRecipe,
 } from "@/lib/meal-types";
-import { formatPrice, storeColor, storeName } from "@/lib/stores";
+import { formatPrice, storeName } from "@/lib/stores";
+import { StoreIcon } from "@/components/store-icon";
 import { strings } from "@/lib/strings";
 import {
   addIngredientsToShoppingList,
@@ -625,11 +626,7 @@ function IngredientList({
                       className="mt-0.5 flex items-center gap-1 text-xs font-medium text-amber-900"
                       title={`${storeName(item.offer.storeId)}: ${item.offer.heading}${item.offer.quantity ? ` (${item.offer.quantity})` : ""}`}
                     >
-                      <span
-                        aria-hidden
-                        className="size-2 rounded-full"
-                        style={{ background: storeColor(item.offer.storeId) }}
-                      />
+                      <StoreIcon storeId={item.offer.storeId} size={16} />
                       {strings.meals.offerAt(storeName(item.offer.storeId), formatPrice(item.offer.priceOre))}
                     </span>
                   )}

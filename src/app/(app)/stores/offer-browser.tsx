@@ -6,7 +6,8 @@ import { categoryKey } from "@/lib/grocery-sections";
 import { MAX_ITEM_LENGTH } from "@/lib/list-types";
 import { addDaysIso, formatShortDate, formatStamp, formatWeekday, todayIso } from "@/lib/dates";
 import type { StoreStatus } from "@/lib/offers";
-import { STORES, formatPrice, storeColor, storeName, type OfferDto } from "@/lib/stores";
+import { STORES, formatPrice, storeName, type OfferDto } from "@/lib/stores";
+import { StoreIcon } from "@/components/store-icon";
 import { strings } from "@/lib/strings";
 import { addOfferToShoppingList, refreshAllOffers } from "./actions";
 
@@ -124,7 +125,7 @@ export function OfferBrowser({ offers, status }: { offers: OfferDto[]; status: S
               setShown(PAGE_SIZE);
             }}
           >
-            <span aria-hidden className="size-2.5 rounded-full" style={{ background: entry.color }} />
+            <StoreIcon storeId={entry.id} size={32} className="-my-1.5 -ml-3 rounded-full" />
             {entry.name} <span className="text-stone-400">{counts.get(entry.id) ?? 0}</span>
           </FilterChip>
         ))}
@@ -306,7 +307,7 @@ function OfferCard({ offer }: { offer: OfferDto }) {
         <div className="mt-auto flex items-end justify-between gap-2 pt-1">
           <p className="min-w-0 text-xs text-stone-500">
             <span className="flex items-center gap-1">
-              <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: storeColor(offer.storeId) }} />
+              <StoreIcon storeId={offer.storeId} size={20} />
               <span className="truncate">{storeName(offer.storeId)}</span>
             </span>
             <span className="block">

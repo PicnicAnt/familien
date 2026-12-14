@@ -34,7 +34,8 @@ import {
 import { categoryKey } from "@/lib/grocery-sections";
 import type { RestockSuggestion } from "@/lib/restock";
 import { recommendStores, type Recommendation } from "@/lib/store-recommendation";
-import { formatKroner, offerDetail, STORES, storeColor, storeName, type MatchedOffer } from "@/lib/stores";
+import { formatKroner, offerDetail, STORES, storeName, type MatchedOffer } from "@/lib/stores";
+import { StoreIcon } from "@/components/store-icon";
 import {
   MAX_ITEM_LENGTH,
   newId,
@@ -959,11 +960,7 @@ function OfferPanel({
                     : "text-amber-900/70 ring-amber-200"
                 }`}
               >
-                <span
-                  aria-hidden
-                  className="size-2 rounded-full"
-                  style={{ background: store.color }}
-                />
+                <StoreIcon storeId={store.id} size={24} className="-my-1 -ml-2.5 rounded-full" />
                 {store.name}
                 {saving && (
                   <span className="font-normal">
@@ -1044,7 +1041,7 @@ function OfferTags({
             key={offer.id}
             className="flex max-w-full items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900 ring-1 ring-amber-200"
           >
-            <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: storeColor(offer.storeId) }} />
+            <StoreIcon storeId={offer.storeId} size={20} className="-my-0.5 -ml-2 rounded-full" />
             {oneStore ? (
               // "14 kr - ØGO gulerødder 800g"
               <span className="min-w-0 truncate">
