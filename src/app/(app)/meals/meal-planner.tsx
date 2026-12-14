@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { addDaysIso, formatWeekday } from "@/lib/dates";
 import {
@@ -299,29 +299,7 @@ function DayCard({
         </label>
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={strings.meals.home}>
-        <span className="mr-1 text-xs font-medium text-stone-500">
-          {homeCount === 0 ? strings.meals.nobodyHome : strings.meals.home}
-        </span>
-        {family.map((member) => {
-          const home = !day.absentMemberIds.includes(member.id);
-          return (
-            <button
-              key={member.id}
-              type="button"
-              aria-pressed={home}
-              aria-label={strings.meals.homeToggle(member.name)}
-              onClick={() => toggleMember(member.id)}
-              className={`flex items-center gap-1.5 rounded-full py-0.5 pr-2.5 pl-0.5 text-xs font-medium ring-1 transition ${
-                home ? "bg-white text-stone-800 ring-stone-300" : "bg-stone-100 text-stone-400 line-through ring-stone-200"
-              }`}
-            >
-              <Avatar name={member.name} color={home ? member.color : "#5b6787"} size="sm" />
-              {member.name}
-            </button>
-          );
-        })}
-      </div>
+      <HomePicker family={family} absentIds={day.absentMemberIds} onToggle={toggleMember} />
 
       {noCooking ? (
         <p className="text-sm text-stone-500">{strings.meals.noCooking}</p>
@@ -648,5 +626,103 @@ function SparkleIcon({ className = "" }: { className?: string }) {
     <svg aria-hidden viewBox="0 0 20 20" className={`size-4 fill-current ${className}`}>
       <path d="M10 2l1.8 4.7L16.5 8.5l-4.7 1.8L10 15l-1.8-4.7L3.5 8.5l4.7-1.8zM15.5 13l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" />
     </svg>
+  );
+}
+
+/**
+ * Who is home for dinner: "Alle", or the ones home as overlapping circles. A tap opens a
+ * small menu to tick people on and off.
+ */
+function HomePicker({
+  family,
+  absentIds,
+  onToggle,
+}: {
+  family: Member[];
+  absentIds: string[];
+  onToggle: (memberId: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+  const home = family.filter((member) => !absentIds.includes(member.id));
+  const summary =
+    home.length === family.length
+      ? strings.meals.everyone
+      : home.length === 0
+        ? strings.meals.nobody
+        : home.map((member) => member.name).join(", ");
+
+  // Closes on a tap outside or Escape.
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: PointerEvent) => {
+      if (!ref.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative flex items-center gap-2">
+      <span className="text-xs font-medium text-stone-500">{strings.meals.home}</span>
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        aria-controls={menuId}
+        aria-label={`${strings.meals.home}: ${summary}`}
+        className="flex min-h-9 items-center gap-1.5 rounded-full py-1 pr-2.5 pl-1.5 text-sm font-medium ring-1 ring-[rgba(255,255,255,0.12)] hover:ring-lilac/60"
+      >
+        {home.length === family.length || home.length === 0 ? (
+          <span className="px-1.5">{summary}</span>
+        ) : (
+          <span className="flex -space-x-1.5">
+            {home.map((member) => (
+              <span key={member.id} className="rounded-full ring-2 ring-night">
+                <Avatar name={member.name} color={member.color} size="sm" />
+              </span>
+            ))}
+          </span>
+        )}
+        <svg aria-hidden viewBox="0 0 20 20" className={`size-3.5 fill-none stroke-current stroke-2 opacity-60 transition ${open ? "rotate-180" : ""}`}>
+          <path d="M5 8l5 5 5-5" />
+        </svg>
+      </button>
+      {open && (
+        <div
+          id={menuId}
+          role="group"
+          aria-label={strings.meals.home}
+          className="absolute top-full left-0 z-20 mt-1.5 min-w-48 rounded-2xl bg-night p-1.5 shadow-xl ring-1 ring-[rgba(255,255,255,0.14)]"
+        >
+          {family.map((member) => {
+            const isHome = !absentIds.includes(member.id);
+            return (
+              <label
+                key={member.id}
+                className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl px-2.5 text-sm hover:bg-stone-100"
+              >
+                <input
+                  type="checkbox"
+                  checked={isHome}
+                  onChange={() => onToggle(member.id)}
+                  className="size-4.5 accent-lilac"
+                />
+                <Avatar name={member.name} color={isHome ? member.color : "#5b6787"} size="sm" />
+                <span className={isHome ? "" : "text-stone-500"}>{member.name}</span>
+              </label>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }
