@@ -1,10 +1,20 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { ListIcon } from "@/components/list-icons";
 import type { ListLink } from "@/lib/lists";
 import { strings } from "@/lib/strings";
 
-/** All lists as a row of chips at the top of a list, so any list is one tap away. */
-export function ListSwitcher({ lists, currentId }: { lists: ListLink[]; currentId: string }) {
+/**
+ * All lists as a row of chips at the top of a list, so any list is one tap away. It lives
+ * in the lists' layout, so it stays put while another list loads.
+ */
+export function ListSwitcher({ lists }: { lists: ListLink[] }) {
+  const pathname = usePathname();
+  const currentId = /^\/lists\/([^/]+)/.exec(pathname)?.[1];
+  // Not on the page with all lists.
+  if (!currentId) return null;
   return (
     <nav aria-label={strings.lists.switcher} className="-mx-4 overflow-x-auto px-4 pb-1">
       <ul className="flex w-max gap-2">

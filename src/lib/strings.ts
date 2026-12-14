@@ -2,6 +2,7 @@
 export const strings = {
   appName: "Familien",
   appDescription: "Familiens kalender og lister",
+  loading: "Henter…",
 
   nav: {
     overview: "Oversigt",

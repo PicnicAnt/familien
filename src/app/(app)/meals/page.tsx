@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Fresh } from "@/components/fresh";
 import { todayIso } from "@/lib/dates";
 import { getFamilyMembers } from "@/lib/family";
 import { PLAN_DAYS } from "@/lib/meal-types";
@@ -12,6 +13,7 @@ export default async function MealsPage() {
 
   return (
     <div className="space-y-4">
+      <Fresh />
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">{strings.meals.title}</h1>
         <Link href="/family" className="shrink-0 text-sm text-stone-500 hover:text-stone-900">

@@ -34,6 +34,12 @@ export function MealPlanner({
   family: Member[];
 }) {
   const [days, setDays] = useState(initialDays);
+  // A fresh copy of the page (see RefreshIfStale) brings newer days.
+  const [shownInitial, setShownInitial] = useState(initialDays);
+  if (initialDays !== shownInitial) {
+    setShownInitial(initialDays);
+    setDays(initialDays);
+  }
   // Offers on the ingredients: off unless turned on (remembered on this device).
   const [showOffers, setShowOffersState] = useState(false);
   useEffect(() => {

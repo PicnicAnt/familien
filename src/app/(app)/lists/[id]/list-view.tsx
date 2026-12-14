@@ -221,10 +221,13 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
         clearInterval(timer);
       }
     };
+    // Right away as well: a list shown from the browser's cache may be behind.
+    const first = setTimeout(refetch, 0);
     start();
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("focus", refetch);
     return () => {
+      clearTimeout(first);
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("focus", refetch);

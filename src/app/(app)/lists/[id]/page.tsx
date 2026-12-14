@@ -1,18 +1,18 @@
 import { notFound } from "next/navigation";
-import { getListLinks, getListWithItems } from "@/lib/lists";
+import { Fresh } from "@/components/fresh";
+import { getListWithItems } from "@/lib/lists";
 import { ListHeader } from "./list-header";
 import { ListMenuSettings } from "./list-menu-settings";
-import { ListSwitcher } from "./list-switcher";
 import { ListView } from "./list-view";
 
 export default async function ListPage({ params }: PageProps<"/lists/[id]">) {
   const { id } = await params;
-  const [list, lists] = await Promise.all([getListWithItems(id), getListLinks()]);
+  const list = await getListWithItems(id);
   if (!list) notFound();
 
   return (
     <div className="space-y-4">
-      <ListSwitcher lists={lists} currentId={list.id} />
+      <Fresh />
       <ListHeader
         key={`header-${list.id}`}
         listId={list.id}

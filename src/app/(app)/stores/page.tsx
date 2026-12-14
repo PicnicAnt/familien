@@ -1,4 +1,5 @@
 import { getOffers, getStoreStatus, refreshOffers } from "@/lib/offers";
+import { Fresh } from "@/components/fresh";
 import { requireUser } from "@/lib/session";
 import { strings } from "@/lib/strings";
 import { OfferBrowser } from "./offer-browser";
@@ -11,6 +12,7 @@ export default async function StoresPage() {
 
   return (
     <div className="space-y-4">
+      <Fresh />
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">{strings.stores.title}</h1>
         <p className="text-sm text-stone-500">{strings.stores.intro}</p>

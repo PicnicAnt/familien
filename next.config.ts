@@ -15,6 +15,11 @@ function lanAddresses(): string[] {
 const nextConfig: NextConfig = {
   // Cache Components is off: every page is per-user and dynamic, so the
   // classic rendering model is simpler here. Revisit if caching becomes useful.
+  experimental: {
+    // Pages stay in the browser for 3 minutes: going back to one shows it at once, as it
+    // was, and RefreshIfStale fetches it again in the background.
+    staleTimes: { dynamic: 180 },
+  },
   serverExternalPackages: ["@electric-sql/pglite", "pg"],
   allowedDevOrigins: lanAddresses(),
   images: {

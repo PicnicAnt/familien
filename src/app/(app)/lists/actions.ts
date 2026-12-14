@@ -1,7 +1,7 @@
 "use server";
 
 import { and, eq, inArray, max, sql } from "drizzle-orm";
-import { refresh } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { LIST_ICONS } from "@/components/list-icons";
@@ -245,6 +245,7 @@ export async function createList(formData: FormData): Promise<void> {
     .values({ name, type, icon: type === "shopping" ? "basket" : "check", sortOrder: (row?.value ?? -1) + 1 })
     .returning({ id: todoLists.id });
 
+  revalidatePath("/", "layout");
   redirect(`/lists/${list.id}`);
 }
 
@@ -272,5 +273,6 @@ export async function deleteList(listId: string): Promise<void> {
   await requireUser();
   const id = uuid.parse(listId);
   await db.delete(todoLists).where(eq(todoLists.id, id));
+  revalidatePath("/", "layout");
   redirect("/lists");
 }

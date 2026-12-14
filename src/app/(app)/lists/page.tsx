@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Fresh } from "@/components/fresh";
 import { MAX_LIST_NAME_LENGTH } from "@/lib/list-types";
 import { getListsWithOpenCounts } from "@/lib/lists";
 import { strings } from "@/lib/strings";
@@ -9,6 +10,7 @@ export default async function ListsPage() {
 
   return (
     <div className="space-y-6">
+      <Fresh />
       <h1 className="text-2xl font-semibold tracking-tight">{strings.lists.title}</h1>
 
       {lists.length === 0 ? (

@@ -1,6 +1,9 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { Avatar } from "@/components/avatar";
 import { Card } from "@/components/card";
+import { Fresh } from "@/components/fresh";
+import { Bone } from "@/components/skeleton";
 import { CalendarProblem, EventDays } from "@/components/event-days";
 import { Greeting, WeatherPill } from "@/components/sky";
 import { getCalendarEvents, groupByDay } from "@/lib/calendar";
@@ -15,14 +18,8 @@ const PREVIEW = 4;
 
 export default async function OverviewPage() {
   const user = await requireUser();
-  const [shoppingLists, family, calendar] = await Promise.all([
-    getShoppingOverview(PREVIEW),
-    getFamilyMembers(),
-    getCalendarEvents(),
-  ]);
+  const [shoppingLists, family] = await Promise.all([getShoppingOverview(PREVIEW), getFamilyMembers()]);
   const firstName = user.name.split(" ")[0];
-  // The next week, at most a few days, so the overview stays short.
-  const upcomingDays = calendar.status === "ok" ? groupByDay(calendar.events, 7).slice(0, 3) : [];
 
   return (
     <div className="space-y-5">
@@ -41,13 +38,10 @@ export default async function OverviewPage() {
           </Link>
         }
       >
-        {calendar.status !== "ok" ? (
-          <CalendarProblem result={calendar} />
-        ) : upcomingDays.length === 0 ? (
-          <p className="text-sm text-stone-500">{strings.calendar.emptySoon}</p>
-        ) : (
-          <EventDays days={upcomingDays} />
-        )}
+        {/* Google can be slow: the rest of the page doesn't wait for it. */}
+        <Suspense fallback={<EventsSkeleton />}>
+          <UpcomingEvents />
+        </Suspense>
       </Card>
 
       {shoppingLists.length === 0 ? (
@@ -84,6 +78,7 @@ export default async function OverviewPage() {
         ))
       )}
 
+      <Fresh />
       <nav aria-label={strings.family.edit} className="flex flex-wrap gap-2">
         {family.map((member) => (
           <Link
@@ -97,6 +92,28 @@ export default async function OverviewPage() {
           </Link>
         ))}
       </nav>
+    </div>
+  );
+}
+
+/** The next week, at most a few days, so the overview stays short. */
+async function UpcomingEvents() {
+  const calendar = await getCalendarEvents();
+  if (calendar.status !== "ok") return <CalendarProblem result={calendar} />;
+  const days = groupByDay(calendar.events, 7).slice(0, 3);
+  if (days.length === 0) return <p className="text-sm text-stone-500">{strings.calendar.emptySoon}</p>;
+  return <EventDays days={days} />;
+}
+
+function EventsSkeleton() {
+  return (
+    <div className="space-y-3" role="status" aria-label={strings.loading}>
+      {[0, 1].map((day) => (
+        <div key={day} className="space-y-2">
+          <Bone className="h-3.5 w-20" />
+          <Bone className="h-4 w-3/4" />
+        </div>
+      ))}
     </div>
   );
 }
