@@ -31,12 +31,13 @@ export const SKIES: Record<SkyPhase, Sky> = {
     sun: { left: "calc(100% - 96px)", top: 150, color: "#ffb86b", glow: "rgba(255,170,100,0.35)" },
     cloud: "#5d4f7e",
   },
+  // Clearly lighter than the other phases, while light text still reads on it.
   day: {
-    top: "#24557f",
-    mid: "#173a63",
-    base: "#0f1f3d",
-    sun: { left: "calc(100% - 88px)", top: 72, color: "#ffe08a", glow: "rgba(255,224,138,0.35)" },
-    cloud: "#3d6690",
+    top: "#3f7fbf",
+    mid: "#2a5f99",
+    base: "#16294f",
+    sun: { left: "calc(100% - 88px)", top: 72, color: "#fff0a8", glow: "rgba(255,236,150,0.45)" },
+    cloud: "#7aa6d6",
   },
   evening: {
     top: "#5a2a5c",

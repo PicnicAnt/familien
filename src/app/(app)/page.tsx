@@ -45,7 +45,7 @@ async function OverviewContent() {
     <div className="space-y-5">
       {/* Room on the right for the sun or moon in the sky. */}
       <div className="pr-24">
-        <p className="text-stone-600 first-letter:uppercase">{formatFullDate(new Date(now))}</p>
+        <p className="text-stone-800 first-letter:uppercase">{formatFullDate(new Date(now))}</p>
         <Greeting name={firstName} />
         <WeatherPill />
       </div>
