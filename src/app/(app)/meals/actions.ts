@@ -6,7 +6,7 @@ import { z } from "zod";
 import { todayIso } from "@/lib/dates";
 import { db, schema } from "@/lib/db";
 import { getMainShoppingListId, insertItems } from "@/lib/list-mutations";
-import { findIngredients, suggestDinners, type Person } from "@/lib/meal-planner";
+import { suggestDinners, type Person } from "@/lib/meal-planner";
 import { findRecipe } from "@/lib/recipe-finder";
 import { getItemInfo } from "@/lib/categorize";
 import { categoryKey } from "@/lib/grocery-sections";
@@ -130,29 +130,6 @@ export async function suggestMeals(dates: string[]): Promise<SuggestResult> {
     return { ok: true, days: updated };
   } catch (error) {
     console.error("Meal suggestions failed:", error);
-    return { ok: false };
-  }
-}
-
-/** Finds the ingredients (with offers) for a dish typed by hand. */
-export async function findMealIngredients(date: string): Promise<SuggestResult> {
-  try {
-    await requireUser();
-    const day = await readDay(isoDate.parse(date));
-    if (!day.dish.trim()) return { ok: true, days: [] };
-
-    await refreshOffers();
-    const [members, offers] = await Promise.all([
-      db.select().from(familyMembers).orderBy(asc(familyMembers.sortOrder)),
-      getOffers(),
-    ]);
-    const found = await findIngredients({ day, people: toPeople(members), offers });
-    // The dish may have been changed while Claude was working: keep only a matching result.
-    const current = await readDay(day.date);
-    if (current.dish !== day.dish) return { ok: true, days: [current] };
-    return { ok: true, days: [await writeDay({ ...current, ...found })] };
-  } catch (error) {
-    console.error("Finding ingredients failed:", error);
     return { ok: false };
   }
 }

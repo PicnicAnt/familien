@@ -97,6 +97,127 @@ const STARS = [
   [4, 210], [86, 230], [36, 250], [14, 300], [70, 280], [94, 320],
 ] as const;
 
+/** A fixed pseudo-random sequence (0–1), so server and browser draw the same stars. */
+function seeded(seed: number) {
+  let value = seed;
+  return () => {
+    value = (value * 16807) % 2147483647;
+    return value / 2147483647;
+  };
+}
+
+const NIGHT_STARS = (() => {
+  const random = seeded(42);
+  return Array.from({ length: 90 }, () => {
+    const size = random();
+    // Rounded, so the server's and the browser's styles are the same text (no hydration mismatch).
+    const round = (value: number) => Math.round(value * 100) / 100;
+    return {
+      left: round(random() * 100),
+      // Denser near the top, thinning out down the screen.
+      top: round(Math.pow(random(), 1.6) * 75),
+      size: size > 0.92 ? 3 : size > 0.6 ? 2 : 1.5,
+      duration: round(2 + random() * 4),
+      delay: round(-random() * 6),
+      warm: random() > 0.85,
+    };
+  });
+})();
+
+/**
+ * The night after 22: a deep sky full of twinkling stars, a glowing moon, a slow aurora
+ * and now and then a shooting star. Clouds hide most of it; rain and snow all but the stars.
+ */
+function NightSky({ clear, wet, known }: { clear: boolean; wet: boolean; known: boolean }) {
+  const stars = clear ? NIGHT_STARS : NIGHT_STARS.slice(0, wet ? 12 : 30);
+  return (
+    <>
+      {clear && known && (
+        <>
+          <span
+            className="sky-anim absolute -top-10 -left-1/4 h-64 w-[150%] rounded-[50%] opacity-30 blur-3xl"
+            style={{
+              background: "linear-gradient(90deg, transparent, #7ee0c3 30%, #6bb8ff 55%, #c9baff 75%, transparent)",
+              animationName: "sky-aurora",
+              animationDuration: "22s",
+              animationTimingFunction: "ease-in-out",
+              animationDirection: "alternate",
+            }}
+          />
+          <span
+            className="sky-anim absolute top-16 -left-1/3 h-40 w-[140%] rounded-[50%] opacity-20 blur-3xl"
+            style={{
+              background: "linear-gradient(90deg, transparent, #c9baff 25%, #7ee0c3 60%, transparent)",
+              animationName: "sky-aurora",
+              animationDuration: "30s",
+              animationTimingFunction: "ease-in-out",
+              animationDirection: "alternate-reverse",
+            }}
+          />
+        </>
+      )}
+      {stars.map((star, index) => (
+        <span
+          key={index}
+          className="sky-anim absolute rounded-full"
+          style={{
+            left: `${star.left}%`,
+            top: `${star.top}%`,
+            width: star.size,
+            height: star.size,
+            background: star.warm ? "#ffe8b0" : "#ffffff",
+            boxShadow: star.size >= 3 ? "0 0 6px 1px rgba(255,255,255,0.6)" : undefined,
+            animationName: "sky-twinkle",
+            animationDuration: `${star.duration}s`,
+            animationTimingFunction: "ease-in-out",
+            animationDelay: `${star.delay}s`,
+          }}
+        />
+      ))}
+      {clear && known && (
+        <>
+          <span
+            className="sky-anim absolute top-[12%] left-[8%] h-px w-24 rounded-full opacity-0"
+            style={{
+              background: "linear-gradient(90deg, transparent, #fff)",
+              animationName: "sky-shoot",
+              animationDuration: "11s",
+              animationDelay: "3s",
+            }}
+          />
+          <span
+            className="sky-anim absolute top-[28%] left-[40%] h-px w-20 rounded-full opacity-0"
+            style={{
+              background: "linear-gradient(90deg, transparent, #fff)",
+              animationName: "sky-shoot",
+              animationDuration: "17s",
+              animationDelay: "9s",
+            }}
+          />
+        </>
+      )}
+      {known && !wet && (
+        <span
+          className="sky-anim absolute size-16 rounded-full"
+          style={{
+            left: "calc(100% - 100px)",
+            top: 96,
+            background: "radial-gradient(circle at 35% 35%, #fffaf0 0%, #fff1c9 55%, #f3dc9c 100%)",
+            boxShadow: "0 0 50px 18px rgba(255, 236, 180, 0.22), 0 0 120px 50px rgba(201, 186, 255, 0.12)",
+            animationName: "sky-glow",
+            animationDuration: "7s",
+            animationTimingFunction: "ease-in-out",
+          }}
+        >
+          <span className="absolute top-[30%] left-[52%] size-3 rounded-full bg-[#e8d39a] opacity-60" />
+          <span className="absolute top-[58%] left-[28%] size-2 rounded-full bg-[#e8d39a] opacity-50" />
+          <span className="absolute top-[64%] left-[62%] size-1.5 rounded-full bg-[#e8d39a] opacity-50" />
+        </span>
+      )}
+    </>
+  );
+}
+
 /** The animated sky behind every page: gradient, sun or moon, stars, clouds, rain or snow. */
 export function SkyBackground() {
   const { phase, weather } = useSky();
@@ -108,7 +229,8 @@ export function SkyBackground() {
   const clear = kind === "clear";
   const wet = kind === "rain" || kind === "snow";
 
-  const starCount = phase === "night" ? (clear ? STARS.length : 5) : phase === "evening" && clear ? 6 : 0;
+  // The night has its own, fuller sky (NightSky).
+  const starCount = phase === "evening" && clear ? 6 : 0;
   const cloudCount = !known ? 0 : clear ? (phase === "day" ? 1 : 0) : 3;
 
   return (
@@ -133,17 +255,7 @@ export function SkyBackground() {
           }}
         />
       ))}
-      {known && phase === "night" && !wet && (
-        <svg
-          className="sky-anim absolute"
-          style={{ left: "calc(100% - 90px)", top: 104, animationName: "sky-glow", animationDuration: "6s", animationTimingFunction: "ease-in-out" }}
-          width="64"
-          height="64"
-          viewBox="0 0 64 64"
-        >
-          <path d="M40 8 a26 26 0 1 0 18 40 a20 20 0 1 1 -18 -40z" fill="#ffe08a" />
-        </svg>
-      )}
+      {phase === "night" && <NightSky clear={clear} wet={wet} known={known} />}
       {known && sky.sun && !wet && (
         <span
           className="sky-anim absolute size-14 rounded-full"

@@ -87,6 +87,17 @@ h2 {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.07); }
 }
+@keyframes sky-aurora {
+  0% { transform: translateX(-6%) scaleY(0.8) rotate(-4deg); }
+  100% { transform: translateX(6%) scaleY(1.15) rotate(3deg); }
+}
+/* A shooting star: a quick streak early in each cycle, then nothing until the next. */
+@keyframes sky-shoot {
+  0% { opacity: 0; transform: rotate(25deg) translateX(0); }
+  2% { opacity: 1; }
+  7% { opacity: 0; transform: rotate(25deg) translateX(260px); }
+  100% { opacity: 0; transform: rotate(25deg) translateX(260px); }
+}
 .sky-anim {
   animation-timing-function: linear;
   animation-iteration-count: infinite;

@@ -45,7 +45,7 @@ export const SKIES: Record<SkyPhase, Sky> = {
     sun: { left: "calc(100% - 84px)", top: 176, color: "#ff8a6b", glow: "rgba(255,120,100,0.35)" },
     cloud: "#4c3466",
   },
-  night: { top: "#0d1830", mid: "#0d1830", base: "#0d1830", sun: null, cloud: "#26365a" },
+  night: { top: "#1a1d4e", mid: "#111a3d", base: "#0d1830", sun: null, cloud: "#26365a" },
 };
 
 /** WMO weather codes (as used by Open-Meteo) to what the sky shows. */

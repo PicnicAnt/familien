@@ -17,7 +17,6 @@ import { strings } from "@/lib/strings";
 import {
   addIngredientsToShoppingList,
   clearMealDay,
-  findMealIngredients,
   findMealRecipe,
   saveMealDay,
   suggestMeals,
@@ -180,25 +179,6 @@ export function MealPlanner({
     });
   }
 
-  const [finding, setFinding] = useState<string | null>(null);
-
-  function findIngredients(date: string) {
-    setFinding(date);
-    void run([date], async () => {
-      try {
-        await flushHome([date]);
-        const result = await findMealIngredients(date);
-        if (!result.ok) {
-          setMessage(strings.meals.findIngredientsError);
-          return null;
-        }
-        findRecipes(result.days);
-        return result.days;
-      } finally {
-        setFinding(null);
-      }
-    });
-  }
 
   const emptyDates = days
     .filter((day) => !day.dish && day.cookingTime !== "none")
@@ -257,11 +237,9 @@ export function MealPlanner({
               onChange={(patch) => update(day.date, patch)}
               onAbsentChange={(ids) => setAbsent(day.date, ids)}
               onSuggest={() => suggest([day.date])}
-              isFinding={finding === day.date}
               recipeSearch={recipeSearch.get(day.date) ?? null}
               onFindRecipe={() => findRecipes([day])}
               onAnotherRecipe={() => findRecipes([day], true)}
-              onFindIngredients={() => findIngredients(day.date)}
               onClear={() => void run([day.date], async () => [await clearMealDay(day.date)])}
               onAddToList={(names) =>
                 void run([day.date], async () => [
@@ -323,11 +301,9 @@ function DayCard({
   onChange,
   onAbsentChange,
   onSuggest,
-  isFinding,
   recipeSearch,
   onFindRecipe,
   onAnotherRecipe,
-  onFindIngredients,
   onClear,
   onAddToList,
 }: {
@@ -341,11 +317,9 @@ function DayCard({
   onChange: (patch: Parameters<typeof saveMealDay>[1]) => void;
   onAbsentChange: (absentMemberIds: string[]) => void;
   onSuggest: () => void;
-  isFinding: boolean;
   recipeSearch: RecipeSearch | null;
   onFindRecipe: () => void;
   onAnotherRecipe: () => void;
-  onFindIngredients: () => void;
   onClear: () => void;
   onAddToList: (names: string[]) => void;
 }) {
@@ -435,12 +409,6 @@ function DayCard({
             <p className="animate-pulse text-sm text-stone-500">{strings.meals.suggesting}</p>
           )}
 
-          {isFinding && (
-            <p className="animate-pulse text-sm text-stone-500" role="status">
-              {strings.meals.findingIngredients}
-            </p>
-          )}
-
 
           {day.ingredients.length > 0 && (
             <IngredientList
@@ -463,17 +431,6 @@ function DayCard({
           )}
 
           <div className="flex flex-wrap items-center gap-1.5">
-            {day.dish && day.ingredients.length === 0 && (
-              <button
-                type="button"
-                onClick={onFindIngredients}
-                disabled={isBusy}
-                className="ai-border relative flex items-center gap-1.5 rounded-lg bg-stone-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
-              >
-                <SparkleIcon className={isFinding ? "animate-pulse" : ""} />
-                {strings.meals.findIngredients}
-              </button>
-            )}
             {/* The time decides what is suggested, so the two sit together. */}
             <div className="flex items-stretch rounded-lg ring-1 ring-stone-300">
               <button
