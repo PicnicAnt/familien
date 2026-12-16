@@ -520,7 +520,7 @@ function RecipeLine({
         rel="noopener noreferrer"
         title={recipe.title}
         aria-label={`${recipe.title}, ${site} ${t.opensInNewTab}`}
-        className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium ring-1 bg-night/60 text-stone-800 ring-[rgba(255,255,255,0.12)] hover:ring-lilac/60"
+        className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium bg-night/60 text-stone-800 hover:bg-stone-100"
       >
         <BookIcon />
         {site}
@@ -546,7 +546,7 @@ function RecipeLine({
         onClick={onFind}
         disabled={disabled}
         title={search === "notFound" ? t.noRecipe : undefined}
-        className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium ring-1 text-stone-600 ring-[rgba(255,255,255,0.12)] hover:text-stone-900 hover:ring-lilac/60 disabled:opacity-50"
+        className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-stone-600 hover:bg-stone-100 hover:text-stone-900 disabled:opacity-50"
       >
         <BookIcon ai />
         {search === "notFound" ? t.findRecipeAgain : t.findRecipe}
