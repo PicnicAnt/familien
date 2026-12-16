@@ -622,8 +622,8 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
       )}
 
       {type === "wishlist" && (
-        // A little tighter on phones, so the four buttons fit on one line (Pixel 10: 412 px).
-        <div className="flex flex-wrap items-center justify-end gap-1 max-sm:[&_button]:gap-1.5 max-sm:[&_button]:px-2.5">
+        // On phones the buttons share the full width on one line (made for Pixel 10, 412 px).
+        <div className="flex flex-wrap items-center justify-end gap-1 max-sm:[&>button]:flex-1 max-sm:[&>button]:justify-center max-sm:[&_button]:gap-1.5 max-sm:[&_button]:px-2.5">
           <WishPhotoButton
             listId={listId}
             onAdded={(fresh) => {
