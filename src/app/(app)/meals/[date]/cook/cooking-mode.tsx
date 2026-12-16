@@ -130,6 +130,18 @@ export function CookingMode({
       ? saved.steps.filter((step) => step !== index)
       : [...saved.steps, index];
     writeTicks(key, { ...saved, steps: next });
+    // Ticked off: always bring the next step to the middle of the screen, with focus on it.
+    if (!saved.steps.includes(index)) {
+      const upcoming = steps.findIndex((_, step) => !next.includes(step));
+      if (upcoming !== -1) {
+        requestAnimationFrame(() => {
+          const item = document.getElementById(`cook-step-${upcoming}`);
+          const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+          item?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+          item?.querySelector("button")?.focus({ preventScroll: true });
+        });
+      }
+    }
   }
 
   function toggleIngredient(name: string) {
@@ -237,7 +249,7 @@ export function CookingMode({
                       const done = doneSteps.has(index);
                       const current = index === nextStep;
                       return (
-                        <li key={index}>
+                        <li key={index} id={`cook-step-${index}`}>
                           <button
                             type="button"
                             role="checkbox"
