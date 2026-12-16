@@ -883,7 +883,7 @@ function ItemRow({
   });
   return (
     // Wishes: the icons line up with the wish's first line (the link has a line of its own).
-    <div className={`flex min-h-12 gap-1 pr-2 pl-1 ${noCheckbox ? "items-start" : "items-center"}`}>
+    <div className={`flex min-h-12 gap-1 pr-2 pl-1 ${noCheckbox ? "items-start py-1" : "items-center"}`}>
       {handle ??
         (timesTicked > 0 ? (
           <span

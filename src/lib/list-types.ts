@@ -53,8 +53,9 @@ export const MIN_SHOP_RATING = 3.5;
  * or null if it isn't one.
  */
 export function parseLink(raw: string): string | null {
-  const value = raw.trim();
-  if (!value || value.length > MAX_LINK_LENGTH) return null;
+  // Pasted text around a link ("Se her: https://…") is fine: the link is taken out of it.
+  const value = (/https?:\/\/\S+/i.exec(raw)?.[0] ?? raw).trim();
+  if (!value || /\s/.test(value) || value.length > MAX_LINK_LENGTH) return null;
   const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(value) ? value : `https://${value}`;
   try {
     const url = new URL(withScheme);
