@@ -134,6 +134,13 @@
       "when": 1797431782195,
       "tag": "0018_wish_link_rating",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797431792193,
+      "tag": "0019_ai_cancellations",
+      "breakpoints": true
     }
   ]
 }

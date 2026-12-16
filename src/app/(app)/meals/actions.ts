@@ -14,6 +14,7 @@ import { COOKING_TIMES, PLAN_DAYS, type MealDayDto, type MealIngredient } from "
 import { getMealDay, getMealPlan, getRecentDishes, toDto } from "@/lib/meals";
 import { getOffers, refreshOffers } from "@/lib/offers";
 import { requireUser } from "@/lib/session";
+import { aiToken, wasCancelled } from "@/lib/ai-work";
 
 const { familyMembers, mealPlanDays } = schema;
 
@@ -98,10 +99,12 @@ export type SuggestResult = { ok: true; days: MealDayDto[] } | { ok: false };
  * Suggests dinners for the given days (Claude Opus, a few seconds to a minute).
  * Days with cooking time "none" are skipped. Returns the updated days.
  */
-export async function suggestMeals(dates: string[]): Promise<SuggestResult> {
+/** `token`: lets the app stop the work (cancelAiWork); then nothing is saved. */
+export async function suggestMeals(dates: string[], token?: string): Promise<SuggestResult> {
   try {
     await requireUser();
     const wanted = z.array(isoDate).min(1).max(14).parse(dates);
+    const workToken = aiToken.parse(token);
     const today = todayIso();
     const plan = await getMealPlan(today, PLAN_DAYS);
     const days = plan.filter((day) => wanted.includes(day.date) && day.cookingTime !== "none");
@@ -121,6 +124,7 @@ export async function suggestMeals(dates: string[]): Promise<SuggestResult> {
 
     const rejectedDishes = days.map((day) => day.dish).filter(Boolean);
     const suggestions = await suggestDinners({ days, people, offers, otherDishes, rejectedDishes });
+    if (await wasCancelled(workToken)) return { ok: true, days: [] };
     const updated: MealDayDto[] = [];
     for (const suggestion of suggestions) {
       const day = days.find((entry) => entry.date === suggestion.date);
@@ -138,9 +142,10 @@ export async function suggestMeals(dates: string[]): Promise<SuggestResult> {
  * Searches the web for a recipe for the day's dish and replaces the ingredients with the
  * recipe's own (with amounts and offers). ok with an unchanged day means none was found.
  */
-export async function findMealRecipe(date: string, another = false): Promise<SuggestResult> {
+export async function findMealRecipe(date: string, another = false, token?: string): Promise<SuggestResult> {
   try {
     await requireUser();
+    const workToken = aiToken.parse(token);
     const day = await readDay(isoDate.parse(date));
     if (!day.dish.trim()) return { ok: true, days: [day] };
     await refreshOffers();
@@ -149,7 +154,7 @@ export async function findMealRecipe(date: string, another = false): Promise<Sug
     const found = await findRecipe(day, await getOffers(), exclude);
     // The dish may have been changed while searching: keep only a matching result.
     const current = await readDay(day.date);
-    if (!found || current.dish !== day.dish) return { ok: true, days: [current] };
+    if (!found || current.dish !== day.dish || (await wasCancelled(workToken))) return { ok: true, days: [current] };
     return {
       ok: true,
       days: [

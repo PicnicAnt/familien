@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useMemo, useRef, useState } from "react";
 import { categoryKey } from "@/lib/grocery-sections";
 import { MAX_ITEM_LENGTH } from "@/lib/list-types";
 import { addDaysIso, formatShortDate, formatStamp, formatWeekday, todayIso } from "@/lib/dates";
@@ -87,7 +87,23 @@ export function OfferBrowser({
   const [day, setDay] = useState<string>(today);
   const [catalog, setCatalog] = useState<string>(ALL);
   const [shown, setShown] = useState(PAGE_SIZE);
-  const [isRefreshing, startRefresh] = useTransition();
+  // "Hent igen": a tap while fetching stops waiting for it. The fetch itself still finishes
+  // on the server; it only replaces offers with fresh ones, so nothing needs undoing.
+  const [isRefreshing, setRefreshing] = useState(false);
+  const refreshRun = useRef(0);
+  async function refresh() {
+    const run = ++refreshRun.current;
+    setRefreshing(true);
+    try {
+      await refreshAllOffers();
+    } finally {
+      if (refreshRun.current === run) setRefreshing(false);
+    }
+  }
+  function stopRefresh() {
+    refreshRun.current++;
+    setRefreshing(false);
+  }
 
   const days = useMemo(() => {
     const last = offers.reduce((max, offer) => {
@@ -257,8 +273,8 @@ export function OfferBrowser({
           {newest ? strings.stores.updated(formatStamp(newest)) : strings.stores.neverFetched}
           <button
             type="button"
-            onClick={() => startRefresh(() => refreshAllOffers())}
-            disabled={isRefreshing}
+            onClick={() => (isRefreshing ? stopRefresh() : void refresh())}
+            aria-label={isRefreshing ? `${strings.stores.refreshing} ${strings.ai.stopHint}` : undefined}
             className={`relative flex items-center gap-1.5 rounded-lg px-2 py-1 font-medium text-stone-600 hover:bg-stone-200 disabled:opacity-60 ${
               isRefreshing ? "ai-busy" : ""
             }`}

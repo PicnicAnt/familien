@@ -18,12 +18,15 @@ export function OfferStorePicker({
   recommendation,
   failed,
   onChange,
+  onStop,
 }: {
   chosen: string[];
   /** Null while offers are looked up. */
   recommendation: Recommendation | null;
   failed: boolean;
   onChange: (stores: string[]) => void;
+  /** Tapped while offers are looked up. */
+  onStop: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -75,10 +78,14 @@ export function OfferStorePicker({
     <div ref={root} className="relative">
       <button
         type="button"
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => (loading ? onStop() : setOpen((value) => !value))}
         aria-expanded={open}
         aria-controls={menuId}
-        aria-label={`${t.offerStoresLabel}: ${loading || failed ? label : chosen.map(storeName).join(", ")}`}
+        aria-label={
+          loading
+            ? `${t.findingOffers} ${strings.ai.stopHint}`
+            : `${t.offerStoresLabel}: ${failed ? label : chosen.map(storeName).join(", ")}`
+        }
         className={`relative flex max-w-64 items-center gap-2 rounded-lg bg-amber-100 px-3 py-2 text-sm font-medium text-amber-900 ${
           // The rainbow edge spins while Claude matches the offers.
           loading ? "ai-busy" : ""

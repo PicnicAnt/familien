@@ -24,6 +24,7 @@ import { getOfferMatches } from "@/lib/offer-matching";
 import { findWishShop } from "@/lib/wish-shop-finder";
 import type { MatchedOffer } from "@/lib/stores";
 import { requireUser } from "@/lib/session";
+import { aiToken, wasCancelled } from "@/lib/ai-work";
 
 const { listItemHistory, listItemTicks, todoItems, todoLists } = schema;
 
@@ -254,8 +255,10 @@ export type AutoSortResult = { ok: true; items: ListItemDto[] } | { ok: false };
  * Orders the open items of a shopping list by store section (produce first, household last).
  * Items in the same section keep their current order. Sections come from Claude, cached per text.
  */
-export async function autoSortItems(listId: string): Promise<AutoSortResult> {
+/** `token`: lets the app stop the work (cancelAiWork); then the order is left as it was. */
+export async function autoSortItems(listId: string, token?: string): Promise<AutoSortResult> {
   try {
+    const workToken = aiToken.parse(token);
     const items = await withList(listId, async (list) => {
       if (!(await isShoppingList(list))) throw new Error("Auto-sort is only for shopping lists");
 
@@ -274,6 +277,7 @@ export async function autoSortItems(listId: string): Promise<AutoSortResult> {
         })
         .sort((a, b) => a.rank - b.rank || a.position - b.position);
 
+      if (await wasCancelled(workToken)) return;
       await writeOrder(list, ordered.map((item) => item.id));
       await writeTextAndEmojis(list, ordered);
     });

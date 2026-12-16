@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useSky } from "@/components/sky";
+import { cancelAiWork } from "@/lib/ai-cancel";
 import { Avatar } from "@/components/avatar";
 import { addDaysIso, formatWeekday } from "@/lib/dates";
 import type { DayEvent } from "@/lib/day-events";
@@ -77,12 +79,36 @@ export function MealPlanner({
       return next;
     });
 
+  /**
+   * The token of the AI work running per day ("suggest:<date>", "recipe:<date>"). Tapping a
+   * busy AI button stops it: the token is dropped (its answer is then ignored) and the
+   * server is told not to save (cancelAiWork).
+   */
+  const workTokens = useRef(new Map<string, string>());
+  const isCurrent = (key: string, token: string) => workTokens.current.get(key) === token;
+
+  function stopWork(keys: string[]) {
+    const tokens = new Set(keys.map((key) => workTokens.current.get(key)).filter((token) => token !== undefined));
+    for (const key of keys) workTokens.current.delete(key);
+    for (const token of tokens) cancelAiWork(token);
+  }
+
+  function stopRecipe(date: string) {
+    stopWork([`recipe:${date}`]);
+    setRecipeState(date, null);
+  }
+
   function findRecipes(fresh: MealDayDto[], another = false) {
     for (const day of fresh) {
       if (!day.dish || (!another && day.recipe && day.recipe.steps.length > 0)) continue;
+      const key = `recipe:${day.date}`;
+      const token = crypto.randomUUID();
+      workTokens.current.set(key, token);
       setRecipeState(day.date, "searching");
-      void findMealRecipe(day.date, another)
+      void findMealRecipe(day.date, another, token)
         .then((result) => {
+          if (!isCurrent(key, token)) return;
+          workTokens.current.delete(key);
           // A failed search (e.g. the AI service is unavailable) is not the same as no recipe.
           if (!result.ok) setMessage(strings.meals.recipeError);
           const found = result.ok ? result.days[0] : undefined;
@@ -95,6 +121,8 @@ export function MealPlanner({
           }
         })
         .catch(() => {
+          if (!isCurrent(key, token)) return;
+          workTokens.current.delete(key);
           setMessage(strings.meals.recipeError);
           setRecipeState(day.date, another ? "noOther" : "notFound");
         });
@@ -166,16 +194,27 @@ export function MealPlanner({
   /** Days Claude is suggesting a dish for: their suggest button spins. */
   const [suggesting, setSuggesting] = useState<Set<string>>(new Set());
 
+  function stopSuggest(dates: string[]) {
+    stopWork(dates.map((date) => `suggest:${date}`));
+    setSuggesting((current) => new Set([...current].filter((date) => !dates.includes(date))));
+    setBusyDates(dates, false);
+  }
+
   function suggest(dates: string[]) {
     if (dates.length === 0) {
       setMessage(strings.meals.nothingToSuggest);
       return;
     }
+    const token = crypto.randomUUID();
+    for (const date of dates) workTokens.current.set(`suggest:${date}`, token);
     setSuggesting((current) => new Set([...current, ...dates]));
     void run(dates, async () => {
       try {
         await flushHome(dates);
-        const result = await suggestMeals(dates);
+        const result = await suggestMeals(dates, token);
+        // Stopped meanwhile: the answer is not shown (nor saved on the server).
+        if (!dates.some((date) => isCurrent(`suggest:${date}`, token))) return null;
+        for (const date of dates) if (isCurrent(`suggest:${date}`, token)) workTokens.current.delete(`suggest:${date}`);
         if (!result.ok) {
           setMessage(strings.meals.suggestError);
           return null;
@@ -192,17 +231,22 @@ export function MealPlanner({
   const emptyDates = days
     .filter((day) => !day.dish && day.cookingTime !== "none")
     .map((day) => day.date);
-  const isSuggestingAll = emptyDates.length > 0 && emptyDates.every((date) => busy.has(date));
+  const isSuggestingAll = emptyDates.length > 0 && emptyDates.every((date) => suggesting.has(date));
+  const { phase } = useSky();
+  const dayText = phase === "day" ? { color: "#10203f" } : undefined;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
-          onClick={() => suggest(emptyDates)}
-          disabled={busy.size > 0}
+          onClick={() => (isSuggestingAll ? stopSuggest([...suggesting]) : suggest(emptyDates))}
+          disabled={busy.size > 0 && !isSuggestingAll}
           aria-busy={isSuggestingAll}
-          className={`relative flex items-center gap-2 rounded-xl bg-night/60 px-4 py-3 font-medium text-stone-900 ring-1 ring-[rgba(255,255,255,0.12)] backdrop-blur-md hover:bg-night/80 disabled:opacity-50 ${
+          aria-label={isSuggestingAll ? `${strings.meals.suggestEmpty}, ${strings.ai.stopHint}` : undefined}
+          // Dark text on the light day sky; otherwise the theme's light text.
+          style={dayText}
+          className={`relative flex items-center gap-2 rounded-xl px-4 py-3 font-medium text-stone-900 hover:bg-[rgba(255,255,255,0.12)] disabled:opacity-50 ${
             isSuggestingAll ? "ai-busy" : ""
           }`}
         >
@@ -216,6 +260,7 @@ export function MealPlanner({
           type="button"
           onClick={toggleOffers}
           aria-pressed={showOffers}
+          style={showOffers ? undefined : dayText}
           className={`ml-auto flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${
             showOffers ? "bg-amber-100 text-amber-900" : "text-stone-600 hover:bg-stone-200"
           }`}
@@ -249,6 +294,8 @@ export function MealPlanner({
               onChange={(patch) => update(day.date, patch)}
               onAbsentChange={(ids) => setAbsent(day.date, ids)}
               onSuggest={() => suggest([day.date])}
+              onStopSuggest={() => stopSuggest([day.date])}
+              onStopRecipe={() => stopRecipe(day.date)}
               recipeSearch={recipeSearch.get(day.date) ?? null}
               onFindRecipe={() => findRecipes([day])}
               onAnotherRecipe={() => findRecipes([day], true)}
@@ -314,6 +361,8 @@ function DayCard({
   onChange,
   onAbsentChange,
   onSuggest,
+  onStopSuggest,
+  onStopRecipe,
   recipeSearch,
   onFindRecipe,
   onAnotherRecipe,
@@ -331,6 +380,8 @@ function DayCard({
   onChange: (patch: Parameters<typeof saveMealDay>[1]) => void;
   onAbsentChange: (absentMemberIds: string[]) => void;
   onSuggest: () => void;
+  onStopSuggest: () => void;
+  onStopRecipe: () => void;
   recipeSearch: RecipeSearch | null;
   onFindRecipe: () => void;
   onAnotherRecipe: () => void;
@@ -408,6 +459,7 @@ function DayCard({
                   search={recipeSearch}
                   disabled={isBusy}
                   onFind={onFindRecipe}
+                  onStop={onStopRecipe}
                 />
                 </div>
               )}
@@ -441,6 +493,7 @@ function DayCard({
               search={recipeSearch}
               onFetch={onFindRecipe}
               onAnother={onAnotherRecipe}
+              onStop={onStopRecipe}
             />
           )}
 
@@ -449,8 +502,9 @@ function DayCard({
             <div className="flex items-stretch rounded-lg ring-1 ring-stone-300">
               <button
                 type="button"
-                onClick={onSuggest}
-                disabled={anyBusy || homeCount === 0}
+                onClick={isSuggesting ? onStopSuggest : onSuggest}
+                disabled={(anyBusy && !isSuggesting) || homeCount === 0}
+                aria-label={isSuggesting ? `${day.dish ? strings.meals.newSuggestion : strings.meals.suggestOne}, ${strings.ai.stopHint}` : undefined}
                 className={`relative flex items-center gap-1.5 rounded-l-lg px-2 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50 ${
                   isSuggesting ? "ai-busy" : ""
                 }`}
@@ -503,12 +557,14 @@ function RecipeLine({
   search,
   disabled,
   onFind,
+  onStop,
 }: {
   recipe: MealDayDto["recipe"];
   dish: string;
   search: RecipeSearch | null;
   disabled: boolean;
   onFind: () => void;
+  onStop: () => void;
 }) {
   const t = strings.meals;
   if (recipe) {
@@ -529,14 +585,15 @@ function RecipeLine({
   }
   if (search === "searching") {
     return (
-      <span
-        role="status"
-        aria-label={t.findingRecipe}
+      <button
+        type="button"
+        onClick={onStop}
+        aria-label={`${t.findingRecipe}, ${strings.ai.stopHint}`}
         className="ai-busy relative flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-stone-500"
       >
         <BookIcon ai />
         {t.findingRecipeShort}
-      </span>
+      </button>
     );
   }
   return (
@@ -767,12 +824,14 @@ function RecipeSteps({
   search,
   onFetch,
   onAnother,
+  onStop,
 }: {
   recipe: MealRecipe;
   disabled: boolean;
   search: RecipeSearch | null;
   onFetch: () => void;
   onAnother: () => void;
+  onStop: () => void;
 }) {
   const searching = search === "searching";
   return (
@@ -796,8 +855,9 @@ function RecipeSteps({
           <span>{strings.meals.recipeNoSteps}</span>
           <button
             type="button"
-            onClick={onFetch}
-            disabled={disabled || searching}
+            onClick={searching ? onStop : onFetch}
+            disabled={disabled && !searching}
+            aria-label={searching ? `${strings.meals.findingRecipeShort} ${strings.ai.stopHint}` : undefined}
             className={`relative flex items-center gap-1.5 rounded-lg px-2 py-1 font-medium text-stone-800 disabled:opacity-50 ${searching ? "ai-busy" : ""}`}
           >
             <SparkleIcon />
@@ -817,8 +877,9 @@ function RecipeSteps({
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <button
           type="button"
-          onClick={onAnother}
-          disabled={disabled || searching}
+          onClick={searching ? onStop : onAnother}
+          disabled={disabled && !searching}
+          aria-label={searching ? `${strings.meals.findingRecipeShort} ${strings.ai.stopHint}` : undefined}
           className={`relative flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-stone-700 ring-1 ring-stone-300 hover:bg-stone-100 disabled:opacity-50 ${
             searching ? "ai-busy" : ""
           }`}

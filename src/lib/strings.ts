@@ -197,6 +197,10 @@ export const strings = {
     snow: "Sne",
   },
 
+  ai: {
+    /** Added to a busy AI button's name: tapping it stops the work. */
+    stopHint: "arbejder, tryk for at stoppe",
+  },
   calendar: {
     title: "Kalender",
     today: "I dag",

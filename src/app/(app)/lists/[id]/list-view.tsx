@@ -37,6 +37,7 @@ import { recommendStores, type Recommendation } from "@/lib/store-recommendation
 import { formatKroner, offerDetail, storeName, type MatchedOffer } from "@/lib/stores";
 import { StoreIcon } from "@/components/store-icon";
 import { OfferStorePicker } from "./offer-store-picker";
+import { cancelAiWork } from "@/lib/ai-cancel";
 import {
   MAX_ITEM_LENGTH,
   newId,
@@ -367,14 +368,26 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
   }
 
   /** Asks the server to order open items by store section (uses Claude for unknown items). */
+  /** The running sort's token: tapping the busy button drops it (and the server doesn't save). */
+  const sortToken = useRef<string | null>(null);
+
+  function stopSort() {
+    if (sortToken.current) cancelAiWork(sortToken.current);
+    sortToken.current = null;
+    setIsSorting(false);
+  }
+
   async function autoSort() {
     setError(null);
     setIsSorting(true);
+    const token = crypto.randomUUID();
+    sortToken.current = token;
     versionRef.current++;
     pendingRef.current++;
     try {
-      const result = await autoSortItems(listId);
+      const result = await autoSortItems(listId, token);
       pendingRef.current--;
+      if (sortToken.current !== token) return;
       if (!result.ok) {
         setError(strings.lists.autoSortError);
       } else if (pendingRef.current === 0 && !isBusy()) {
@@ -382,9 +395,12 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
       }
     } catch {
       pendingRef.current--;
-      setError(strings.lists.autoSortError);
+      if (sortToken.current === token) setError(strings.lists.autoSortError);
     } finally {
-      setIsSorting(false);
+      if (sortToken.current === token) {
+        sortToken.current = null;
+        setIsSorting(false);
+      }
     }
   }
 
@@ -535,14 +551,16 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
               recommendation={recommendation}
               failed={offersFailed}
               onChange={setOfferStores}
+              // Stopping the lookup turns offers off again.
+              onStop={() => setOfferStores(null)}
             />
           )}
           {openItems.length >= 2 && (
             <button
               type="button"
-              onClick={autoSort}
-              disabled={isSorting}
+              onClick={isSorting ? stopSort : autoSort}
               aria-busy={isSorting}
+              aria-label={isSorting ? `${strings.lists.autoSorting} ${strings.ai.stopHint}` : undefined}
               className={`relative flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-200 disabled:opacity-60 ${
                 isSorting ? "ai-busy" : ""
               }`}

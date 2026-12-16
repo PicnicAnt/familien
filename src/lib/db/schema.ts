@@ -217,6 +217,16 @@ export const mealPlanDays = pgTable("meal_plan_days", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * AI work that was stopped from the app (a tap on its busy button). The work itself can't be
+ * stopped once it runs, so it checks here before saving anything. Rows are kept a day.
+ */
+export const aiCancellations = pgTable("ai_cancellations", {
+  /** The token the app sent along with the work. */
+  token: text("token").primaryKey(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type AllowedUser = typeof allowedUsers.$inferSelect;
 export type FamilyMember = typeof familyMembers.$inferSelect;
 export type TodoList = typeof todoLists.$inferSelect;
