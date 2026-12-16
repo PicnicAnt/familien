@@ -89,7 +89,9 @@ export async function findWishShop(wish: string, exclude: string | null): Promis
   const searched = new Set<string>();
   const fetched = new Map<string, string>();
 
-  for (let attempt = 0; attempt <= MAX_CONTINUATIONS; attempt++) {
+  // A chosen page that turns out to be gone is sent back once, for another page or shop.
+  let deadLinksReported = 0;
+  for (let attempt = 0; attempt <= MAX_CONTINUATIONS + 1; attempt++) {
     const response = await getClaude().beta.messages.parse({
       model: MODEL,
       max_tokens: 16000,
@@ -199,6 +201,20 @@ export async function findWishShop(wish: string, exclude: string | null): Promis
       comparisonPage.toLowerCase().includes(shopName(shop));
     if (chosen.price !== null && !priceOk) console.warn("Wish shop: price not confirmed, left out", log);
 
+    // Search results can be old: a product page that is gone (404, or sent on to the front page) is no use.
+    if (await pageIsGone(url)) {
+      console.warn("Wish shop: the shop's page is gone", log);
+      if (deadLinksReported++ > 0) return null;
+      messages.push(
+        { role: "assistant", content: response.content },
+        {
+          role: "user",
+          content: `Siden ${url} findes ikke længere (404). Find varen på en anden side i butikken, eller tag den næste butik, og svar igen.`,
+        },
+      );
+      continue;
+    }
+
     return {
       url,
       rating: Math.round(rating * 10) / 10,
@@ -208,6 +224,25 @@ export async function findWishShop(wish: string, exclude: string | null): Promis
     };
   }
   return null;
+}
+
+/**
+ * Whether a shop's product page is gone: it answers 404 or 410, or sends us on to the front
+ * page. Anything else (also a shop that blocks us, or no answer in time) counts as there.
+ */
+async function pageIsGone(url: string): Promise<boolean> {
+  try {
+    const response = await fetch(url, {
+      redirect: "follow",
+      signal: AbortSignal.timeout(6000),
+      headers: { "user-agent": "Mozilla/5.0 (compatible; Familien/1.0)", accept: "text/html" },
+    });
+    void response.body?.cancel();
+    if (response.status === 404 || response.status === 410) return true;
+    return response.redirected && new URL(response.url).pathname.replace(/\/+$/, "") === "";
+  } catch {
+    return false;
+  }
 }
 
 /** Whether a fetched page on the same shop links to this URL (e.g. a series page listing the product). */
