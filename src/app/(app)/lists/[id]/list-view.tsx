@@ -57,6 +57,7 @@ import {
   reorderItems,
   setItemDone,
   setItemLink,
+  findWishLink,
   updateItemText,
 } from "../actions";
 import { WishLink, WishLinkEditor } from "@/components/wish-link";
@@ -256,7 +257,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
               existing.id === match.id ? { ...existing, isDone: false, sortOrder: next++ } : existing,
             );
           } else {
-            result.push({ ...item, emoji: emojiOf(item.text), isDone: false, sortOrder: next++ });
+            result.push({ ...item, emoji: emojiOf(item.text), isDone: false, sortOrder: next++, linkRating: null, linkReviews: null });
           }
         }
         return sortItems(result);
@@ -340,9 +341,18 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
 
   function changeLink(item: ListItemDto, link: string | null) {
     void mutate(
-      (current) => current.map((existing) => (existing.id === item.id ? { ...existing, link } : existing)),
+      (current) => current.map((existing) => (existing.id === item.id ? { ...existing, link, linkRating: null, linkReviews: null } : existing)),
       () => setItemLink(listId, item.id, link),
     );
+  }
+
+  /** "Find side": the server picks a shop and returns the list with the new link. */
+  async function findLink(item: ListItemDto): Promise<"ok" | "none" | "error"> {
+    const result = await findWishLink(listId, item.id);
+    if (!result.ok) return result.reason;
+    if (pendingRef.current === 0 && !isBusy()) setItems(result.items);
+    else await refetch();
+    return "ok";
   }
 
   function rename(item: ListItemDto, text: string) {
@@ -593,6 +603,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
                         onStartEdit={() => startEditing(item.id)}
                         onSaveEdit={(text) => rename(item, text)}
                         onSaveLink={type === "wishlist" ? (link) => changeLink(item, link) : undefined}
+                        onFindLink={type === "wishlist" ? () => findLink(item) : undefined}
                         onCancelEdit={() => startEditing(null)}
                       />
                     )}
@@ -759,6 +770,7 @@ function ItemRow({
   onSaveEdit,
   onCancelEdit,
   onSaveLink,
+  onFindLink,
 }: {
   item: ListItemDto;
   offers?: MatchedOffer[];
@@ -777,6 +789,7 @@ function ItemRow({
   onCancelEdit?: () => void;
   /** Wish lists: the wish's link can be changed. */
   onSaveLink?: (link: string | null) => void;
+  onFindLink?: () => Promise<"ok" | "none" | "error">;
 }) {
   return (
     <div className="flex min-h-12 items-center gap-1 pr-2 pl-1">
@@ -848,12 +861,19 @@ function ItemRow({
             )}
           </button>
           {reservation && <ReservationTag reservation={reservation} />}
-          {onSaveLink ? (
-            <WishLinkEditor link={item.link} itemText={item.text} onSave={onSaveLink} />
+          {onSaveLink && onFindLink ? (
+            <WishLinkEditor
+              link={item.link}
+              rating={item.linkRating}
+              reviews={item.linkReviews}
+              itemText={item.text}
+              onSave={onSaveLink}
+              onFind={onFindLink}
+            />
           ) : (
             item.link && (
               <div className="-mt-1 pb-2">
-                <WishLink link={item.link} />
+                <WishLink link={item.link} rating={item.linkRating} reviews={item.linkReviews} />
               </div>
             )
           )}

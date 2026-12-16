@@ -102,7 +102,7 @@ export function SharedListView({
                 </div>
                 {item.link && (
                   <div className="mt-1 pl-9">
-                    <WishLink link={item.link} />
+                    <WishLink link={item.link} rating={item.linkRating} reviews={item.linkReviews} />
                   </div>
                 )}
                 {isWishlist && reservingId === item.id && !item.reserved && (

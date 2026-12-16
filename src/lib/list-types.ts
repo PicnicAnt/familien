@@ -11,6 +11,9 @@ export type ListItemDto = {
   sortOrder: number;
   /** Wish lists: where it can be bought. */
   link: string | null;
+  /** The shop's TrustScore and Trustpilot page, when "Find side" chose the link. */
+  linkRating: number | null;
+  linkReviews: string | null;
 };
 
 /**
@@ -35,6 +38,8 @@ export const MAX_ITEM_LENGTH = 200;
 export const MAX_LIST_NAME_LENGTH = 60;
 export const MAX_RESERVER_NAME_LENGTH = 40;
 export const MAX_LINK_LENGTH = 500;
+/** "Find side" only picks shops with at least this TrustScore on Trustpilot. */
+export const MIN_SHOP_RATING = 3.5;
 
 /**
  * An http(s) link from what was typed ("saxo.com/bog" gets https://), normalised,
