@@ -3,8 +3,10 @@ import { cacheLife } from "next/cache";
 import { Suspense } from "react";
 import { signOut } from "@/auth";
 import { NavFrame, NavLinks } from "@/components/nav-links";
+import { Family, Grass } from "@/components/meadow";
 import { SkyBackground, SkyProvider } from "@/components/sky";
 import { TIME_ZONE } from "@/lib/dates";
+import { getFamilyMembers } from "@/lib/family";
 import { phaseForHour } from "@/lib/sky";
 import { getListLinks } from "@/lib/lists";
 import { requireUser } from "@/lib/session";
@@ -36,6 +38,10 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <SkyProvider initialPhase={await skyPhase()}>
       <SkyBackground />
+      <Grass />
+      <Suspense>
+        <Meadow />
+      </Suspense>
       <div className="flex min-h-screen flex-col">
         {/* Transparent over the sky; on iPhone it also clears the status bar. */}
         <header className="pt-[env(safe-area-inset-top)]">
@@ -62,7 +68,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-4 pb-28 sm:pb-10">{children}</main>
+        <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-4">{children}</main>
+        {/* Free room under every page: scrolled to the bottom, the family on the grass shows. */}
+        <div aria-hidden className="h-[calc(190px+max(env(safe-area-inset-bottom),0.5rem))] shrink-0 sm:h-40" />
 
         <Suspense fallback={<NavFrame variant="bottom" />}>
           <Menu variant="bottom" />
@@ -79,6 +87,16 @@ async function Menu({ variant }: { variant: "top" | "bottom" }) {
     <NavLinks
       variant={variant}
       lists={lists.map((list) => ({ id: list.id, name: list.name, icon: list.icon }))}
+    />
+  );
+}
+
+async function Meadow() {
+  await requireUser();
+  const members = await getFamilyMembers();
+  return (
+    <Family
+      members={members.map((member) => ({ id: member.id, name: member.name, color: member.color, role: member.role }))}
     />
   );
 }
