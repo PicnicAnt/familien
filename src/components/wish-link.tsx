@@ -197,7 +197,7 @@ export function useWishLinkEditor({
 
   if (!onSave || !onFind) return { findButton: null, linkButton: null, body: null };
 
-  // Right of the text without a link; with one, just left of the link on its line.
+  // Right of the text without a link; with one, under the find button, on the link's line.
   const linkIcon = (size: string) => (
     <button
       type="button"
@@ -213,7 +213,7 @@ export function useWishLinkEditor({
   );
   const linkButton = link ? null : linkIcon("size-10");
 
-  const findButton = (
+  const findOnly = (
     <button
       type="button"
       onClick={isFinding ? stopFinding : find}
@@ -229,6 +229,14 @@ export function useWishLinkEditor({
         <path d="M12.5 12.5L17 17" />
       </svg>
     </button>
+  );
+  const findButton = link ? (
+    <div className="flex shrink-0 flex-col">
+      {findOnly}
+      <div className="-mt-1 flex min-h-7 items-center">{linkIcon("h-7 w-10")}</div>
+    </div>
+  ) : (
+    findOnly
   );
 
   if (isEditing) {
@@ -265,12 +273,9 @@ export function useWishLinkEditor({
 
   const body =
     link || findMessage ? (
-      <div className="-mt-1 -ml-1.5 flex flex-wrap items-center gap-1 pb-2">
+      <div className="-mt-1 flex min-h-7 flex-wrap items-center gap-1.5 pb-2">
         {link && (
-          <>
-            {linkIcon("size-7")}
-            <WishLink link={link} rating={rating} reviews={reviews} priceOre={priceOre} priceSource={priceSource} />
-          </>
+          <WishLink link={link} rating={rating} reviews={reviews} priceOre={priceOre} priceSource={priceSource} />
         )}
         {findMessage && (
           <p role="alert" className="w-full text-xs text-amber-900">
