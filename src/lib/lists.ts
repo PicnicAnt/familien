@@ -99,6 +99,8 @@ export async function queryListItems(listId: string): Promise<ListItemDto[]> {
       link: todoItems.link,
       linkRating: todoItems.linkRating,
       linkReviews: todoItems.linkReviews,
+      linkPriceOre: todoItems.linkPriceOre,
+      linkPriceSource: todoItems.linkPriceSource,
     })
     .from(todoItems)
     .where(eq(todoItems.listId, listId))

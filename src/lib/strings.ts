@@ -259,6 +259,7 @@ export const strings = {
     findingShop: "Finder side…",
     findShopFor: (text: string) => `Find en side, hvor ${text} kan købes`,
     findShopNone: "Fandt ingen butik med mindst 3,5 stjerner på Trustpilot. Prøv igen, eller tilføj et link selv.",
+    linkPrice: (price: string, site: string) => `${price} hos butikken: billigst blandt butikker med mindst 3,5 stjerner, ifølge ${site}`,
     findShopError: "Kunne ikke finde en side lige nu. Prøv igen senere.",
     trustpilotRating: (rating: string) => `Trustpilot: ${rating} ud af 5 stjerner`,
     takePhoto: "Tag billede",

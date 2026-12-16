@@ -141,6 +141,13 @@
       "when": 1797431792193,
       "tag": "0019_ai_cancellations",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797432879639,
+      "tag": "0020_wish_link_price",
+      "breakpoints": true
     }
   ]
 }

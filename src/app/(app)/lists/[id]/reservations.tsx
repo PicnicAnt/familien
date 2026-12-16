@@ -47,7 +47,7 @@ export function useReservations(listId: string) {
         onClick={toggle}
         disabled={isPending}
         aria-pressed={reservations !== null}
-        className="rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-200 disabled:opacity-60"
+        className="sky-chip rounded-lg px-3 py-2 text-sm font-medium disabled:opacity-60"
       >
         {reservations ? strings.lists.hideReservations : strings.lists.showReservations}
       </button>

@@ -10,10 +10,15 @@ export function WishLink({
   link,
   rating = null,
   reviews = null,
+  priceOre = null,
+  priceSource = null,
 }: {
   link: string;
   rating?: number | null;
   reviews?: string | null;
+  /** The price at the shop (øre), and the price comparison page it was the cheapest on. */
+  priceOre?: number | null;
+  priceSource?: string | null;
 }) {
   const domain = linkDomain(link);
   return (
@@ -34,8 +39,39 @@ export function WishLink({
         </svg>
         <span className="truncate">{domain}</span>
       </a>
+      {priceOre !== null && <LinkPrice priceOre={priceOre} source={priceSource} />}
       {rating !== null && <StarRating rating={rating} reviews={reviews} />}
     </span>
+  );
+}
+
+/** "969 kr" / "299,95 kr". */
+function formatPrice(ore: number): string {
+  const kroner = ore / 100;
+  const decimals = ore % 100 === 0 ? 0 : 2;
+  return `${kroner.toLocaleString("da-DK", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })} kr`;
+}
+
+/** "Prisjagt" / "PriceRunner" for the price comparison page. */
+function comparisonName(source: string | null): string {
+  if (!source) return "";
+  const domain = linkDomain(source);
+  if (domain.includes("prisjagt")) return "Prisjagt";
+  if (domain.includes("pricerunner")) return "PriceRunner";
+  return domain;
+}
+
+/** The shop's price, linking to the price comparison it was the cheapest good shop on. */
+function LinkPrice({ priceOre, source }: { priceOre: number; source: string | null }) {
+  const price = formatPrice(priceOre);
+  const label = strings.lists.linkPrice(price, comparisonName(source));
+  const className = "text-xs font-semibold text-stone-700 tabular-nums";
+  return source ? (
+    <a href={source} target="_blank" rel="noopener noreferrer" aria-label={label} title={label} className={`${className} hover:underline`}>
+      {price}
+    </a>
+  ) : (
+    <span className={className}>{price}</span>
   );
 }
 
@@ -100,6 +136,8 @@ export function WishLinkEditor({
   link,
   rating,
   reviews,
+  priceOre,
+  priceSource,
   itemText,
   onSave,
   onFind,
@@ -107,6 +145,8 @@ export function WishLinkEditor({
   link: string | null;
   rating: number | null;
   reviews: string | null;
+  priceOre: number | null;
+  priceSource: string | null;
   itemText: string;
   onSave: (link: string | null) => void;
   /** "Find side": Claude looks for a shop with good Trustpilot reviews. `token` lets it be stopped. */
@@ -192,7 +232,9 @@ export function WishLinkEditor({
 
   return (
     <div className="-mt-1 flex flex-wrap items-center gap-2 pb-2">
-      {link && <WishLink link={link} rating={rating} reviews={reviews} />}
+      {link && (
+        <WishLink link={link} rating={rating} reviews={reviews} priceOre={priceOre} priceSource={priceSource} />
+      )}
       <button
         type="button"
         onClick={isFinding ? stopFinding : find}

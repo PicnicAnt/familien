@@ -84,7 +84,7 @@ export async function setItemLink(listId: string, itemId: string, link: string |
     await db
       .update(todoItems)
       // A link set by hand has no rating: it may be another shop.
-      .set({ link: value, linkRating: null, linkReviews: null })
+      .set({ link: value, linkRating: null, linkReviews: null, linkPriceOre: null, linkPriceSource: null })
       .where(and(eq(todoItems.id, id), eq(todoItems.listId, list)));
   });
 }
@@ -92,8 +92,9 @@ export async function setItemLink(listId: string, itemId: string, link: string |
 export type FindWishLinkResult = { ok: true; items: ListItemDto[] } | { ok: false; reason: "none" | "error" | "stopped" };
 
 /**
- * "Find side": Claude searches the web for a shop that sells the wish and has at least
- * MIN_SHOP_RATING on Trustpilot, and sets it as the wish's link with the rating. A wish that
+ * "Find side": Claude looks the wish up on a price comparison (Prisjagt/PriceRunner) and picks
+ * the cheapest shop with at least MIN_SHOP_RATING on Trustpilot, and sets it as the wish's link
+ * with the rating and price. A wish that
  * already has a link gets one from another shop. `token` lets the app stop it (cancelAiWork):
  * then the link is left as it was.
  */
@@ -120,7 +121,13 @@ export async function findWishLink(listId: string, itemId: string, token?: strin
       }
       await db
         .update(todoItems)
-        .set({ link: shop.url, linkRating: shop.rating, linkReviews: shop.reviewsUrl })
+        .set({
+          link: shop.url,
+          linkRating: shop.rating,
+          linkReviews: shop.reviewsUrl,
+          linkPriceOre: shop.priceOre,
+          linkPriceSource: shop.priceSource,
+        })
         .where(and(eq(todoItems.id, id), eq(todoItems.listId, list)));
     });
     return outcome === "found" ? { ok: true, items } : { ok: false, reason: outcome };

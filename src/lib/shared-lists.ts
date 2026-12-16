@@ -39,6 +39,8 @@ export async function getSharedList(token: string) {
       link: todoItems.link,
       linkRating: todoItems.linkRating,
       linkReviews: todoItems.linkReviews,
+      linkPriceOre: todoItems.linkPriceOre,
+      linkPriceSource: todoItems.linkPriceSource,
       reservedBy: todoItems.reservedBy,
       reservedGuest: todoItems.reservedGuest,
     })
@@ -59,6 +61,8 @@ export type PublicItem = {
   /** The shop's TrustScore and Trustpilot page, when "Find side" chose the link. */
   linkRating: number | null;
   linkReviews: string | null;
+  linkPriceOre: number | null;
+  linkPriceSource: string | null;
   reserved: boolean;
   /** The name this visitor reserved it under; null if someone else did, or nobody. */
   myReservation: string | null;
@@ -77,6 +81,8 @@ export function toPublicItems(
     link: item.link,
     linkRating: item.linkRating,
     linkReviews: item.linkReviews,
+    linkPriceOre: item.linkPriceOre,
+    linkPriceSource: item.linkPriceSource,
     reserved: item.reservedBy !== null,
     myReservation: guestHash !== null && item.reservedGuest === guestHash ? item.reservedBy : null,
   }));

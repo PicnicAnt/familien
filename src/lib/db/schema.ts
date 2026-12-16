@@ -82,6 +82,10 @@ export const todoItems = pgTable(
     linkRating: real("link_rating"),
     /** The shop's Trustpilot page the rating was read from. */
     linkReviews: text("link_reviews"),
+    /** The price at that shop, in øre, from the price comparison "Find side" used (Prisjagt/PriceRunner). */
+    linkPriceOre: integer("link_price_ore"),
+    /** The price comparison page the price was read from. */
+    linkPriceSource: text("link_price_source"),
     /** Wish lists: reserved by a visitor of the shared link, under this name. */
     reservedBy: text("reserved_by"),
     reservedAt: timestamp("reserved_at", { withTimezone: true }),

@@ -10,33 +10,52 @@ const MODEL = "claude-opus-5-5";
 const MAX_CONTINUATIONS = 3;
 
 const ShopSchema = z.object({
-  /** The product page, copied exactly from a search result or fetched page, or null. */
+  /** The shop's own product page, copied exactly from a search result or fetched page, or null. */
   url: z.string().nullable(),
-  /** The shop's Trustpilot page, e.g. https://dk.trustpilot.com/review/saxo.com, or null. */
+  /** The shop's Trustpilot page, e.g. https://www.trustpilot.com/review/www.saxo.com, or null. */
   trustpilotUrl: z.string().nullable(),
   /** The shop's TrustScore read from that page, e.g. 4.3, or null. */
   rating: z.number().nullable(),
+  /** The price comparison page (Prisjagt or PriceRunner) the price was read from, or null. */
+  comparisonUrl: z.string().nullable(),
+  /** The shop's price there in kroner, e.g. 969 or 299.95, or null. */
+  price: z.number().nullable(),
 });
 
-const SYSTEM_PROMPT = `Du finder en webshop, hvor et ønske fra en dansk families ønskeseddel kan købes, og tjekker butikkens anmeldelser på Trustpilot.
+const MIN = MIN_SHOP_RATING.toLocaleString("da-DK");
 
-1. Søg efter varen med web_search. Foretræk danske webshops, der sender til Danmark, og priser i kroner.
-   Vælg en side med selve varen (en produktside), ikke en søgeside, en kategoriside, en prissammenligning eller en markedsplads med mange sælgere.
-2. Slå butikken op på Trustpilot: søg efter "<butikkens domæne> trustpilot" med web_search, og hent butikkens Trustpilot-side (fx https://www.trustpilot.com/review/www.saxo.com) fra søgeresultatet med web_fetch. web_fetch kan kun hente adresser, der har stået i et søgeresultat. Læs butikkens TrustScore på siden (fx "rated … with 4.4 / 5").
-3. Vælg kun en butik med en TrustScore på mindst ${MIN_SHOP_RATING.toLocaleString("da-DK")}. Har butikken en lavere score, ingen Trustpilot-side, eller kan siden ikke hentes, så find varen i en anden butik og tjek den.
+const SYSTEM_PROMPT = `Du finder den billigste webshop, hvor et ønske fra en dansk families ønskeseddel kan købes, blandt butikker med gode anmeldelser på Trustpilot.
+
+1. Find varen på en dansk prissammenligning: søg efter "<varen> prisjagt" med web_search (eller "<varen> pricerunner"), og hent varens produktside med web_fetch, fx https://prisjagt.dk/product.php?p=… eller https://www.pricerunner.dk/pl/…. web_fetch kan kun hente adresser, der har stået i et søgeresultat. Tjek, at det er den samme vare (samme model, udgave og størrelse). Siden viser butikkerne med deres priser, fx "Proshop, LEGO City 60337 Eksprestog, 969 kr.".
+2. Gå butikkerne igennem fra den billigste: søg efter "<butikkens domæne> trustpilot" med web_search, og hent butikkens Trustpilot-side (fx https://www.trustpilot.com/review/www.proshop.dk) med web_fetch. Læs TrustScore (fx "rated … with 4.4 / 5"). Vælg den billigste butik med en TrustScore på mindst ${MIN}. Spring markedspladser med mange sælgere over.
+3. Find butikkens egen side med varen: søg efter "<butikkens navn> <varens navn>" med web_search, og brug adressen på butikkens eget domæne. Brug aldrig prissammenligningens "Til butik"-links eller andre videresendelser.
+4. Findes varen ikke på en prissammenligning, så find den i en dansk webshop med web_search som en produktside, tjek butikken på Trustpilot på samme måde, og svar med comparisonUrl og price null.
 
 Svar:
-- url: produktsidens adresse, kopieret nøjagtigt fra søgeresultatet eller den hentede side. Find aldrig selv på en adresse. null, hvis du ikke fandt varen i en butik med mindst ${MIN_SHOP_RATING.toLocaleString("da-DK")} stjerner.
+- url: adressen på butikkens egen produktside, kopieret nøjagtigt fra søgeresultatet eller den hentede side. Find aldrig selv på en adresse. null, hvis du ikke fandt varen i en butik med mindst ${MIN} stjerner.
 - trustpilotUrl: adressen på butikkens Trustpilot-side, som du hentede.
-- rating: butikkens TrustScore fra Trustpilot-siden, som tal (fx 4.3).`;
+- rating: butikkens TrustScore fra Trustpilot-siden, som tal (fx 4.3).
+- comparisonUrl: prissammenligningens side for varen, som du hentede, eller null.
+- price: butikkens pris på den side i kroner, som tal (fx 969 eller 299.95), eller null.`;
 
-export type ShopFind = { url: string; rating: number; reviewsUrl: string };
+export type ShopFind = {
+  url: string;
+  rating: number;
+  reviewsUrl: string;
+  /** The price at that shop in øre, and the price comparison page it is from, when known. */
+  priceOre: number | null;
+  priceSource: string | null;
+};
 
 /**
- * Searches the web for a shop that sells a wish, rated at least MIN_SHOP_RATING on Trustpilot.
- * Only accepted when the product URL came from the search results or a fetched page, the
- * shop's Trustpilot page was actually fetched and is for that shop, and the rating read from
- * it (by us, when the page shows it) is high enough. Returns null if nothing fitting was found.
+ * Looks a wish up on a price comparison (Prisjagt, or PriceRunner when its page can be read)
+ * and returns the cheapest shop rated at least MIN_SHOP_RATING on Trustpilot, with a link to
+ * the shop's own product page. Without a price comparison page, any such shop (no price).
+ *
+ * Checked here, not taken on trust: the product URL came from the search results or a fetched
+ * page; the shop's Trustpilot page was fetched, is for that shop, and its score (read by us)
+ * is high enough; the price is only kept when the price comparison page was fetched and shows
+ * it. Returns null if nothing fitting was found.
  */
 export async function findWishShop(wish: string, exclude: string | null): Promise<ShopFind | null> {
   const request = [
@@ -62,10 +81,10 @@ export async function findWishShop(wish: string, exclude: string | null): Promis
         {
           type: "web_search_20260318",
           name: "web_search",
-          max_uses: 5,
+          max_uses: 8,
           user_location: { type: "approximate", country: "DK" },
         },
-        { type: "web_fetch_20260318", name: "web_fetch", max_uses: 5, max_content_tokens: 8000 },
+        { type: "web_fetch_20260318", name: "web_fetch", max_uses: 6, max_content_tokens: 12000 },
       ],
       system: SYSTEM_PROMPT,
       messages,
@@ -88,8 +107,13 @@ export async function findWishShop(wish: string, exclude: string | null): Promis
 
     const url = parseLink(chosen.url);
     const key = url && comparable(url);
-    if (!url || !key || !(searched.has(key) || fetched.has(key))) {
+    if (!url || !key || !(searched.has(key) || fetched.has(key) || linkedFromShopPage(url, fetched))) {
       console.warn("Wish shop: URL not from the results", log);
+      return null;
+    }
+    const shop = shopDomain(url);
+    if (COMPARISON_SITES.test(shop)) {
+      console.warn("Wish shop: link is the price comparison, not the shop", log);
       return null;
     }
     if (exclude && linkDomain(exclude) === linkDomain(url)) return null;
@@ -98,7 +122,6 @@ export async function findWishShop(wish: string, exclude: string | null): Promis
     const reviewsKey = comparable(chosen.trustpilotUrl);
     const reviewsPage = reviewsKey ? fetched.get(reviewsKey) : undefined;
     const reviewed = reviewsKey ? trustpilotDomain(reviewsKey) : null;
-    const shop = shopDomain(url);
     if (!reviewsKey || reviewsPage === undefined || !reviewed || (shop !== reviewed && !shop.endsWith(`.${reviewed}`))) {
       console.warn("Wish shop: Trustpilot page not fetched or for another shop", log);
       return null;
@@ -110,10 +133,61 @@ export async function findWishShop(wish: string, exclude: string | null): Promis
       console.warn("Wish shop: rating too low or unknown", { ...log, rating });
       return null;
     }
+
+    // The price only counts if the fetched price comparison page shows it, with the shop's name.
+    const comparisonKey = chosen.comparisonUrl ? comparable(chosen.comparisonUrl) : null;
+    const comparisonPage = comparisonKey ? fetched.get(comparisonKey) : undefined;
+    const priceOk =
+      chosen.price !== null &&
+      chosen.price > 0 &&
+      comparisonKey !== null &&
+      comparisonPage !== undefined &&
+      COMPARISON_SITES.test(new URL(comparisonKey).hostname) &&
+      showsPrice(comparisonPage, chosen.price) &&
+      comparisonPage.toLowerCase().includes(shopName(shop));
+    if (chosen.price !== null && !priceOk) console.warn("Wish shop: price not confirmed, left out", log);
+
     const reviews = new URL(chosen.trustpilotUrl.trim());
-    return { url, rating: Math.round(rating * 10) / 10, reviewsUrl: `${reviews.origin}${reviews.pathname}` };
+    return {
+      url,
+      rating: Math.round(rating * 10) / 10,
+      reviewsUrl: `${reviews.origin}${reviews.pathname}`,
+      priceOre: priceOk ? Math.round(chosen.price! * 100) : null,
+      priceSource: priceOk ? chosen.comparisonUrl!.trim() : null,
+    };
   }
   return null;
+}
+
+/** Whether a fetched page on the same shop links to this URL (e.g. a series page listing the product). */
+function linkedFromShopPage(url: string, fetched: Map<string, string>): boolean {
+  const target = new URL(url);
+  const host = target.hostname.replace(/^www\./, "");
+  if (target.pathname.length < 5) return false;
+  for (const [pageUrl, text] of fetched) {
+    if (new URL(pageUrl).hostname.replace(/^www\./, "") === host && text.includes(target.pathname)) return true;
+  }
+  return false;
+}
+
+/** Danish price comparison sites "Find side" reads prices from. */
+const COMPARISON_SITES = /(^|\.)(prisjagt\.dk|pricerunner\.dk|pricerunner\.com)$/i;
+
+/** "proshop" for proshop.dk: how a price comparison names the shop. */
+const shopName = (domain: string) => domain.split(".").slice(-2)[0].toLowerCase();
+
+/** Whether the page shows this price in kroner: "969 kr.", "1.022 kr", "299,95 kr", "969,-". */
+function showsPrice(page: string, kroner: number): boolean {
+  const text = page.replace(/\u00a0/g, " ");
+  const whole = Number.isInteger(kroner);
+  const forms = new Set([
+    kroner.toLocaleString("da-DK", { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 }),
+    kroner.toLocaleString("da-DK", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+    kroner.toLocaleString("da-DK", { useGrouping: false, minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 }),
+  ]);
+  return [...forms].some((form) =>
+    new RegExp(`(^|[^\\d.,])${form.replace(/[.,]/g, (c) => "\\" + c)}\\s*(kr|,-|DKK)`, "i").test(text),
+  );
 }
 
 /** Remembers the URLs the web search returned and the text of the pages that were fetched. */

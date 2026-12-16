@@ -262,7 +262,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
               existing.id === match.id ? { ...existing, isDone: false, sortOrder: next++ } : existing,
             );
           } else {
-            result.push({ ...item, emoji: emojiOf(item.text), isDone: false, sortOrder: next++, linkRating: null, linkReviews: null });
+            result.push({ ...item, emoji: emojiOf(item.text), isDone: false, sortOrder: next++, linkRating: null, linkReviews: null, linkPriceOre: null, linkPriceSource: null });
           }
         }
         return sortItems(result);
@@ -346,7 +346,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
 
   function changeLink(item: ListItemDto, link: string | null) {
     void mutate(
-      (current) => current.map((existing) => (existing.id === item.id ? { ...existing, link, linkRating: null, linkReviews: null } : existing)),
+      (current) => current.map((existing) => (existing.id === item.id ? { ...existing, link, linkRating: null, linkReviews: null, linkPriceOre: null, linkPriceSource: null } : existing)),
       () => setItemLink(listId, item.id, link),
     );
   }
@@ -536,7 +536,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
             <button
               type="button"
               onClick={() => setOfferStores("auto")}
-              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-200"
+              className="sky-chip flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium"
             >
               {/* Rainbow (AI) only the first time: then Claude matches the offers; after that they are known. */}
               <svg
@@ -565,7 +565,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
               onClick={isSorting ? stopSort : autoSort}
               aria-busy={isSorting}
               aria-label={isSorting ? `${strings.lists.autoSorting} ${strings.ai.stopHint}` : undefined}
-              className={`relative flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-200 disabled:opacity-60 ${
+              className={`sky-chip relative flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium disabled:opacity-60 ${
                 isSorting ? "ai-busy" : ""
               }`}
             >
@@ -900,6 +900,8 @@ function ItemRow({
               link={item.link}
               rating={item.linkRating}
               reviews={item.linkReviews}
+              priceOre={item.linkPriceOre}
+              priceSource={item.linkPriceSource}
               itemText={item.text}
               onSave={onSaveLink}
               onFind={onFindLink}
@@ -907,7 +909,13 @@ function ItemRow({
           ) : (
             item.link && (
               <div className="-mt-1 pb-2">
-                <WishLink link={item.link} rating={item.linkRating} reviews={item.linkReviews} />
+                <WishLink
+                  link={item.link}
+                  rating={item.linkRating}
+                  reviews={item.linkReviews}
+                  priceOre={item.linkPriceOre}
+                  priceSource={item.linkPriceSource}
+                />
               </div>
             )
           )}

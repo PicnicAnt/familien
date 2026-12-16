@@ -14,6 +14,9 @@ export type ListItemDto = {
   /** The shop's TrustScore and Trustpilot page, when "Find side" chose the link. */
   linkRating: number | null;
   linkReviews: string | null;
+  /** The price at that shop (øre) and the price comparison page it is from, when "Find side" found one. */
+  linkPriceOre: number | null;
+  linkPriceSource: string | null;
 };
 
 /**
