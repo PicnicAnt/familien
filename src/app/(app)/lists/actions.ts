@@ -21,7 +21,6 @@ import {
 import { insertItems, isShoppingList, knownEmojis, nextSortOrder } from "@/lib/list-mutations";
 import { listExists, queryListItems } from "@/lib/lists";
 import { getOfferMatches } from "@/lib/offer-matching";
-import { findWishShop } from "@/lib/wish-shop-finder";
 import type { MatchedOffer } from "@/lib/stores";
 import { requireUser } from "@/lib/session";
 
@@ -82,48 +81,12 @@ export async function setItemLink(listId: string, itemId: string, link: string |
     if ((await listTypeOf(list)) !== "wishlist") throw new Error("Links are only for wish lists");
     await db
       .update(todoItems)
-      // A link set by hand has no rating: it may be another shop.
-      .set({ link: value, linkRating: null, linkReviews: null })
+      .set({ link: value })
       .where(and(eq(todoItems.id, id), eq(todoItems.listId, list)));
   });
 }
 
 async function listTypeOf(listId: string) {
-export type FindWishLinkResult = { ok: true; items: ListItemDto[] } | { ok: false; reason: "none" | "error" };
-
-/**
- * "Find side": Claude searches the web for a shop that sells the wish and has at least
- * MIN_SHOP_RATING on Trustpilot, and sets it as the wish's link with the rating. A wish that
- * already has a link gets one from another shop.
- */
-export async function findWishLink(listId: string, itemId: string): Promise<FindWishLinkResult> {
-  try {
-    const id = uuid.parse(itemId);
-    let found = true;
-    const items = await withList(listId, async (list) => {
-      if ((await listTypeOf(list)) !== "wishlist") throw new Error("Find side is only for wish lists");
-      const [item] = await db
-        .select({ text: todoItems.text, link: todoItems.link })
-        .from(todoItems)
-        .where(and(eq(todoItems.id, id), eq(todoItems.listId, list)));
-      if (!item) throw new Error("Item not found");
-      const shop = await findWishShop(item.text, item.link);
-      if (!shop) {
-        found = false;
-        return;
-      }
-      await db
-        .update(todoItems)
-        .set({ link: shop.url, linkRating: shop.rating, linkReviews: shop.reviewsUrl })
-        .where(and(eq(todoItems.id, id), eq(todoItems.listId, list)));
-    });
-    return found ? { ok: true, items } : { ok: false, reason: "none" };
-  } catch (error) {
-    console.error("Find side failed:", error);
-    return { ok: false, reason: "error" };
-  }
-}
-
   const [row] = await db.select({ type: todoLists.type }).from(todoLists).where(eq(todoLists.id, listId));
   return row?.type;
 }

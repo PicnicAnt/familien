@@ -127,13 +127,6 @@
       "when": 1797431116481,
       "tag": "0017_wish_links",
       "breakpoints": true
-    },
-    {
-      "idx": 18,
-      "version": "7",
-      "when": 1797431782195,
-      "tag": "0018_wish_link_rating",
-      "breakpoints": true
     }
   ]
 }
