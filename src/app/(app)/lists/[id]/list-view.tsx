@@ -466,7 +466,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
         }`}
       >
         <svg aria-hidden viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-2" strokeLinecap="round" strokeLinejoin="round">
-          {on ? <path d="m4.5 10.5 3.5 3.5 7.5-8" /> : <path d="M4 6h12M4 10h12M4 14h12" />}
+          {on ? <path d="m4.5 10.5 3.5 3.5 7.5-8" /> : <path d="M6 4v12M3 13l3 3 3-3M14 16V4M11 7l3-3 3 3" />}
         </svg>
         {on ? strings.lists.reorderDone : strings.lists.reorder}
       </button>
@@ -598,8 +598,9 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
                   isSorting ? "ai-busy" : ""
                 }`}
               >
-                <svg aria-hidden viewBox="0 0 20 20" className="ai-icon size-4 fill-none stroke-current stroke-2">
-                  <path d="M6 4v12M3 13l3 3 3-3M14 16V4M11 7l3-3 3 3" />
+                {/* The AI stars, as on Madplan's suggest buttons. */}
+                <svg aria-hidden viewBox="0 0 20 20" className="ai-icon size-4 fill-current">
+                  <path d="M10 2l1.8 4.7L16.5 8.5l-4.7 1.8L10 15l-1.8-4.7L3.5 8.5l4.7-1.8zM15.5 13l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" />
                 </svg>
                 {isSorting ? strings.lists.autoSorting : strings.lists.autoSortShort}
               </button>
