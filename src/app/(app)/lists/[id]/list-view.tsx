@@ -354,12 +354,12 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
   }
 
   /** "Find side": the server picks a shop and returns the list with the new link. */
-  async function findLink(item: ListItemDto, token: string): Promise<"ok" | "none" | "error" | "stopped"> {
+  async function findLink(item: ListItemDto, token: string): Promise<"ok" | "vague" | "none" | "error" | "stopped"> {
     const result = await findWishLink(listId, item.id, token);
     if (!result.ok) return result.reason;
     if (pendingRef.current === 0 && !isBusy()) setItems(result.items);
     else await refetch();
-    return "ok";
+    return result.vague ? "vague" : "ok";
   }
 
   function rename(item: ListItemDto, text: string) {
@@ -869,7 +869,7 @@ function ItemRow({
   onCancelEdit?: () => void;
   /** Wish lists: the wish's link can be changed. */
   onSaveLink?: (link: string | null) => void;
-  onFindLink?: (token: string) => Promise<"ok" | "none" | "error" | "stopped">;
+  onFindLink?: (token: string) => Promise<"ok" | "vague" | "none" | "error" | "stopped">;
 }) {
   const wish = useWishLinkEditor({
     link: item.link,

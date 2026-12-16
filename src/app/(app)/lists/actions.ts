@@ -88,7 +88,10 @@ export async function setItemLink(listId: string, itemId: string, link: string |
   });
 }
 
-export type FindWishLinkResult = { ok: true; items: ListItemDto[] } | { ok: false; reason: "none" | "error" | "stopped" };
+/** `vague`: the wish fits several products, so the link is PriceRunner's search for it. */
+export type FindWishLinkResult =
+  | { ok: true; items: ListItemDto[]; vague: boolean }
+  | { ok: false; reason: "none" | "error" | "stopped" };
 
 /**
  * "Find side": Claude looks the wish up on PriceRunner and sets the wish's link to the cheapest
@@ -102,6 +105,7 @@ export async function findWishLink(listId: string, itemId: string, token?: strin
     const id = uuid.parse(itemId);
     const workToken = aiToken.parse(token);
     let outcome: "found" | "none" | "stopped" = "found";
+    let vague = false;
     const items = await withList(listId, async (list) => {
       if ((await listTypeOf(list)) !== "wishlist") throw new Error("Find side is only for wish lists");
       const [item] = await db
@@ -118,6 +122,7 @@ export async function findWishLink(listId: string, itemId: string, token?: strin
         outcome = "stopped";
         return;
       }
+      vague = isPriceRunnerSearch(shop.url);
       await db
         .update(todoItems)
         .set({
@@ -129,11 +134,16 @@ export async function findWishLink(listId: string, itemId: string, token?: strin
         })
         .where(and(eq(todoItems.id, id), eq(todoItems.listId, list)));
     });
-    return outcome === "found" ? { ok: true, items } : { ok: false, reason: outcome };
+    return outcome === "found" ? { ok: true, items, vague } : { ok: false, reason: outcome };
   } catch (error) {
     console.error("Find side failed:", error);
     return { ok: false, reason: "error" };
   }
+}
+
+function isPriceRunnerSearch(url: string) {
+  const { hostname, pathname } = new URL(url);
+  return /(^|\.)pricerunner\.dk$/.test(hostname) && pathname === "/results";
 }
 
 async function listTypeOf(listId: string) {

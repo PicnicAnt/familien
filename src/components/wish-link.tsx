@@ -138,7 +138,7 @@ export function useWishLinkEditor({
   itemText: string;
   onSave?: (link: string | null) => void;
   /** "Find side": Claude looks for a shop with good Trustpilot reviews. `token` lets it be stopped. */
-  onFind?: (token: string) => Promise<"ok" | "none" | "error" | "stopped">;
+  onFind?: (token: string) => Promise<"ok" | "vague" | "none" | "error" | "stopped">;
 }): { findButton: ReactNode; linkButton: ReactNode; body: ReactNode } {
   const [isEditing, setIsEditing] = useState(false);
   const [invalid, setInvalid] = useState(false);
@@ -163,15 +163,13 @@ export function useWishLinkEditor({
     if (findToken.current !== token) return;
     findToken.current = null;
     setIsFinding(false);
-    if (result === "none" || result === "error")
-      setFindMessage(
-        result === "none"
-          ? strings.lists.findShopNone
-          : strings.lists.findShopError,
-      );
+    if (result === "vague") setFindMessage(strings.lists.findShopVague);
+    else if (result === "none" || result === "error")
+      setFindMessage(result === "none" ? strings.lists.findShopNone : strings.lists.findShopError);
   }
 
   function save(raw: string) {
+    setFindMessage(null);
     if (!raw.trim()) {
       setIsEditing(false);
       if (link !== null) onSave?.(null);

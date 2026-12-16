@@ -310,6 +310,8 @@ export const strings = {
     findShopNone: "Fandt ingen butik med mindst 3,5 stjerner. Prøv igen, eller tilføj et link selv.",
     linkPrice: (price: string, site: string) => `${price} hos butikken: billigst blandt butikker med mindst 3,5 stjerner, ifølge ${site}`,
     findShopError: "Kunne ikke finde en side lige nu. Prøv igen senere.",
+    findShopVague:
+      "Ønsket passer på flere varer, så linket viser PriceRunners søgning. Skriv mærke, model eller størrelse, og tryk Find side igen for en bestemt butik.",
     shopRating: (source: string, rating: string) => `${source}: ${rating} ud af 5 stjerner`,
     takePhoto: "Scan",
     photoReading: "Læser billedet…",
