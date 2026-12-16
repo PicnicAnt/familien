@@ -61,7 +61,7 @@ import {
   findWishLink,
   updateItemText,
 } from "../actions";
-import { WishLink, WishLinkEditor } from "@/components/wish-link";
+import { WishLink, useWishLinkEditor } from "@/components/wish-link";
 import { ReservationTag, useReservations } from "./reservations";
 import { CopyShareLink } from "./list-share-settings";
 import { WishPhotoButton } from "./wish-photo-button";
@@ -717,7 +717,8 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
                 <li key={item.id}>
                   <ItemRow
                     item={item}
-                    timesTicked={ticksOf(item.text)}
+                    // Wishes are not bought again, so no count.
+                    timesTicked={type === "wishlist" ? 0 : ticksOf(item.text)}
                     reservation={reservationOf(item.id)}
                     isEditing={false}
                     onToggle={() => toggle(item)}
@@ -870,6 +871,16 @@ function ItemRow({
   onSaveLink?: (link: string | null) => void;
   onFindLink?: (token: string) => Promise<"ok" | "none" | "error" | "stopped">;
 }) {
+  const wish = useWishLinkEditor({
+    link: item.link,
+    rating: item.linkRating,
+    reviews: item.linkReviews,
+    priceOre: item.linkPriceOre,
+    priceSource: item.linkPriceSource,
+    itemText: item.text,
+    onSave: onSaveLink,
+    onFind: onFindLink,
+  });
   return (
     <div className="flex min-h-12 items-center gap-1 pr-2 pl-1">
       {handle ??
@@ -923,6 +934,9 @@ function ItemRow({
       </button>
       )}
 
+      {/* Wish lists: find a shop left of the text, the link button right of it. */}
+      {wish.findButton}
+
       {isEditing ? (
         <input
           autoFocus
@@ -938,7 +952,7 @@ function ItemRow({
           className="min-w-0 flex-1 rounded-lg border border-stone-300 px-2 py-1.5 text-base outline-none focus:border-stone-500"
         />
       ) : (
-        <div className={`min-w-0 flex-1 ${noCheckbox && !item.isDone ? "pl-2" : ""}`}>
+        <div className="min-w-0 flex-1">
           <button
             type="button"
             onClick={onStartEdit}
@@ -956,18 +970,7 @@ function ItemRow({
             )}
           </button>
           {reservation && <ReservationTag reservation={reservation} />}
-          {onSaveLink && onFindLink ? (
-            <WishLinkEditor
-              link={item.link}
-              rating={item.linkRating}
-              reviews={item.linkReviews}
-              priceOre={item.linkPriceOre}
-              priceSource={item.linkPriceSource}
-              itemText={item.text}
-              onSave={onSaveLink}
-              onFind={onFindLink}
-            />
-          ) : (
+          {wish.body ?? (
             item.link && (
               <div className="-mt-1 pb-2">
                 <WishLink
@@ -985,6 +988,8 @@ function ItemRow({
           )}
         </div>
       )}
+
+      {wish.linkButton}
 
       <button
         type="button"

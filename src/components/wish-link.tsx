@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { cancelAiWork } from "@/lib/ai-cancel";
 import { formatPrice } from "@/lib/stores";
 import { MAX_LINK_LENGTH, linkDomain, newId, parseLink } from "@/lib/list-types";
@@ -123,10 +123,12 @@ function StarRating({
 }
 
 /**
- * A wish's link on the family's list: shown, and added, changed or removed (left empty)
- * with a small field.
+ * A wish's link on the family's list, in three parts for the wish's row: the find-shop
+ * button (left of the text), the link button (right of it; adds, changes or, left empty,
+ * removes the link) and what goes under the text (the link, or the field while editing).
+ * Without onSave/onFind (other lists) the parts are null.
  */
-export function WishLinkEditor({
+export function useWishLinkEditor({
   link,
   rating,
   reviews,
@@ -142,10 +144,10 @@ export function WishLinkEditor({
   priceOre: number | null;
   priceSource: string | null;
   itemText: string;
-  onSave: (link: string | null) => void;
+  onSave?: (link: string | null) => void;
   /** "Find side": Claude looks for a shop with good Trustpilot reviews. `token` lets it be stopped. */
-  onFind: (token: string) => Promise<"ok" | "none" | "error" | "stopped">;
-}) {
+  onFind?: (token: string) => Promise<"ok" | "none" | "error" | "stopped">;
+}): { findButton: ReactNode; linkButton: ReactNode; body: ReactNode } {
   const [isEditing, setIsEditing] = useState(false);
   const [invalid, setInvalid] = useState(false);
   const [isFinding, setIsFinding] = useState(false);
@@ -165,7 +167,7 @@ export function WishLinkEditor({
     findToken.current = token;
     setIsFinding(true);
     setFindMessage(null);
-    const result = await onFind(token).catch(() => "error" as const);
+    const result = await (onFind?.(token) ?? Promise.resolve("error" as const)).catch(() => "error" as const);
     if (findToken.current !== token) return;
     findToken.current = null;
     setIsFinding(false);
@@ -180,7 +182,7 @@ export function WishLinkEditor({
   function save(raw: string) {
     if (!raw.trim()) {
       setIsEditing(false);
-      if (link !== null) onSave(null);
+      if (link !== null) onSave?.(null);
       return;
     }
     const value = parseLink(raw);
@@ -190,11 +192,45 @@ export function WishLinkEditor({
     }
     setIsEditing(false);
     setInvalid(false);
-    if (value !== link) onSave(value);
+    if (value !== link) onSave?.(value);
   }
 
+  if (!onSave || !onFind) return { findButton: null, linkButton: null, body: null };
+
+  const linkButton = (
+    <button
+      type="button"
+      onClick={() => setIsEditing(true)}
+      aria-label={`${link ? strings.lists.editLink : strings.lists.addLink}: ${itemText}`}
+      title={link ? strings.lists.editLink : strings.lists.addLink}
+      className="flex size-10 shrink-0 items-center justify-center rounded-lg text-stone-500 hover:bg-stone-100 hover:text-stone-800"
+    >
+      <svg aria-hidden viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-2" strokeLinecap="round">
+        <path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5L10 5M11.5 8.5a3.5 3.5 0 0 0-5 0L4 11a3.5 3.5 0 0 0 5 5l1-1" />
+      </svg>
+    </button>
+  );
+
+  const findButton = (
+    <button
+      type="button"
+      onClick={isFinding ? stopFinding : find}
+      aria-busy={isFinding}
+      aria-label={isFinding ? `${strings.lists.findingShop} ${strings.ai.stopHint}` : strings.lists.findShopFor(itemText)}
+      title={isFinding ? strings.lists.findingShop : strings.lists.findShop}
+      className={`relative flex size-10 shrink-0 items-center justify-center rounded-lg text-stone-600 hover:bg-stone-100 ${
+        isFinding ? "ai-busy" : ""
+      }`}
+    >
+      <svg aria-hidden viewBox="0 0 20 20" className="ai-icon size-4 fill-none stroke-current stroke-2">
+        <circle cx="8.5" cy="8.5" r="5" />
+        <path d="M12.5 12.5L17 17" />
+      </svg>
+    </button>
+  );
+
   if (isEditing) {
-    return (
+    const body = (
       <div className="pb-2">
         <input
           type="url"
@@ -222,45 +258,21 @@ export function WishLinkEditor({
         )}
       </div>
     );
+    return { findButton, linkButton, body };
   }
 
-  return (
-    <div className="-mt-1 flex flex-wrap items-center gap-1.5 pb-2">
-      {/* Icons only, first in the row: find a shop (Claude), then add or change the link. */}
-      <button
-        type="button"
-        onClick={isFinding ? stopFinding : find}
-        aria-busy={isFinding}
-        aria-label={isFinding ? `${strings.lists.findingShop} ${strings.ai.stopHint}` : strings.lists.findShopFor(itemText)}
-        title={isFinding ? strings.lists.findingShop : strings.lists.findShop}
-        className={`relative flex size-7 shrink-0 items-center justify-center rounded-md text-stone-600 hover:bg-stone-200 ${
-          isFinding ? "ai-busy" : ""
-        }`}
-      >
-        <svg aria-hidden viewBox="0 0 20 20" className="ai-icon size-4 fill-none stroke-current stroke-2">
-          <circle cx="8.5" cy="8.5" r="5" />
-          <path d="M12.5 12.5L17 17" />
-        </svg>
-      </button>
-      <button
-        type="button"
-        onClick={() => setIsEditing(true)}
-        aria-label={`${link ? strings.lists.editLink : strings.lists.addLink}: ${itemText}`}
-        title={link ? strings.lists.editLink : strings.lists.addLink}
-        className="flex size-7 shrink-0 items-center justify-center rounded-md text-stone-500 hover:bg-stone-200 hover:text-stone-800"
-      >
-        <svg aria-hidden viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-2" strokeLinecap="round">
-          <path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5L10 5M11.5 8.5a3.5 3.5 0 0 0-5 0L4 11a3.5 3.5 0 0 0 5 5l1-1" />
-        </svg>
-      </button>
-      {link && (
-        <WishLink link={link} rating={rating} reviews={reviews} priceOre={priceOre} priceSource={priceSource} />
-      )}
-      {findMessage && (
-        <p role="alert" className="w-full text-xs text-amber-900">
-          {findMessage}
-        </p>
-      )}
-    </div>
-  );
+  const body =
+    link || findMessage ? (
+      <div className="-mt-1 flex flex-wrap items-center gap-1.5 pb-2">
+        {link && (
+          <WishLink link={link} rating={rating} reviews={reviews} priceOre={priceOre} priceSource={priceSource} />
+        )}
+        {findMessage && (
+          <p role="alert" className="w-full text-xs text-amber-900">
+            {findMessage}
+          </p>
+        )}
+      </div>
+    ) : null;
+  return { findButton, linkButton, body };
 }
