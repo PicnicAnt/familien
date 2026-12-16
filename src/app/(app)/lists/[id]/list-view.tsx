@@ -671,6 +671,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
                         isEditing={editingId === item.id}
                         onToggle={() => toggle(item)}
                         onDelete={() => remove(item)}
+                        noCheckbox={type === "wishlist"}
                         onStartEdit={() => startEditing(item.id)}
                         onSaveEdit={(text) => rename(item, text)}
                         onSaveLink={type === "wishlist" ? (link) => changeLink(item, link) : undefined}
@@ -721,6 +722,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
                     isEditing={false}
                     onToggle={() => toggle(item)}
                     onDelete={() => remove(item)}
+                    noCheckbox={type === "wishlist"}
                   />
                 </li>
               ))}
@@ -836,6 +838,7 @@ function ItemRow({
   handle,
   isEditing,
   onToggle,
+  noCheckbox = false,
   onDelete,
   onStartEdit,
   onSaveEdit,
@@ -854,6 +857,11 @@ function ItemRow({
   handle?: ReactNode;
   isEditing: boolean;
   onToggle: () => void;
+  /**
+   * Wish lists: no checkbox. The cross moves an open wish to the ticked ones; there a
+   * "put back" arrow undoes it and the cross deletes.
+   */
+  noCheckbox?: boolean;
   onDelete: () => void;
   onStartEdit?: () => void;
   onSaveEdit?: (text: string) => void;
@@ -878,6 +886,21 @@ function ItemRow({
           <span className="size-10 shrink-0" />
         ))}
 
+      {noCheckbox ? (
+        item.isDone && (
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-label={strings.lists.putBack(item.text)}
+            title={strings.lists.putBackShort}
+            className="flex size-10 shrink-0 items-center justify-center rounded-lg text-stone-500 hover:bg-stone-100 hover:text-stone-800"
+          >
+            <svg aria-hidden viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M7 4 3.5 7.5 7 11M3.5 7.5H12a4.5 4.5 0 0 1 0 9H9" />
+            </svg>
+          </button>
+        )
+      ) : (
       <button
         type="button"
         role="checkbox"
@@ -898,6 +921,7 @@ function ItemRow({
           )}
         </span>
       </button>
+      )}
 
       {isEditing ? (
         <input
@@ -914,7 +938,7 @@ function ItemRow({
           className="min-w-0 flex-1 rounded-lg border border-stone-300 px-2 py-1.5 text-base outline-none focus:border-stone-500"
         />
       ) : (
-        <div className="min-w-0 flex-1">
+        <div className={`min-w-0 flex-1 ${noCheckbox && !item.isDone ? "pl-2" : ""}`}>
           <button
             type="button"
             onClick={onStartEdit}
@@ -964,8 +988,8 @@ function ItemRow({
 
       <button
         type="button"
-        onClick={onDelete}
-        aria-label={strings.lists.deleteItem(item.text)}
+        onClick={noCheckbox && !item.isDone ? onToggle : onDelete}
+        aria-label={noCheckbox && !item.isDone ? strings.lists.markDone(item.text) : strings.lists.deleteItem(item.text)}
         className="flex size-10 shrink-0 items-center justify-center rounded-lg text-stone-300 hover:bg-stone-100 hover:text-red-600"
       >
         <svg aria-hidden viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-2">
