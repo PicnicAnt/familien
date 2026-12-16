@@ -184,7 +184,8 @@ export function useWishLinkEditor({
     }
     setIsEditing(false);
     setInvalid(false);
-    if (value !== link) onSave?.(value);
+    // The same link again still looks up a missing score or price.
+    if (value !== link || rating === null || priceOre === null) onSave?.(value);
   }
 
   if (!onSave || !onFind) return { findButton: null, linkButton: null, body: null };

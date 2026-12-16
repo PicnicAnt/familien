@@ -274,7 +274,9 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
         return sortItems(result);
       },
       () => addItems(listId, newItems),
-    );
+    ).then(() => {
+      for (const item of newItems) if (item.link) void lookUpPrice(item.id, item.link);
+    });
   }
 
   function changeDraft(value: string) {
@@ -354,14 +356,17 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
     void mutate(
       (current) => current.map((existing) => (existing.id === item.id ? { ...existing, link, linkRating: null, linkReviews: null, linkPriceOre: null, linkPriceSource: null } : existing)),
       () => setItemLink(listId, item.id, link),
-    ).then(async () => {
-      // Then the price on the page, which can take a few seconds.
-      if (!link) return;
-      const fresh = await lookUpLinkPrice(listId, item.id, link).catch(() => null);
-      if (!fresh) return;
-      if (pendingRef.current === 0 && !isBusy()) setItems(fresh);
-      else await refetch();
+    ).then(() => {
+      if (link) void lookUpPrice(item.id, link);
     });
+  }
+
+  /** The price on a wish's link, read after it is saved (a few seconds). */
+  async function lookUpPrice(itemId: string, link: string) {
+    const fresh = await lookUpLinkPrice(listId, itemId, link).catch(() => null);
+    if (!fresh) return;
+    if (pendingRef.current === 0 && !isBusy()) setItems(fresh);
+    else await refetch();
   }
 
   /** "Find side": the server picks a shop and returns the list with the new link. */

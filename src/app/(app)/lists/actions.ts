@@ -72,6 +72,16 @@ export async function addItems(
     // Links are only for wishes.
     const keepLinks = (await listTypeOf(id)) === "wishlist";
     await insertItems(id, parsed.map((item) => ({ ...item, link: keepLinks ? item.link : null })), userId);
+    // A wish written with its link gets the shop's Trustpilot score when we have it already.
+    for (const item of parsed) {
+      if (!keepLinks || !item.link) continue;
+      const known = await rememberedRating(item.link);
+      if (!known) continue;
+      await db
+        .update(todoItems)
+        .set({ linkRating: known.rating, linkReviews: known.reviewsUrl })
+        .where(and(eq(todoItems.id, item.id), eq(todoItems.listId, id), eq(todoItems.link, item.link)));
+    }
   });
 }
 
