@@ -40,8 +40,7 @@ function snowCapImage(color: string) {
 
 /** Snow lying on the whole strip of grass, blades included (drawn inside the grass). */
 export function SnowCover({ phase }: { phase: SkyPhase }) {
-  const night = phase === "night" || phase === "evening";
-  const snow = night ? "#c9d3ea" : "#eef3fb";
+  const snow = phase === "night" ? "#9eabc9" : phase === "evening" ? "#c9d3ea" : "#eef3fb";
   return (
     <div className="absolute inset-0">
       <div
