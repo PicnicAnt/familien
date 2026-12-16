@@ -197,19 +197,21 @@ export function useWishLinkEditor({
 
   if (!onSave || !onFind) return { findButton: null, linkButton: null, body: null };
 
-  const linkButton = (
+  // Right of the text without a link; with one, just left of the link on its line.
+  const linkIcon = (size: string) => (
     <button
       type="button"
       onClick={() => setIsEditing(true)}
       aria-label={`${link ? strings.lists.editLink : strings.lists.addLink}: ${itemText}`}
       title={link ? strings.lists.editLink : strings.lists.addLink}
-      className="flex size-10 shrink-0 items-center justify-center rounded-lg text-stone-500 hover:bg-stone-100 hover:text-stone-800"
+      className={`flex ${size} shrink-0 items-center justify-center rounded-lg text-stone-500 hover:bg-stone-100 hover:text-stone-800`}
     >
       <svg aria-hidden viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-2" strokeLinecap="round">
         <path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5L10 5M11.5 8.5a3.5 3.5 0 0 0-5 0L4 11a3.5 3.5 0 0 0 5 5l1-1" />
       </svg>
     </button>
   );
+  const linkButton = link ? null : linkIcon("size-10");
 
   const findButton = (
     <button
@@ -263,9 +265,12 @@ export function useWishLinkEditor({
 
   const body =
     link || findMessage ? (
-      <div className="-mt-1 flex flex-wrap items-center gap-1.5 pb-2">
+      <div className="-mt-1 -ml-1.5 flex flex-wrap items-center gap-1 pb-2">
         {link && (
-          <WishLink link={link} rating={rating} reviews={reviews} priceOre={priceOre} priceSource={priceSource} />
+          <>
+            {linkIcon("size-7")}
+            <WishLink link={link} rating={rating} reviews={reviews} priceOre={priceOre} priceSource={priceSource} />
+          </>
         )}
         {findMessage && (
           <p role="alert" className="w-full text-xs text-amber-900">
