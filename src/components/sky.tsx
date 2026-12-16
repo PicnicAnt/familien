@@ -24,7 +24,8 @@ type SkyState = {
   phase: SkyPhase;
   weather: Weather | null;
   simulation: SkySimulation;
-  setSimulation: (simulation: SkySimulation) => void;
+  /** Changes part of the simulation; undefined in a part means the real one. */
+  setSimulation: (change: SkySimulation) => void;
 };
 const SkyContext = createContext<SkyState>({
   phase: "night",
@@ -94,14 +95,17 @@ export function SkyProvider({ initialPhase, children }: { initialPhase: SkyPhase
   const [weather, setWeather] = useState<Weather | null>(null);
   const [simulation, setSimulationState] = useState<SkySimulation>({});
 
-  function setSimulation(value: SkySimulation) {
-    setSimulationState(value);
-    try {
-      if (value.phase || value.weather) localStorage.setItem(SIMULATION_KEY, JSON.stringify(value));
-      else localStorage.removeItem(SIMULATION_KEY);
-    } catch {
-      // Private mode: the simulation lasts until the page is reloaded.
-    }
+  function setSimulation(change: SkySimulation) {
+    setSimulationState((current) => {
+      const value = { ...current, ...change };
+      try {
+        if (value.phase || value.weather) localStorage.setItem(SIMULATION_KEY, JSON.stringify(value));
+        else localStorage.removeItem(SIMULATION_KEY);
+      } catch {
+        // Private mode: the simulation lasts until the page is reloaded.
+      }
+      return value;
+    });
   }
 
   useEffect(() => {
@@ -429,13 +433,13 @@ export function WeatherPill() {
             label={strings.sky.simulateTime}
             options={(["morning", "day", "evening", "night"] as const).map((key) => [key, PHASE_TEXT[key]])}
             value={simulation.phase}
-            onChange={(phase) => setSimulation({ ...simulation, phase })}
+            onChange={(phase) => setSimulation({ phase })}
           />
           <SimulationRow
             label={strings.sky.simulateWeather}
             options={(["clear", "cloudy", "rain", "snow"] as const).map((key) => [key, WEATHER_TEXT[key]])}
             value={simulation.weather}
-            onChange={(kind) => setSimulation({ ...simulation, weather: kind })}
+            onChange={(kind) => setSimulation({ weather: kind })}
           />
         </div>
       )}
