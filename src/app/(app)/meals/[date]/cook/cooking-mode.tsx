@@ -10,14 +10,14 @@ const t = strings.meals.cook;
 
 type Ingredient = { name: string; amount: string | null; emoji: string | null };
 
-/** What has been ticked off, kept on this device per date and dish. */
+/** What has been ticked off, kept on this device per day (or saved recipe) and dish. */
 type Ticks = { steps: number[]; ingredients: string[] };
 
 const NO_TICKS: Ticks = { steps: [], ingredients: [] };
 const CHANGE_EVENT = "familien:cook-ticks";
 
-function storageKey(date: string, dish: string) {
-  return `familien:cook:${date}:${dish}`;
+function storageKey(place: string, dish: string) {
+  return `familien:cook:${place}:${dish}`;
 }
 
 function subscribe(onChange: () => void) {
@@ -96,20 +96,28 @@ function useWakeLock() {
   }, []);
 }
 
+/**
+ * Cooking mode for a day in the meal plan (`date`) or a saved recipe (`recipeId`): the dish,
+ * its ingredients and its steps. "Afslut" goes back to `backHref`.
+ */
 export function CookingMode({
   date,
+  recipeId,
+  backHref,
   dish,
   ingredients,
   recipe,
 }: {
-  date: string;
+  date?: string;
+  recipeId?: string;
+  backHref: string;
   dish: string;
   ingredients: Ingredient[];
   recipe: MealRecipe | null;
 }) {
   useWakeLock();
 
-  const key = storageKey(date, dish);
+  const key = storageKey(date ?? `recipe:${recipeId}`, dish);
   const raw = useSyncExternalStore(
     subscribe,
     () => readRaw(key),
@@ -156,7 +164,7 @@ export function CookingMode({
     if (window.confirm(t.confirmRestart)) writeTicks(key, null);
   }
 
-  const weekday = formatWeekday(date);
+  const weekday = date ? formatWeekday(date) : "";
   const hasContent = dish && (ingredients.length > 0 || recipe);
 
   return (
@@ -165,7 +173,7 @@ export function CookingMode({
       <header className="sticky top-0 z-10 border-b border-stone-200 bg-night/95 pt-[env(safe-area-inset-top)] backdrop-blur-md">
         <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3">
           <Link
-            href="/meals"
+            href={backHref}
             className="flex min-h-12 items-center gap-1.5 rounded-xl bg-lilac px-4 text-lg font-semibold text-night"
           >
             <svg aria-hidden viewBox="0 0 20 20" className="size-5 fill-none stroke-current stroke-[2.2]">

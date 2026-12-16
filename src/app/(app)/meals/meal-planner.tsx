@@ -23,24 +23,32 @@ import {
   saveMealDay,
   suggestMeals,
 } from "./actions";
+import { saveRecipeFromDay } from "../recipes/actions";
 
 type Member = { id: string; name: string; color: string };
 
 const SHOW_OFFERS_KEY = "offers:meals";
+
+/** As dishKey in src/lib/recipes.ts: how a saved recipe is matched to a dish. */
+const dishKey = (dish: string) => dish.trim().toLocaleLowerCase("da-DK");
 
 export function MealPlanner({
   today,
   initialDays,
   events,
   family,
+  savedRecipes,
 }: {
   today: string;
+  /** Saved recipes' ids by dishKey. */
+  savedRecipes: Record<string, string>;
   initialDays: MealDayDto[];
   /** Calendar events per day ("YYYY-MM-DD"). */
   events: Record<string, DayEvent[]>;
   family: Member[];
 }) {
   const [days, setDays] = useState(initialDays);
+  const [saved, setSaved] = useState(savedRecipes);
   // A fresh copy of the page (see RefreshIfStale) brings newer days.
   const [shownInitial, setShownInitial] = useState(initialDays);
   if (initialDays !== shownInitial) {
@@ -242,7 +250,7 @@ export function MealPlanner({
           aria-busy={isSuggestingAll}
           aria-label={isSuggestingAll ? `${strings.meals.suggestEmpty}, ${strings.ai.stopHint}` : undefined}
           // Light text on a dark glass chip, like the weather on the overview.
-          className={`relative flex items-center gap-2 rounded-xl sky-chip px-4 py-3 font-medium disabled:opacity-50 ${
+          className={`sky-chip relative flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium disabled:opacity-50 ${
             isSuggestingAll ? "ai-busy" : ""
           }`}
         >
@@ -288,6 +296,8 @@ export function MealPlanner({
               isSuggesting={suggesting.has(day.date)}
               anyBusy={busy.size > 0}
               showOffers={showOffers}
+              savedRecipeId={saved[dishKey(day.dish)] ?? null}
+              onRecipeSaved={(id) => setSaved((current) => ({ ...current, [dishKey(day.dish)]: id }))}
               onChange={(patch) => update(day.date, patch)}
               onAbsentChange={(ids) => setAbsent(day.date, ids)}
               onSuggest={() => suggest([day.date])}
@@ -355,6 +365,8 @@ function DayCard({
   isSuggesting,
   anyBusy,
   showOffers,
+  savedRecipeId,
+  onRecipeSaved,
   onChange,
   onAbsentChange,
   onSuggest,
@@ -374,6 +386,8 @@ function DayCard({
   isSuggesting: boolean;
   anyBusy: boolean;
   showOffers: boolean;
+  savedRecipeId: string | null;
+  onRecipeSaved: (id: string) => void;
   onChange: (patch: Parameters<typeof saveMealDay>[1]) => void;
   onAbsentChange: (absentMemberIds: string[]) => void;
   onSuggest: () => void;
@@ -525,6 +539,15 @@ function DayCard({
               </Link>
             )}
             {day.dish && (
+              <SaveRecipeButton
+                date={day.date}
+                dish={day.dish}
+                savedId={savedRecipeId}
+                disabled={isBusy}
+                onSaved={onRecipeSaved}
+              />
+            )}
+            {day.dish && (
               <button
                 type="button"
                 onClick={() => {
@@ -533,7 +556,7 @@ function DayCard({
                 disabled={isBusy}
                 aria-label={strings.meals.clear}
                 title={strings.meals.clear}
-                className="ml-auto flex size-11 items-center justify-center rounded-lg text-stone-500 hover:bg-stone-100 hover:text-red-700 disabled:opacity-50"
+                className="flex size-11 items-center justify-center rounded-lg text-stone-500 hover:bg-stone-100 hover:text-red-700 disabled:opacity-50"
               >
                 <svg aria-hidden viewBox="0 0 20 20" className="size-6 fill-none stroke-current stroke-[1.5]">
                   <path d="M4 6h12M8 6V4h4v2M6 6l.7 10h6.6L14 6M8.5 9v4.5M11.5 9v4.5" />
@@ -544,6 +567,67 @@ function DayCard({
         </>
       )}
     </section>
+  );
+}
+
+/**
+ * "Gem opskrift": keeps the day's dish, ingredients and recipe on the recipes page. A filled
+ * bookmark when the dish is saved; a tap then saves it again (with today's ingredients).
+ */
+function SaveRecipeButton({
+  date,
+  dish,
+  savedId,
+  disabled,
+  onSaved,
+}: {
+  date: string;
+  dish: string;
+  savedId: string | null;
+  disabled: boolean;
+  onSaved: (id: string) => void;
+}) {
+  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState("");
+  const t = strings.recipes;
+
+  async function save() {
+    setSaving(true);
+    setStatus("");
+    const result = await saveRecipeFromDay(date).catch(() => ({ error: true }) as const);
+    setSaving(false);
+    if ("id" in result) {
+      onSaved(result.id);
+      setStatus(t.saved);
+    } else {
+      setStatus(t.saveFailed);
+      window.alert(t.saveFailed);
+    }
+  }
+
+  const label = savedId ? t.savedFor(dish) : t.saveFor(dish);
+  return (
+    <button
+      type="button"
+      onClick={save}
+      disabled={disabled || saving}
+      aria-label={label}
+      title={savedId ? t.saved : t.save}
+      className={`ml-auto flex size-11 items-center justify-center rounded-lg hover:bg-stone-100 disabled:opacity-50 ${
+        savedId ? "text-lilac" : "text-stone-500 hover:text-stone-800"
+      } ${saving ? "animate-pulse" : ""}`}
+    >
+      <svg
+        aria-hidden
+        viewBox="0 0 20 20"
+        className={`size-6 stroke-current stroke-[1.5] ${savedId ? "fill-current" : "fill-none"}`}
+      >
+        <path d="M5.5 3.5h9a1 1 0 0 1 1 1v12l-5.5-3.5-5.5 3.5v-12a1 1 0 0 1 1-1Z" strokeLinejoin="round" />
+      </svg>
+      <span className="sr-only" aria-live="polite">
+        {status}
+      </span>
+    </button>
   );
 }
 

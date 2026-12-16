@@ -1,3 +1,4 @@
+import { CookSkeleton } from "@/components/cook-skeleton";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { getMealDay } from "@/lib/meals";
@@ -7,7 +8,7 @@ import { CookingMode } from "./cooking-mode";
 /** Cooking mode for one day: the dish, its ingredients and its steps, nothing else. */
 export default function CookPage({ params }: PageProps<"/meals/[date]/cook">) {
   return (
-    <Suspense fallback={<div className="fixed inset-0 z-50 bg-night" />}>
+    <Suspense fallback={<CookSkeleton />}>
       <CookContent params={params} />
     </Suspense>
   );
@@ -23,6 +24,7 @@ async function CookContent({ params }: Pick<PageProps<"/meals/[date]/cook">, "pa
     <CookingMode
       key={`${day.date}:${day.dish}`}
       date={day.date}
+      backHref="/meals"
       dish={day.dish}
       ingredients={day.ingredients.map((item) => ({
         name: item.name,

@@ -67,7 +67,7 @@ function menu(lists: MenuList[], pathname: string) {
     { href: "/", label: strings.nav.overview, icon: ICONS.overview, active: pathname === "/" },
     ...listLinks,
     { href: "/calendar", label: strings.nav.calendar, icon: ICONS.calendar, active: within(pathname, "/calendar") },
-    { href: "/meals", label: strings.nav.meals, icon: ICONS.meals, active: within(pathname, "/meals") },
+    { href: "/meals", label: strings.nav.meals, icon: ICONS.meals, active: within(pathname, "/meals", "/recipes") },
     { href: "/stores", label: strings.nav.stores, icon: ICONS.stores, active: within(pathname, "/stores") },
   ];
 }

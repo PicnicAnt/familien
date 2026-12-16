@@ -201,6 +201,29 @@ export const strings = {
     },
   },
 
+  recipes: {
+    title: "Opskrifter",
+    link: "Opskrifter",
+    intro: "Retter fra madplanen, som I har gemt. Gem en ret fra madplanen med bogmærket på dagen.",
+    empty: "Ingen opskrifter endnu. Tryk på bogmærket ved en ret i madplanen for at gemme den her.",
+    toMealPlan: "Til madplanen",
+    back: "Opskrifter",
+    save: "Gem opskrift",
+    saveFor: (dish: string) => `Gem ${dish} som opskrift`,
+    saved: "Gemt i opskrifter",
+    savedFor: (dish: string) => `${dish} er gemt i opskrifter. Gem igen for at opdatere`,
+    saveFailed: "Kunne ikke gemme opskriften. Prøv igen.",
+    ingredients: "Ingredienser",
+    noIngredients: "Ingen ingredienser gemt.",
+    steps: "Sådan gør du",
+    noSteps: "Ingen fremgangsmåde gemt, kun retten og ingredienserne.",
+    source: (site: string) => `Original opskrift på ${site}`,
+    ingredientCount: (count: number) => (count === 1 ? "1 ingrediens" : `${count} ingredienser`),
+    stepCount: (count: number) => (count === 1 ? "1 trin" : `${count} trin`),
+    delete: "Slet opskrift",
+    confirmDelete: (dish: string) => `Slet opskriften på ${dish}?`,
+  },
+
   family: {
     title: "Familien",
     intro:

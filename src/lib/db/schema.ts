@@ -274,6 +274,31 @@ export const aiBalance = pgTable("ai_balance", {
   setAt: timestamp("set_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * The family's saved recipes, kept from a day in the meal plan ("Gem opskrift"): the dish,
+ * what to buy and, when one was found, the recipe from the web with its method.
+ */
+export const recipes = pgTable(
+  "recipes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    dish: text("dish").notNull(),
+    description: text("description").notNull().default(""),
+    /** quick | normal | long (see src/lib/meal-types.ts) */
+    cookingTime: text("cooking_time").notNull().default("normal"),
+    ingredients: jsonb("ingredients")
+      .$type<{ name: string; amount?: string | null; emoji?: string | null }[]>()
+      .notNull()
+      .default([]),
+    recipeUrl: text("recipe_url"),
+    recipeTitle: text("recipe_title"),
+    recipeSteps: jsonb("recipe_steps").$type<string[]>().notNull().default([]),
+    recipeServings: text("recipe_servings"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("recipes_dish_idx").on(table.dish)],
+);
+
 export type AllowedUser = typeof allowedUsers.$inferSelect;
 export type FamilyMember = typeof familyMembers.$inferSelect;
 export type TodoList = typeof todoLists.$inferSelect;

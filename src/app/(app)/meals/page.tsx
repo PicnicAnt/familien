@@ -11,6 +11,7 @@ import MealsLoading from "./loading";
 import { requireUser } from "@/lib/session";
 import { getCalendarEvents } from "@/lib/calendar";
 import { eventsByDay } from "@/lib/day-events";
+import { getSavedDishes } from "@/lib/recipes";
 
 /** The frame shows at once (the skeleton); the content waits for the login check. */
 export default function MealsPage() {
@@ -24,10 +25,11 @@ export default function MealsPage() {
 async function MealsContent() {
   await requireUser();
   const today = await pageToday();
-  const [family, plan, calendar] = await Promise.all([
+  const [family, plan, calendar, savedRecipes] = await Promise.all([
     getFamilyMembers(),
     getCachedMealPlan(today, PLAN_DAYS),
     getCalendarEvents(),
+    getSavedDishes(),
   ]);
   // The calendar beside each day, to see who is home and how busy the day is. None if it can't be read.
   const events =
@@ -42,9 +44,17 @@ async function MealsContent() {
       <Fresh />
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">{strings.meals.title}</h1>
-        <Link href="/family" className="sky-chip shrink-0 rounded-lg px-3 py-2 text-sm">
-          {strings.meals.preferencesLink}
-        </Link>
+        <div className="flex shrink-0 gap-2">
+          <Link href="/recipes" className="sky-chip flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm">
+            <svg aria-hidden viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-2">
+              <path d="M5.5 3.5h9a1 1 0 0 1 1 1v12l-5.5-3.5-5.5 3.5v-12a1 1 0 0 1 1-1Z" strokeLinejoin="round" />
+            </svg>
+            {strings.recipes.link}
+          </Link>
+          <Link href="/family" className="sky-chip rounded-lg px-3 py-2 text-sm">
+            {strings.meals.preferencesLink}
+          </Link>
+        </div>
       </div>
       <MealPlanner
         key={today}
@@ -52,6 +62,7 @@ async function MealsContent() {
         initialDays={plan}
         events={events}
         family={family.map((member) => ({ id: member.id, name: member.name, color: member.color }))}
+        savedRecipes={savedRecipes}
       />
     </div>
   );
