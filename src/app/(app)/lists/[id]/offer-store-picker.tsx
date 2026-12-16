@@ -86,7 +86,7 @@ export function OfferStorePicker({
             ? `${t.findingOffers} ${strings.ai.stopHint}`
             : `${t.offerStoresLabel}: ${failed ? label : chosen.map(storeName).join(", ")}`
         }
-        className={`relative flex max-w-64 items-center gap-2 rounded-lg bg-amber-100 px-3 py-2 text-sm font-medium text-amber-900 ${
+        className={`sky-chip relative flex max-w-64 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${
           // The rainbow edge spins while Claude matches the offers.
           loading ? "ai-busy" : ""
         }`}
