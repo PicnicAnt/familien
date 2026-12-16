@@ -220,7 +220,7 @@ export function useWishLinkEditor({
       aria-busy={isFinding}
       aria-label={isFinding ? `${strings.lists.findingShop} ${strings.ai.stopHint}` : strings.lists.findShopFor(itemText)}
       title={isFinding ? strings.lists.findingShop : strings.lists.findShop}
-      className={`relative flex size-10 shrink-0 items-center justify-center rounded-lg text-stone-600 hover:bg-stone-100 ${
+      className={`relative flex h-10 w-8 shrink-0 items-center justify-center rounded-lg text-stone-600 hover:bg-stone-100 ${
         isFinding ? "ai-busy" : ""
       }`}
     >
@@ -233,7 +233,7 @@ export function useWishLinkEditor({
   const findButton = link ? (
     <div className="flex shrink-0 flex-col">
       {findOnly}
-      <div className="-mt-1 flex min-h-7 items-center">{linkIcon("h-7 w-10")}</div>
+      <div className="-mt-1 flex min-h-7 items-center">{linkIcon("h-7 w-8")}</div>
     </div>
   ) : (
     findOnly

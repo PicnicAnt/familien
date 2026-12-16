@@ -667,7 +667,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
                         reservation={reservationOf(item.id)}
                         oneStore={oneStore}
                         // Without "Sortér" on, a small gap stands where the handle goes.
-                        handle={reordering ? handle : <span aria-hidden className="w-2 shrink-0" />}
+                        handle={reordering ? handle : type === "wishlist" ? <></> : <span aria-hidden className="w-2 shrink-0" />}
                         isEditing={editingId === item.id}
                         onToggle={() => toggle(item)}
                         onDelete={() => remove(item)}
