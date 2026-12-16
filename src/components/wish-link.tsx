@@ -225,37 +225,37 @@ export function WishLinkEditor({
   }
 
   return (
-    <div className="-mt-1 flex flex-wrap items-center gap-2 pb-2">
-      {link && (
-        <WishLink link={link} rating={rating} reviews={reviews} priceOre={priceOre} priceSource={priceSource} />
-      )}
+    <div className="-mt-1 flex flex-wrap items-center gap-1.5 pb-2">
+      {/* Icons only, first in the row: find a shop (Claude), then add or change the link. */}
       <button
         type="button"
         onClick={isFinding ? stopFinding : find}
         aria-busy={isFinding}
         aria-label={isFinding ? `${strings.lists.findingShop} ${strings.ai.stopHint}` : strings.lists.findShopFor(itemText)}
-        className={`relative flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-stone-600 hover:bg-stone-200 disabled:opacity-60 ${
+        title={isFinding ? strings.lists.findingShop : strings.lists.findShop}
+        className={`relative flex size-7 shrink-0 items-center justify-center rounded-md text-stone-600 hover:bg-stone-200 ${
           isFinding ? "ai-busy" : ""
         }`}
       >
-        <svg
-          aria-hidden
-          viewBox="0 0 20 20"
-          className="ai-icon size-3.5 fill-none stroke-current stroke-2"
-        >
+        <svg aria-hidden viewBox="0 0 20 20" className="ai-icon size-4 fill-none stroke-current stroke-2">
           <circle cx="8.5" cy="8.5" r="5" />
           <path d="M12.5 12.5L17 17" />
         </svg>
-        {isFinding ? strings.lists.findingShop : strings.lists.findShop}
       </button>
       <button
         type="button"
         onClick={() => setIsEditing(true)}
         aria-label={`${link ? strings.lists.editLink : strings.lists.addLink}: ${itemText}`}
-        className="rounded px-1 text-xs text-stone-500 hover:text-stone-800"
+        title={link ? strings.lists.editLink : strings.lists.addLink}
+        className="flex size-7 shrink-0 items-center justify-center rounded-md text-stone-500 hover:bg-stone-200 hover:text-stone-800"
       >
-        {link ? strings.lists.editLink : strings.lists.addLink}
+        <svg aria-hidden viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-2" strokeLinecap="round">
+          <path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5L10 5M11.5 8.5a3.5 3.5 0 0 0-5 0L4 11a3.5 3.5 0 0 0 5 5l1-1" />
+        </svg>
       </button>
+      {link && (
+        <WishLink link={link} rating={rating} reviews={reviews} priceOre={priceOre} priceSource={priceSource} />
+      )}
       {findMessage && (
         <p role="alert" className="w-full text-xs text-amber-900">
           {findMessage}
