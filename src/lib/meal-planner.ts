@@ -7,8 +7,11 @@ import { COOKING_MINUTES, type MealDayDto, type MealIngredient } from "@/lib/mea
 import { formatPrice, storeName, type OfferDto } from "@/lib/stores";
 import { recordAiUsage } from "@/lib/ai-usage";
 
-/** Meal planning is a judgement-heavy task, run about once a week: use the most capable default model. */
-const MODEL = "claude-opus-5-5";
+/**
+ * Everyday dinners, family rules and offers: Sonnet does this as well as Opus at half the
+ * price. The offers are only those that can go into a dinner (see getDinnerOffers).
+ */
+const MODEL = "claude-sonnet-5-5";
 
 const MealSchema = z.object({
   meals: z.array(
@@ -93,6 +96,7 @@ export async function suggestDinners({
   offers,
   otherDishes,
   rejectedDishes = [],
+  savedRecipes = [],
 }: {
   days: MealDayDto[];
   people: Person[];
@@ -100,7 +104,11 @@ export async function suggestDinners({
   otherDishes: string[];
   /** Dishes the family asked to replace: suggest something clearly different. */
   rejectedDishes?: string[];
+  /** The family's saved recipes and their stars (1-5, null = not rated). */
+  savedRecipes?: { dish: string; rating: number | null }[];
 }): Promise<Suggestion[]> {
+  const liked = savedRecipes.filter((recipe) => recipe.rating === null || recipe.rating >= 3);
+  const disliked = savedRecipes.filter((recipe) => recipe.rating !== null && recipe.rating <= 2);
   const request = [
     `Foreslå aftensmad til disse dage:`,
     ...days.map((day) => describeDay(day, people)),
@@ -108,6 +116,18 @@ export async function suggestDinners({
     otherDishes.length > 0
       ? `Allerede planlagt eller spist for nylig (undgå gentagelser): ${otherDishes.join("; ")}`
       : "Ingen andre retter planlagt endnu.",
+    ...(liked.length > 0
+      ? [
+          "",
+          `Familiens gemte opskrifter (stjerner ud af 5). Foreslå gerne en af dem en gang imellem, helst dem med flest stjerner, og skriv så retten med nøjagtig samme navn:\n${liked
+            .sort((a, b) => (b.rating ?? 3) - (a.rating ?? 3))
+            .map((recipe) => `- ${recipe.dish}${recipe.rating ? ` (${recipe.rating})` : ""}`)
+            .join("\n")}`,
+        ]
+      : []),
+    ...(disliked.length > 0
+      ? ["", `Familien kunne ikke lide disse, så foreslå dem ikke: ${disliked.map((recipe) => recipe.dish).join("; ")}`]
+      : []),
     ...(rejectedDishes.length > 0
       ? [
           "",
@@ -200,13 +220,19 @@ function systemBlocks(people: Person[], offers: OfferDto[]) {
   ];
 }
 
-/** One line per offer, numbered, for prompts that tie ingredients to offers. */
+/**
+ * One short line per offer, numbered, for prompts that tie ingredients to offers: the dates
+ * only when the offer starts later than today.
+ */
 export function describeOffers(offers: OfferDto[]): string {
+  const today = new Date().toISOString().slice(0, 10);
+  const day = (iso: string) => `${Number(iso.slice(8, 10))}/${Number(iso.slice(5, 7))}`;
   return offers
-    .map(
-      (offer, index) =>
-        `${index}: ${offer.heading}${offer.quantity ? ` (${offer.quantity})` : ""} – ${storeName(offer.storeId)}, ${formatPrice(offer.priceOre)}, ${offer.runFrom.slice(0, 10)} til ${offer.runTill.slice(0, 10)}`,
-    )
+    .map((offer, index) => {
+      const from = offer.runFrom.slice(0, 10);
+      const period = from > today ? `${day(from)}-${day(offer.runTill.slice(0, 10))}` : `til ${day(offer.runTill.slice(0, 10))}`;
+      return `${index}: ${offer.heading}${offer.quantity ? ` (${offer.quantity})` : ""}, ${storeName(offer.storeId)}, ${formatPrice(offer.priceOre)}, ${period}`;
+    })
     .join("\n");
 }
 

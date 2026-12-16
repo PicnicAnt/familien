@@ -13,6 +13,8 @@ import { categoryKey } from "@/lib/grocery-sections";
 import { COOKING_TIMES, PLAN_DAYS, type MealDayDto, type MealIngredient } from "@/lib/meal-types";
 import { getMealDay, getMealPlan, getRecentDishes, toDto } from "@/lib/meals";
 import { getOffers, refreshOffers } from "@/lib/offers";
+import { getDinnerOffers } from "@/lib/dinner-offers";
+import { findSavedRecipe, getRecipes } from "@/lib/recipes";
 import { requireUser } from "@/lib/session";
 import { aiToken, wasCancelled } from "@/lib/ai-work";
 
@@ -96,7 +98,7 @@ export async function saveMealDay(
 export type SuggestResult = { ok: true; days: MealDayDto[] } | { ok: false };
 
 /**
- * Suggests dinners for the given days (Claude Opus, a few seconds to a minute).
+ * Suggests dinners for the given days (Claude Sonnet, a few seconds to a minute).
  * Days with cooking time "none" are skipped. Returns the updated days.
  */
 /** `token`: lets the app stop the work (cancelAiWork); then nothing is saved. */
@@ -111,10 +113,11 @@ export async function suggestMeals(dates: string[], token?: string): Promise<Sug
     if (days.length === 0) return { ok: true, days: [] };
 
     await refreshOffers();
-    const [members, offers, recent] = await Promise.all([
+    const [members, offers, recent, saved] = await Promise.all([
       db.select().from(familyMembers).orderBy(asc(familyMembers.sortOrder)),
-      getOffers(),
+      getOffers().then(getDinnerOffers),
       getRecentDishes(today),
+      getRecipes(),
     ]);
     const people = toPeople(members);
     const otherDishes = [
@@ -123,7 +126,8 @@ export async function suggestMeals(dates: string[], token?: string): Promise<Sug
     ];
 
     const rejectedDishes = days.map((day) => day.dish).filter(Boolean);
-    const suggestions = await suggestDinners({ days, people, offers, otherDishes, rejectedDishes });
+    const savedRecipes = saved.map((recipe) => ({ dish: recipe.dish, rating: recipe.rating }));
+    const suggestions = await suggestDinners({ days, people, offers, otherDishes, rejectedDishes, savedRecipes });
     if (await wasCancelled(workToken)) return { ok: true, days: [] };
     const updated: MealDayDto[] = [];
     for (const suggestion of suggestions) {
@@ -151,7 +155,9 @@ export async function findMealRecipe(date: string, another = false, token?: stri
     await refreshOffers();
     // "Another" asks for a different recipe than the one shown.
     const exclude = another && day.recipe ? [day.recipe.url] : [];
-    const found = await findRecipe(day, await getOffers(), exclude);
+    // A recipe the family saved for this dish is used as it is, without searching the web.
+    const known = another ? null : await findSavedRecipe(day.dish);
+    const found = await findRecipe(day, await getDinnerOffers(await getOffers()), exclude, known);
     // The dish may have been changed while searching: keep only a matching result.
     const current = await readDay(day.date);
     if (!found || current.dish !== day.dish || (await wasCancelled(workToken))) return { ok: true, days: [current] };
@@ -160,7 +166,7 @@ export async function findMealRecipe(date: string, another = false, token?: stri
       days: [
         await writeDay({
           ...current,
-          recipe: found.recipe,
+          recipe: found.recipe ?? current.recipe,
           ingredients: found.ingredients
             ? mergeIngredients(current.ingredients, found.ingredients)
             : current.ingredients,

@@ -50,6 +50,14 @@ export async function saveRecipeFromDay(date: string): Promise<{ id: string } | 
   }
 }
 
+/** Gives a saved recipe 1-5 stars, or takes them away (null). */
+export async function rateRecipe(id: string, rating: number | null): Promise<void> {
+  await requireUser();
+  const stars = z.number().int().min(1).max(5).nullable().parse(rating);
+  await db.update(recipes).set({ rating: stars }).where(eq(recipes.id, z.uuid().parse(id)));
+  changed("recipes");
+}
+
 /** Removes a saved recipe. The meal plan's days keep their own copy. */
 export async function deleteRecipe(id: string): Promise<void> {
   await requireUser();

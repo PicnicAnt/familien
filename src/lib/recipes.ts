@@ -13,6 +13,8 @@ export type SavedRecipeDto = {
   dish: string;
   description: string;
   cookingTime: CookingTime;
+  /** 1-5 stars, or null. */
+  rating: number | null;
   ingredients: { name: string; amount: string | null; emoji: string | null }[];
   recipe: MealRecipe | null;
 };
@@ -25,6 +27,7 @@ function toDto(row: Row): SavedRecipeDto {
     dish: row.dish,
     description: row.description,
     cookingTime: row.cookingTime as CookingTime,
+    rating: row.rating,
     ingredients: row.ingredients.map((item) => ({
       name: item.name,
       amount: item.amount ?? null,
@@ -56,6 +59,37 @@ export async function getRecipe(id: string): Promise<SavedRecipeDto | null> {
 
 /** The dish a recipe is saved under, compared without case or spaces at the ends. */
 export const dishKey = (dish: string) => dish.trim().toLocaleLowerCase("da-DK");
+
+/** Little words left out when dishes are compared: "spaghetti kødsovs" is "Spaghetti med kødsovs". */
+const FILLER = new Set(["med", "og", "i", "på", "a", "à", "en", "et", "til", "af", "fra", "the", "with", "hjemmelavet", "hjemmelavede"]);
+
+function words(dish: string): Set<string> {
+  return new Set(
+    dish
+      .toLocaleLowerCase("da-DK")
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .split(" ")
+      .filter((word) => word && !FILLER.has(word)),
+  );
+}
+
+/**
+ * The saved recipe for a dish, also when it is written a little differently: the same words
+ * apart from little ones ("med", "og"…), or all of the shorter one's (at least two) in the
+ * longer. The best rated wins when several fit. Null when none does.
+ */
+export async function findSavedRecipe(dish: string): Promise<SavedRecipeDto | null> {
+  const wanted = words(dish);
+  if (wanted.size === 0) return null;
+  const fits = (await getRecipes()).filter((recipe) => {
+    const saved = words(recipe.dish);
+    const [short, long] = wanted.size <= saved.size ? [wanted, saved] : [saved, wanted];
+    const shared = [...short].filter((word) => long.has(word)).length;
+    return shared === short.size && (short.size === long.size || short.size >= 2);
+  });
+  fits.sort((a, b) => (b.rating ?? 3) - (a.rating ?? 3));
+  return fits[0] ?? null;
+}
 
 /** Saved recipes by dishKey, so the meal plan can show which dishes are saved. */
 export async function getSavedDishes(): Promise<Record<string, string>> {

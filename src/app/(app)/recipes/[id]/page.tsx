@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/session";
 import { strings } from "@/lib/strings";
 import RecipesLoading from "../loading";
 import { DeleteRecipe } from "./delete-recipe";
+import { RecipeRating } from "./recipe-rating";
 
 const t = strings.recipes;
 
@@ -46,6 +47,10 @@ async function RecipeContent({ params }: Pick<PageProps<"/recipes/[id]">, "param
             <span>{strings.meals.cookingTimes[recipe.cookingTime]}</span>
             {recipe.recipe?.servings && <span>{recipe.recipe.servings}</span>}
           </p>
+          <div className="-ml-2 flex flex-wrap items-center gap-x-3">
+            <RecipeRating key={recipe.rating ?? 0} id={recipe.id} dish={recipe.dish} rating={recipe.rating} />
+            <span className="text-xs text-stone-500">{t.ratingHint}</span>
+          </div>
         </header>
 
         {canCook && (

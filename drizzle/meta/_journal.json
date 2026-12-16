@@ -169,6 +169,20 @@
       "when": 1797450758036,
       "tag": "0023_recipes",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797451154510,
+      "tag": "0024_offer_dinner",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797451271282,
+      "tag": "0025_recipe_rating",
+      "breakpoints": true
     }
   ]
 }

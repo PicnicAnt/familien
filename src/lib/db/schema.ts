@@ -169,6 +169,8 @@ export const storeOffers = pgTable(
     normalOre: integer("normal_ore"),
     /** Where normalOre came from: "store", "estimate", or "none" (Claude had no good guess). Null: not looked at yet. */
     normalSource: text("normal_source"),
+    /** Whether the offer can go into a dinner (Claude sorts each offer once). Null: not sorted yet. */
+    dinner: boolean("dinner"),
   },
   (table) => [index("store_offers_store_id_idx").on(table.storeId)],
 );
@@ -294,6 +296,8 @@ export const recipes = pgTable(
     recipeTitle: text("recipe_title"),
     recipeSteps: jsonb("recipe_steps").$type<string[]>().notNull().default([]),
     recipeServings: text("recipe_servings"),
+    /** The family's stars, 1-5, or null when not rated. Used by "Foreslå retter". */
+    rating: integer("rating"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("recipes_dish_idx").on(table.dish)],

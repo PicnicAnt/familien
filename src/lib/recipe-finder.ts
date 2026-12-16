@@ -1,53 +1,44 @@
 import "server-only";
-import type {
-  BetaContentBlock,
-  BetaMessageParam,
-} from "@anthropic-ai/sdk/resources/beta/messages/messages";
+import type { BetaContentBlock, BetaMessageParam } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { getClaude } from "@/lib/claude";
 import { describeOffers, toIngredients } from "@/lib/meal-planner";
-import {
-  COOKING_MINUTES,
-  type MealDayDto,
-  type MealIngredient,
-  type MealRecipe,
-} from "@/lib/meal-types";
+import { COOKING_MINUTES, type MealDayDto, type MealIngredient, type MealRecipe } from "@/lib/meal-types";
+import type { SavedRecipeDto } from "@/lib/recipes";
 import type { OfferDto } from "@/lib/stores";
 import { recordAiUsage } from "@/lib/ai-usage";
 
-const MODEL = "claude-opus-5-5";
-/** A server-side search/fetch turn can pause; continue it at most this many times. */
-const MAX_CONTINUATIONS = 3;
+// Finding a recipe page and rewriting a recipe are easy tasks: Haiku costs a fortieth of Opus.
+// The recipe itself is read by the server from the page's structured data, so Claude never
+// reads whole pages (Opus with page fetches cost about 0.45 $ a recipe).
+const MODEL = "claude-haiku-5-5";
+/** A server-side search turn can pause; continue it at most this many times. */
+const MAX_CONTINUATIONS = 2;
+/** Search results tried, best first, until one has a readable recipe. */
+const MAX_CANDIDATES = 4;
+
+const SearchSchema = z.object({
+  /** Recipe pages from the search results, best first, copied exactly. Empty if none fit. */
+  urls: z.array(z.string()),
+});
 
 const RecipeSchema = z.object({
-  /** The URL of the chosen recipe, copied exactly from a search result, or null. */
-  url: z.string().nullable(),
-  /** The recipe's title, e.g. "Spaghetti med kødsovs". */
   title: z.string(),
-  /** What to buy, read from the recipe page. Empty if the page couldn't be read. */
-  ingredients: z.array(
-    z.object({
-      name: z.string(),
-      amount: z.string().nullable(),
-      offerIndex: z.number().int().nullable(),
-    }),
-  ),
-  /** The method, one step per entry. Empty if the page couldn't be read. */
+  ingredients: z.array(z.object({ name: z.string(), amount: z.string().nullable(), offerIndex: z.number().int().nullable() })),
   steps: z.array(z.string()),
-  /** How many the recipe is for, e.g. "4 personer", or null. */
   servings: z.string().nullable(),
 });
 
-const SYSTEM_PROMPT = `Du finder én god opskrift på nettet til en ret, som en dansk familie skal have til aftensmad, og læser ingredienserne og fremgangsmåden fra den.
+const SEARCH_PROMPT = `Du finder opskrifter på nettet til en ret, som en dansk familie skal have til aftensmad.
 
-1. Søg efter opskriften med web_search. Foretræk danske opskriftssider (fx valdemarsro.dk, arla.dk, madensverden.dk, dk-kogebogen.dk, alt.dk, nemlig.com) og opskrifter på dansk.
-   Vælg en opskrift, der passer til retten og beskrivelsen (samme hovedingredienser og eventuelle variationer) og kan nås på den tid, der er til rådighed.
-   Vælg en side med selve opskriften, ikke en samleside, en søgeside eller en video.
-2. Hent den valgte side med web_fetch og læs ingredienslisten og fremgangsmåden. Kan siden ikke hentes, eller har den ingen ingrediensliste, så vælg en anden opskrift.
+Søg med web_search (højst to søgninger). Foretræk danske opskriftssider (fx valdemarsro.dk, arla.dk, madensverden.dk, dk-kogebogen.dk, alt.dk, nemlig.com) og opskrifter på dansk. Vælg opskrifter, der passer til retten og beskrivelsen (samme hovedingredienser og eventuelle variationer) og kan nås på den tid, der er til rådighed. Kun sider med selve opskriften, ikke samlesider, søgesider eller videoer.
+
+Svar med urls: op til ${MAX_CANDIDATES} adresser fra søgeresultaterne, den bedste først, kopieret nøjagtigt. Find aldrig selv på en adresse. Tom liste, hvis ingen passer.`;
+
+const ADAPT_PROMPT = `Du får en opskrift og skriver den til en dansk families madplan.
 
 Svar:
-- url: kopiér adressen nøjagtigt fra søgeresultatet. Find aldrig selv på en adresse. Brug null, hvis du ikke fandt en passende opskrift.
 - title: opskriftens titel, kort.
 - ingredients: opskriftens ingredienser, som de skal købes:
   name: skrevet som på en indkøbsliste, uden mængde (fx "hakket oksekød", "hakkede tomater", "spaghetti").
@@ -55,31 +46,61 @@ Svar:
   Udelad basisvarer som salt, peber, olie, smør, mel, sukker og vand.
   Følger familien en variation fra beskrivelsen (fx en anden slags kød), så skriv ingrediensen efter variationen.
   offerIndex: index-nummeret på det tilbud, ingrediensen kan købes på (det billigste passende, gerne i samme butik som de andre tilbud), eller null, hvis ingen tilbud passer. Et tilbud passer kun, hvis det er den samme slags vare.
-- steps: fremgangsmåden fra opskriften, så familien kan lave retten uden at åbne siden. Ét trin pr. punkt, i rækkefølge, skrevet kort og klart med dine egne ord på dansk, med de mængder, tider og temperaturer, opskriften angiver. Følger familien en variation fra beskrivelsen, så skriv trinene efter den. Tom liste, hvis siden ikke kunne læses.
+- steps: fremgangsmåden, så familien kan lave retten uden at åbne siden. Ét trin pr. punkt, i rækkefølge, skrevet kort og klart med dine egne ord på dansk, med opskriftens mængder, tider og temperaturer. Følger familien en variation fra beskrivelsen, så skriv trinene efter den.
 - servings: hvor mange opskriften er til (fx "4 personer"), eller null.`;
 
-export type RecipeResult = { recipe: MealRecipe; ingredients: MealIngredient[] | null };
+/** `recipe` is null when the dish came from a saved recipe that has no web recipe. */
+export type RecipeResult = { recipe: MealRecipe | null; ingredients: MealIngredient[] | null };
+
+/** A recipe as read from a page or a saved recipe, before it is written for the family. */
+type Source = { url: string | null; title: string; ingredients: string[]; steps: string[]; servings: string | null };
 
 /**
- * Searches the web for a recipe for the day's dish and reads its ingredients, tied to this
- * week's offers. Returns null if no recipe was found. Only URLs that appeared in the search
- * results are accepted, so a made-up link can't slip through; ingredients are only used when
- * that page was actually fetched.
+ * A recipe for the day's dish, its ingredients tied to this week's offers.
+ * - `known`: a recipe the family has saved for this dish is used, without searching.
+ * - Otherwise Claude searches for recipe pages, and the server reads the first page with a
+ *   recipe in its structured data (schema.org Recipe, which Danish recipe sites have).
+ * Only URLs from the search results are used. Returns null if nothing was found.
  */
 export async function findRecipe(
   day: MealDayDto,
   offers: OfferDto[],
   /** Recipes the family has seen and wants another than (for "Find en anden opskrift"). */
   exclude: string[] = [],
+  known: SavedRecipeDto | null = null,
 ): Promise<RecipeResult | null> {
-  const time =
-    day.cookingTime === "long"
-      ? "god tid"
-      : `højst ${COOKING_MINUTES[day.cookingTime] ?? 45} minutter`;
+  if (known) {
+    const source: Source = {
+      url: known.recipe?.url ?? null,
+      title: known.recipe?.title ?? known.dish,
+      ingredients: known.ingredients.map((item) => [item.amount, item.name].filter(Boolean).join(" ")),
+      steps: known.recipe?.steps ?? [],
+      servings: known.recipe?.servings ?? null,
+    };
+    return adapt(day, source, offers);
+  }
+
+  const candidates = await searchRecipes(day, exclude);
+  for (const url of candidates) {
+    const source = await readRecipePage(url);
+    if (source) return adapt(day, source, offers);
+  }
+  if (candidates.length === 0) return null;
+  // No page had a readable recipe: link the best one, without ingredients or steps.
+  console.warn("Recipe search: no structured recipe on", candidates);
+  return { recipe: { url: candidates[0], title: day.dish, steps: [], servings: null }, ingredients: null };
+}
+
+function timeFor(day: MealDayDto) {
+  return day.cookingTime === "long" ? "god tid" : `højst ${COOKING_MINUTES[day.cookingTime] ?? 45} minutter`;
+}
+
+/** Recipe pages from a web search, best first, each one from the search results. */
+async function searchRecipes(day: MealDayDto, exclude: string[]): Promise<string[]> {
   const request = [
     `Ret: ${day.dish}`,
     day.description ? `Beskrivelse: ${day.description}` : null,
-    `Tid: ${time}`,
+    `Tid: ${timeFor(day)}`,
     exclude.length > 0
       ? `Familien vil have en anden opskrift end disse, så vælg ikke dem eller andre fra samme side:\n${exclude.join("\n")}`
       : null,
@@ -88,88 +109,235 @@ export async function findRecipe(
     .join("\n");
 
   const messages: BetaMessageParam[] = [{ role: "user", content: request }];
-  const searched = new Map<string, string>();
-  const fetched = new Set<string>();
-
+  const searched = new Set<string>();
+  const excluded = new Set(exclude.map(normalizeUrl).filter(Boolean));
   for (let attempt = 0; attempt <= MAX_CONTINUATIONS; attempt++) {
     const response = await getClaude().beta.messages.parse({
       model: MODEL,
-      max_tokens: 16000,
-      // If a safety classifier declines, the API retries on a suitable fallback model.
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      output_config: { effort: "low", format: betaZodOutputFormat(RecipeSchema) },
+      max_tokens: 4000,
+      output_config: { effort: "low", format: betaZodOutputFormat(SearchSchema) },
+      cache_control: { type: "ephemeral" },
+      // The version without dynamic filtering: newer ones run searches through code
+      // execution, which takes many more turns and tokens.
       tools: [
-        {
-          type: "web_search_20260318",
-          name: "web_search",
-          max_uses: 4,
-          user_location: { type: "approximate", country: "DK" },
-        },
-        { type: "web_fetch_20260318", name: "web_fetch", max_uses: 3, max_content_tokens: 20000 },
+        { type: "web_search_20250305", name: "web_search", max_uses: 2, user_location: { type: "approximate", country: "DK" } },
       ],
-      system: [
-        { type: "text", text: SYSTEM_PROMPT },
-        // Same offers for every call this week: cache them.
-        {
-          type: "text",
-          text: `Ugens tilbud:\n${describeOffers(offers)}`,
-          cache_control: { type: "ephemeral" },
-        },
-      ],
+      system: SEARCH_PROMPT,
       messages,
     });
     await recordAiUsage("find-recipe", MODEL, response.usage);
-
-    collectUrls(response.content, searched, fetched);
+    collectUrls(response.content, searched);
 
     if (response.stop_reason === "pause_turn") {
       messages.push({ role: "assistant", content: response.content });
       continue;
     }
-    if (response.stop_reason === "refusal") throw new Error("Claude declined to find a recipe");
+    const urls = (response.parsed_output?.urls ?? [])
+      .map((url) => ({ url: url.trim(), key: normalizeUrl(url) }))
+      .filter(({ key }) => key && searched.has(key) && !excluded.has(key))
+      .map(({ url }) => url);
+    if (urls.length === 0) console.warn("Recipe search: none chosen", { dish: day.dish, searched: [...searched] });
+    return [...new Set(urls)].slice(0, MAX_CANDIDATES);
+  }
+  return [];
+}
 
-    const chosen = response.parsed_output;
-    if (!chosen?.url) {
-      console.warn("Recipe search: none chosen", { dish: day.dish, stop: response.stop_reason, searched: [...searched.keys()] });
-      return null;
-    }
-    const url = normalizeUrl(chosen.url);
-    if (!url || !(searched.has(url) || fetched.has(url))) {
-      console.warn("Recipe search: URL not from the results", { url: chosen.url, searched: [...searched.keys()], fetched: [...fetched] });
-      return null;
-    }
-    if (exclude.some((other) => normalizeUrl(other) === url)) return null;
+/** Writes the recipe for the family (variation, own words) and ties its ingredients to offers. */
+async function adapt(day: MealDayDto, source: Source, offers: OfferDto[]): Promise<RecipeResult | null> {
+  const request = [
+    `Ret i madplanen: ${day.dish}`,
+    day.description ? `Beskrivelse: ${day.description}` : null,
+    "",
+    `Opskrift: ${source.title}`,
+    source.servings ? `Til: ${source.servings}` : null,
+    `Ingredienser:\n${source.ingredients.map((line) => `- ${line}`).join("\n")}`,
+    source.steps.length > 0 ? `Fremgangsmåde:\n${source.steps.map((step, index) => `${index + 1}. ${step}`).join("\n")}` : "Fremgangsmåde: ingen (steps er så en tom liste).",
+  ]
+    .filter((line) => line !== null)
+    .join("\n");
 
-    const read = fetched.has(url);
-    const ingredients = read ? toIngredients(chosen.ingredients, offers) : [];
-    return {
-      recipe: {
-        url: chosen.url.trim(),
-        title: (chosen.title.trim() || searched.get(url) || chosen.url).slice(0, 200),
-        steps: read
-          ? chosen.steps.map((step) => step.trim().slice(0, 1000)).filter(Boolean).slice(0, 30)
-          : [],
-        servings: read ? chosen.servings?.trim().slice(0, 60) || null : null,
-      },
-      ingredients: ingredients.length > 0 ? ingredients : null,
-    };
+  const response = await getClaude().beta.messages.parse({
+    model: MODEL,
+    max_tokens: 8000,
+    output_config: { effort: "low", format: betaZodOutputFormat(RecipeSchema) },
+    system: [
+      { type: "text", text: ADAPT_PROMPT },
+      // Same offers for every call this week: cache them.
+      { type: "text", text: `Ugens tilbud:\n${describeOffers(offers)}`, cache_control: { type: "ephemeral" } },
+    ],
+    messages: [{ role: "user", content: request }],
+  });
+  await recordAiUsage("find-recipe", MODEL, response.usage);
+  const written = response.parsed_output;
+  if (!written) return null;
+
+  const ingredients = toIngredients(written.ingredients, offers);
+  const steps = written.steps.map((step) => step.trim().slice(0, 1000)).filter(Boolean).slice(0, 30);
+  return {
+    recipe: source.url
+      ? {
+          url: source.url,
+          title: (written.title.trim() || source.title).slice(0, 200),
+          steps,
+          servings: written.servings?.trim().slice(0, 60) || source.servings,
+        }
+      : null,
+    ingredients: ingredients.length > 0 ? ingredients : null,
+  };
+}
+
+/**
+ * The recipe in a page's structured data (JSON-LD schema.org Recipe), or null when the page
+ * can't be fetched or has none with ingredients.
+ */
+export async function readRecipePage(url: string): Promise<Source | null> {
+  let html: string;
+  try {
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(8000),
+      headers: { "user-agent": "Mozilla/5.0 (compatible; Familien/1.0)", accept: "text/html" },
+    });
+    if (!response.ok) return null;
+    html = await response.text();
+  } catch {
+    return null;
+  }
+  return fromJsonLd(html, url) ?? fromMicrodata(html, url);
+}
+
+/** A schema.org Recipe object anywhere in the page: in a JSON-LD script or the page's own data. */
+function fromJsonLd(html: string, url: string): Source | null {
+  const blocks = [...html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]);
+  // Some sites (Arla) keep it in their app data instead: cut out the object around each Recipe.
+  for (const match of html.matchAll(/"@type"\s*:\s*"Recipe"/g)) {
+    const object = enclosingObject(html, match.index);
+    if (object) blocks.push(object);
+  }
+  for (const block of blocks) {
+    let data: unknown;
+    try {
+      data = JSON.parse(block.trim());
+    } catch {
+      continue;
+    }
+    const recipe = findRecipeNode(data);
+    if (!recipe) continue;
+    const ingredients = asArray(recipe.recipeIngredient).map(text).filter(Boolean);
+    if (ingredients.length < 2) continue;
+    return source(url, text(recipe.name), ingredients, instructions(recipe.recipeInstructions), asArray(recipe.recipeYield).map(text).find(Boolean) ?? null);
   }
   return null;
 }
 
-/** Remembers the URLs the web search returned (with titles) and the pages that were fetched. */
-function collectUrls(content: BetaContentBlock[], searched: Map<string, string>, fetched: Set<string>) {
+/** The {…} that contains position `at`, by counting braces (good enough for JSON in a page). */
+function enclosingObject(html: string, at: number): string | null {
+  let depth = 0;
+  let start = -1;
+  for (let i = at; i >= 0 && at - i < 200_000; i--) {
+    const char = html[i];
+    if (char === "}") depth++;
+    else if (char === "{") {
+      if (depth === 0) {
+        start = i;
+        break;
+      }
+      depth--;
+    }
+  }
+  if (start < 0) return null;
+  depth = 0;
+  for (let i = start; i < html.length && i - start < 400_000; i++) {
+    const char = html[i];
+    if (char === "{") depth++;
+    else if (char === "}" && --depth === 0) return html.slice(start, i + 1);
+  }
+  return null;
+}
+
+/** A recipe marked up with itemprop attributes (Valdemarsro and other WordPress sites). */
+function fromMicrodata(html: string, url: string): Source | null {
+  const ingredients = [...html.matchAll(/<(\w+)[^>]*itemprop=["']recipeIngredient["'][^>]*>([\s\S]*?)<\/\1>/gi)]
+    .map((m) => text(m[2]))
+    .filter(Boolean);
+  if (ingredients.length < 2) return null;
+  const steps = [...html.matchAll(/<(\w+)[^>]*itemprop=["']recipeInstructions["'][^>]*>([\s\S]*?)<\/(?:div|ol|ul|section)>/gi)].flatMap(
+    (m) => m[2].split(/<\/p>|<br\s*\/?>|<\/li>/i).map(text).filter(Boolean),
+  );
+  const title =
+    // The recipe's heading: the first itemprop="name" is often the publisher's.
+    text(html.match(/<h[1-3][^>]*itemprop=["']name["'][^>]*>([^<]*)</i)?.[1]) ||
+    text(html.match(/<meta[^>]*property=["']og:title["'][^>]*content=["']([^"']*)/i)?.[1]);
+  const yieldText = text(html.match(/itemprop=["']recipeYield["'][^>]*>([^<]*)</i)?.[1]) || null;
+  return source(url, title, ingredients, steps, yieldText);
+}
+
+function source(url: string, title: string, ingredients: string[], steps: string[], yieldText: string | null): Source {
+  return {
+    url,
+    title: title || url,
+    ingredients: ingredients.slice(0, 60),
+    steps: steps.slice(0, 40),
+    servings: yieldText ? (/^\d+$/.test(yieldText) ? `${yieldText} personer` : yieldText) : null,
+  };
+}
+
+type Node = Record<string, unknown>;
+
+function findRecipeNode(data: unknown): Node | null {
+  if (Array.isArray(data)) {
+    for (const item of data) {
+      const found = findRecipeNode(item);
+      if (found) return found;
+    }
+    return null;
+  }
+  if (!data || typeof data !== "object") return null;
+  const node = data as Node;
+  const type = asArray(node["@type"]).map(String);
+  if (type.includes("Recipe")) return node;
+  return findRecipeNode(node["@graph"] ?? null);
+}
+
+/** Steps from recipeInstructions: a string, HowToSteps, or HowToSections of steps. */
+function instructions(value: unknown): string[] {
+  return asArray(value).flatMap((item): string[] => {
+    if (typeof item === "string") return item.split(/\n+/).map(text).filter(Boolean);
+    if (item && typeof item === "object") {
+      const node = item as Node;
+      if (node.itemListElement) return instructions(node.itemListElement);
+      const step = text(node.text ?? node.name);
+      return step ? [step] : [];
+    }
+    return [];
+  });
+}
+
+const asArray = (value: unknown): unknown[] => (Array.isArray(value) ? value : value == null ? [] : [value]);
+
+/** Plain text: tags removed, entities decoded, spaces tidied. */
+function text(value: unknown): string {
+  if (typeof value !== "string" && typeof value !== "number") return "";
+  return String(value)
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;|&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&#(\d+);/g, (_, code: string) => String.fromCharCode(Number(code)))
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Remembers the URLs the web search returned. */
+function collectUrls(content: BetaContentBlock[], searched: Set<string>) {
   for (const block of content) {
     if (block.type === "web_search_tool_result" && Array.isArray(block.content)) {
       for (const result of block.content) {
         const url = normalizeUrl(result.url);
-        if (url) searched.set(url, result.title);
+        if (url) searched.add(url);
       }
-    }
-    if (block.type === "web_fetch_tool_result" && block.content.type === "web_fetch_result") {
-      const url = normalizeUrl(block.content.url);
-      if (url) fetched.add(url);
     }
   }
 }

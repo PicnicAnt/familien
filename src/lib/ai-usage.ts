@@ -12,6 +12,7 @@ export const AI_FEATURES = {
   "suggest-meals": "Foreslå retter",
   "find-ingredients": "Find ingredienser",
   "find-recipe": "Find opskrift",
+  "dinner-offers": "Tilbud til aftensmad (sortering)",
 } as const;
 
 export type AiFeature = keyof typeof AI_FEATURES;

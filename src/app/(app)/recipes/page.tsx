@@ -39,7 +39,15 @@ async function RecipesContent() {
                 href={`/recipes/${recipe.id}`}
                 className="flex h-full flex-col gap-1.5 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-stone-200 transition hover:ring-lilac/60"
               >
-                <span className="font-semibold text-stone-900">{recipe.dish}</span>
+                <span className="flex items-start justify-between gap-2">
+                  <span className="font-semibold text-stone-900">{recipe.dish}</span>
+                  {recipe.rating && (
+                    <span className="shrink-0 text-sm text-amber-400" aria-label={t.stars(recipe.rating)}>
+                      {"★".repeat(recipe.rating)}
+                      <span className="text-stone-300">{"★".repeat(5 - recipe.rating)}</span>
+                    </span>
+                  )}
+                </span>
                 {recipe.description && (
                   <span className="line-clamp-2 text-sm leading-relaxed text-stone-500 italic">
                     {recipe.description}
