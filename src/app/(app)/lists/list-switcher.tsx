@@ -21,6 +21,17 @@ export function ListSwitcher({ lists }: { lists: ListLink[] | null }) {
   return (
     <nav aria-label={strings.lists.switcher} className="-mx-4 overflow-x-auto px-4 pb-1">
       <ul className="flex w-max gap-2">
+        {/* First: all lists, where a new one is made too. */}
+        <li>
+          <Link
+            href="/lists"
+            aria-label={strings.lists.allLists}
+            className="sky-chip flex min-h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium"
+          >
+            <ListIcon icon="list" size={16} />
+            {strings.nav.lists}
+          </Link>
+        </li>
         {lists.map((list) => (
           <li key={list.id}>
             <Link
@@ -38,14 +49,6 @@ export function ListSwitcher({ lists }: { lists: ListLink[] | null }) {
             </Link>
           </li>
         ))}
-        <li>
-          <Link
-            href="/lists"
-            className="flex min-h-10 items-center sky-chip rounded-full px-3.5 text-sm font-medium"
-          >
-            {strings.lists.allLists}
-          </Link>
-        </li>
       </ul>
     </nav>
   );
