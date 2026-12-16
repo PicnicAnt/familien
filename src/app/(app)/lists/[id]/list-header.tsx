@@ -46,8 +46,17 @@ export function ListHeader({
           type="button"
           onClick={() => setIsOpen((value) => !value)}
           aria-expanded={isOpen}
-          className={`shrink-0 rounded-lg px-3 py-2 text-sm ${isOpen ? "bg-stone-100 font-medium text-stone-900 hover:bg-stone-200" : "sky-chip"}`}
+          className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-sm ${isOpen ? "bg-stone-100 font-medium text-stone-900 hover:bg-stone-200" : "sky-chip"}`}
         >
+          <svg aria-hidden viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-2" strokeLinecap="round" strokeLinejoin="round">
+            {isOpen ? (
+              // A tick: done editing.
+              <path d="m4.5 10.5 3.5 3.5 7.5-8" />
+            ) : (
+              // A pencil.
+              <path d="M13.5 3.5a2.1 2.1 0 0 1 3 3L7 16l-4 1 1-4 9.5-9.5Z" />
+            )}
+          </svg>
           {isOpen ? strings.lists.doneEditing : strings.lists.editList}
         </button>
       </div>

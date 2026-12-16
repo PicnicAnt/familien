@@ -481,13 +481,17 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
           enterKeyHint="done"
           autoComplete="off"
           aria-label={strings.lists.addPlaceholder[type]}
-          className="min-w-0 flex-1 rounded-xl border border-stone-300 bg-white px-4 py-3 text-base outline-none focus:border-stone-500 focus:ring-2 focus:ring-stone-200"
+          className="min-w-0 flex-1 rounded-xl border border-stone-300 bg-white py-3 pr-28 pl-4 text-base outline-none focus:border-stone-500 focus:ring-2 focus:ring-stone-200"
         />
+        {/* Sits inside the field, at its right end. */}
         <button
           type="submit"
           disabled={!draft.trim()}
-          className="rounded-xl bg-stone-900 px-4 py-3 font-medium text-white disabled:opacity-40"
+          className="absolute top-1.5 right-1.5 flex h-[calc(100%-0.75rem)] items-center gap-1.5 rounded-lg bg-stone-900 px-3 text-sm font-medium text-white disabled:opacity-40"
         >
+          <svg aria-hidden viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-[2.5]">
+            <path d="M10 4v12M4 10h12" strokeLinecap="round" />
+          </svg>
           {strings.lists.addButton}
         </button>
 
