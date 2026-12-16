@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Avatar } from "@/components/avatar";
 import { addDaysIso, formatWeekday } from "@/lib/dates";
@@ -460,6 +461,18 @@ function DayCard({
               <span aria-hidden className="w-px bg-stone-300" />
               {timeSelect}
             </div>
+            {day.dish && (day.ingredients.length > 0 || day.recipe) && (
+              <Link
+                href={`/meals/${day.date}/cook`}
+                aria-label={strings.meals.cook.openFor(day.dish)}
+                className="flex min-h-10 items-center gap-1.5 rounded-lg bg-lilac px-3 text-sm font-semibold text-night hover:bg-lilac/90"
+              >
+                <svg aria-hidden viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-[1.8]">
+                  <path d="M3 9h14M4.5 9v5.5a2 2 0 002 2h7a2 2 0 002-2V9M7 6.5c0-1 .8-1.2.8-2.2M10 6.5c0-1 .8-1.2.8-2.2M13 6.5c0-1 .8-1.2.8-2.2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                {strings.meals.cook.open}
+              </Link>
+            )}
             {day.dish && (
               <button
                 type="button"

@@ -1,0 +1,333 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { formatWeekday } from "@/lib/dates";
+import type { MealRecipe } from "@/lib/meal-types";
+import { strings } from "@/lib/strings";
+
+const t = strings.meals.cook;
+
+type Ingredient = { name: string; amount: string | null; emoji: string | null };
+
+/** What has been ticked off, kept on this device per date and dish. */
+type Ticks = { steps: number[]; ingredients: string[] };
+
+const NO_TICKS: Ticks = { steps: [], ingredients: [] };
+const CHANGE_EVENT = "familien:cook-ticks";
+
+function storageKey(date: string, dish: string) {
+  return `familien:cook:${date}:${dish}`;
+}
+
+function subscribe(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(CHANGE_EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(CHANGE_EVENT, onChange);
+  };
+}
+
+function readRaw(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function parseTicks(raw: string | null): Ticks {
+  if (!raw) return NO_TICKS;
+  try {
+    const value = JSON.parse(raw) as Partial<Ticks>;
+    return {
+      steps: Array.isArray(value.steps) ? value.steps.filter((step) => typeof step === "number") : [],
+      ingredients: Array.isArray(value.ingredients)
+        ? value.ingredients.filter((name) => typeof name === "string")
+        : [],
+    };
+  } catch {
+    return NO_TICKS;
+  }
+}
+
+function writeTicks(key: string, ticks: Ticks | null) {
+  try {
+    if (ticks) window.localStorage.setItem(key, JSON.stringify(ticks));
+    else window.localStorage.removeItem(key);
+  } catch {
+    // Private mode or full storage: the ticks just won't survive a reload.
+  }
+  window.dispatchEvent(new Event(CHANGE_EVENT));
+}
+
+/** Keeps the screen on while mounted, where the browser allows it; quiet where it doesn't. */
+function useWakeLock() {
+  useEffect(() => {
+    if (!("wakeLock" in navigator)) return;
+    let lock: WakeLockSentinel | null = null;
+    let active = true;
+
+    async function request() {
+      if (document.visibilityState !== "visible" || (lock && !lock.released)) return;
+      try {
+        const next = await navigator.wakeLock.request("screen");
+        if (active) lock = next;
+        else void next.release();
+      } catch {
+        // Refused (battery saver, no permission): the screen just sleeps as usual.
+      }
+    }
+
+    // The browser drops the lock when the page is hidden; take it again on return.
+    function onVisibility() {
+      if (document.visibilityState === "visible") void request();
+    }
+
+    void request();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", onVisibility);
+      if (lock && !lock.released) void lock.release().catch(() => {});
+      lock = null;
+    };
+  }, []);
+}
+
+export function CookingMode({
+  date,
+  dish,
+  ingredients,
+  recipe,
+}: {
+  date: string;
+  dish: string;
+  ingredients: Ingredient[];
+  recipe: MealRecipe | null;
+}) {
+  useWakeLock();
+
+  const key = storageKey(date, dish);
+  const raw = useSyncExternalStore(
+    subscribe,
+    () => readRaw(key),
+    () => null,
+  );
+  const ticks = useMemo(() => parseTicks(raw), [raw]);
+  const doneSteps = new Set(ticks.steps);
+  const doneIngredients = new Set(ticks.ingredients);
+
+  const steps = recipe?.steps ?? [];
+  const nextStep = steps.findIndex((_, index) => !doneSteps.has(index));
+  const anyTicked = ticks.steps.length > 0 || ticks.ingredients.length > 0;
+
+  // Each tap starts from what is saved, so quick taps don't undo each other.
+  function toggleStep(index: number) {
+    const saved = parseTicks(readRaw(key));
+    const next = saved.steps.includes(index)
+      ? saved.steps.filter((step) => step !== index)
+      : [...saved.steps, index];
+    writeTicks(key, { ...saved, steps: next });
+  }
+
+  function toggleIngredient(name: string) {
+    const saved = parseTicks(readRaw(key));
+    const next = saved.ingredients.includes(name)
+      ? saved.ingredients.filter((entry) => entry !== name)
+      : [...saved.ingredients, name];
+    writeTicks(key, { ...saved, ingredients: next });
+  }
+
+  function restart() {
+    if (window.confirm(t.confirmRestart)) writeTicks(key, null);
+  }
+
+  const weekday = formatWeekday(date);
+  const hasContent = dish && (ingredients.length > 0 || recipe);
+
+  return (
+    // Over everything, menus included: only the cooking is on screen.
+    <div className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-night text-stone-900">
+      <header className="sticky top-0 z-10 border-b border-stone-200 bg-night/95 pt-[env(safe-area-inset-top)] backdrop-blur-md">
+        <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3">
+          <Link
+            href="/meals"
+            className="flex min-h-12 items-center gap-1.5 rounded-xl bg-lilac px-4 text-lg font-semibold text-night"
+          >
+            <svg aria-hidden viewBox="0 0 20 20" className="size-5 fill-none stroke-current stroke-[2.2]">
+              <path d="M12.5 4.5L7 10l5.5 5.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            {t.exit}
+          </Link>
+          <span className="min-w-0 flex-1 truncate text-sm text-stone-500 first-letter:uppercase">
+            {weekday}
+          </span>
+          {anyTicked && (
+            <button
+              type="button"
+              onClick={restart}
+              className="min-h-12 shrink-0 rounded-xl px-3 text-base font-medium text-stone-700 ring-1 ring-stone-300 hover:bg-stone-100"
+            >
+              {t.restart}
+            </button>
+          )}
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-2xl px-4 pt-6 pb-[calc(4rem+env(safe-area-inset-bottom))]">
+        {!hasContent ? (
+          <p className="text-xl leading-relaxed text-stone-600">{t.nothing}</p>
+        ) : (
+          <>
+            <h1 className="font-display text-4xl leading-tight font-bold tracking-tight text-balance">
+              {dish}
+            </h1>
+            {recipe?.servings && <p className="mt-2 text-lg text-stone-500">{recipe.servings}</p>}
+
+            {ingredients.length > 0 && (
+              <section aria-labelledby="cook-ingredients" className="mt-8">
+                <h2 id="cook-ingredients" className="mb-3 text-2xl font-semibold">
+                  {t.ingredients}
+                </h2>
+                <ul className="divide-y divide-stone-200">
+                  {ingredients.map((item) => {
+                    const done = doneIngredients.has(item.name);
+                    const name = item.name.charAt(0).toLocaleUpperCase("da-DK") + item.name.slice(1);
+                    return (
+                      <li key={item.name}>
+                        <button
+                          type="button"
+                          role="checkbox"
+                          aria-checked={done}
+                          onClick={() => toggleIngredient(item.name)}
+                          className={`flex min-h-16 w-full items-center gap-4 py-3 text-left text-2xl leading-snug transition ${
+                            done ? "opacity-45" : ""
+                          }`}
+                        >
+                          <Tick done={done} />
+                          <span aria-hidden className="w-8 shrink-0 text-center text-2xl leading-none">
+                            {item.emoji}
+                          </span>
+                          <span className={`min-w-0 flex-1 ${done ? "line-through decoration-2" : ""}`}>
+                            {name}
+                          </span>
+                          {item.amount && (
+                            <span className="shrink-0 text-xl font-medium text-stone-600 tabular-nums">
+                              {item.amount}
+                            </span>
+                          )}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
+
+            {recipe && (
+              <section aria-labelledby="cook-steps" className="mt-10">
+                <h2 id="cook-steps" className="mb-4 text-2xl font-semibold">
+                  {t.steps}
+                </h2>
+                {steps.length > 0 ? (
+                  <ol className="space-y-5">
+                    {steps.map((step, index) => {
+                      const done = doneSteps.has(index);
+                      const current = index === nextStep;
+                      return (
+                        <li key={index}>
+                          <button
+                            type="button"
+                            role="checkbox"
+                            aria-checked={done}
+                            aria-current={current ? "step" : undefined}
+                            onClick={() => toggleStep(index)}
+                            className={`flex w-full gap-4 rounded-2xl p-4 text-left transition ${
+                              current
+                                ? "bg-white ring-2 ring-lilac"
+                                : done
+                                  ? "opacity-40"
+                                  : "ring-1 ring-stone-200"
+                            }`}
+                          >
+                            <span
+                              aria-hidden
+                              className={`flex size-11 shrink-0 items-center justify-center rounded-full text-xl font-bold ${
+                                done
+                                  ? "bg-mint text-night"
+                                  : current
+                                    ? "bg-lilac text-night"
+                                    : "bg-stone-100 text-stone-600"
+                              }`}
+                            >
+                              {done ? <CheckIcon /> : index + 1}
+                            </span>
+                            <span className="sr-only">{t.stepLabel(index + 1)}: </span>
+                            <span
+                              className={`min-w-0 flex-1 pt-1 text-[1.6rem] leading-[1.55] ${
+                                done ? "line-through decoration-2" : ""
+                              }`}
+                            >
+                              {step}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                ) : (
+                  <p className="text-xl leading-relaxed text-stone-600">{t.noSteps}</p>
+                )}
+                {steps.length > 0 && nextStep === -1 && (
+                  <p role="status" className="mt-6 text-2xl font-semibold text-mint">
+                    {t.done}
+                  </p>
+                )}
+                <a
+                  href={recipe.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-8 inline-block text-lg text-stone-500 underline decoration-stone-400 underline-offset-4"
+                >
+                  {t.source(siteName(recipe.url))}
+                  <span className="sr-only"> {strings.meals.opensInNewTab}</span>
+                </a>
+              </section>
+            )}
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function Tick({ done }: { done: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={`flex size-9 shrink-0 items-center justify-center rounded-full ring-2 ${
+        done ? "bg-mint text-night ring-mint" : "ring-stone-300"
+      }`}
+    >
+      {done && <CheckIcon />}
+    </span>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg aria-hidden viewBox="0 0 20 20" className="size-6 fill-none stroke-current stroke-[2.5]">
+      <path d="M5 10.5l3.5 3.5L15 7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function siteName(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}

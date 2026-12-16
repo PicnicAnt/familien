@@ -145,6 +145,20 @@ export const strings = {
           ? "Læg 1 ingrediens på indkøbslisten"
           : `Læg ${count} ingredienser på indkøbslisten`,
     saveError: "Kunne ikke gemme. Prøv igen.",
+    cook: {
+      open: "Lav mad",
+      openFor: (dish: string) => `Lav mad: ${dish}`,
+      exit: "Afslut",
+      restart: "Start forfra",
+      confirmRestart: "Fjern alle flueben og start forfra?",
+      ingredients: "Ingredienser",
+      steps: "Sådan gør du",
+      noSteps: "Opskriften har ingen trin i appen.",
+      source: (site: string) => `Se opskriften på ${site}`,
+      stepLabel: (number: number) => `Trin ${number}`,
+      done: "Færdig! Velbekomme.",
+      nothing: "Der er ingen ret med ingredienser eller opskrift den dag.",
+    },
   },
 
   family: {
