@@ -77,8 +77,8 @@ export async function getMealDay(date: string): Promise<MealDayDto> {
   return byDate.get(date) ?? newDay(date, byDate);
 }
 
-/** Dishes from the weeks before `before`, newest first, so suggestions don't repeat them. */
-export async function getRecentDishes(before: string, days = 21): Promise<string[]> {
+/** Dishes from the two weeks before `before`, newest first, so suggestions don't repeat them. */
+export async function getRecentDishes(before: string, days = 14): Promise<string[]> {
   const rows = await db
     .select({ dish: mealPlanDays.dish })
     .from(mealPlanDays)

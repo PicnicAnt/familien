@@ -14,7 +14,7 @@ import { COOKING_TIMES, PLAN_DAYS, type MealDayDto, type MealIngredient } from "
 import { getMealDay, getMealPlan, getRecentDishes, toDto } from "@/lib/meals";
 import { getOffers, refreshOffers } from "@/lib/offers";
 import { getDinnerOffers } from "@/lib/dinner-offers";
-import { findSavedRecipe, getRecipes } from "@/lib/recipes";
+import { findSavedRecipe, getRecipes, sameDish } from "@/lib/recipes";
 import { requireUser } from "@/lib/session";
 import { aiToken, wasCancelled } from "@/lib/ai-work";
 
@@ -126,8 +126,29 @@ export async function suggestMeals(dates: string[], token?: string): Promise<Sug
     ];
 
     const rejectedDishes = days.map((day) => day.dish).filter(Boolean);
-    const savedRecipes = saved.map((recipe) => ({ dish: recipe.dish, rating: recipe.rating }));
-    const suggestions = await suggestDinners({ days, people, offers, otherDishes, rejectedDishes, savedRecipes });
+    // Saved recipes eaten or planned in the last two weeks are not offered again yet.
+    const savedRecipes = saved
+      .filter((recipe) => !otherDishes.some((dish) => sameDish(dish, recipe.dish)))
+      .map((recipe) => ({ dish: recipe.dish, rating: recipe.rating }));
+    let suggestions = await suggestDinners({ days, people, offers, otherDishes, rejectedDishes, savedRecipes });
+    // A dish from the last two weeks (or twice in the same answer) is asked for once more.
+    const seen: string[] = [];
+    const repeats = suggestions.filter((suggestion) => {
+      const repeat = [...otherDishes, ...seen].some((dish) => sameDish(dish, suggestion.dish));
+      seen.push(suggestion.dish);
+      return repeat;
+    });
+    if (repeats.length > 0) {
+      const again = await suggestDinners({
+        days: days.filter((day) => repeats.some((repeat) => repeat.date === day.date)),
+        people,
+        offers,
+        otherDishes: [...otherDishes, ...suggestions.map((suggestion) => suggestion.dish)],
+        rejectedDishes: [...rejectedDishes, ...repeats.map((repeat) => repeat.dish)],
+        savedRecipes,
+      });
+      suggestions = suggestions.map((suggestion) => again.find((other) => other.date === suggestion.date) ?? suggestion);
+    }
     if (await wasCancelled(workToken)) return { ok: true, days: [] };
     const updated: MealDayDto[] = [];
     for (const suggestion of suggestions) {

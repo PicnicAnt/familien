@@ -57,7 +57,7 @@ Sådan vælger du retter:
 - Tag hensyn til det, de hjemmeværende kan lide, og til børnene. Livretter må gerne komme med en gang imellem.
 - Hold dig inden for tiden for hver dag (forberedelse plus tilberedning).
 - Brug ugens tilbud, især på varer, der normalt er dyre (kød, fisk, ost). Tilbud gælder kun i deres periode.
-- Variér: ikke samme ret eller samme hovedingrediens flere dage i træk, og undgå retter fra de seneste uger.
+- Variér: ikke samme ret eller samme hovedingrediens flere dage i træk, og aldrig en ret, familien har fået de sidste to uger.
 - Almindelig dansk hverdagsmad, som en travl familie kan lave. Ingen eksotiske ingredienser, der er svære at skaffe.
 
 For hver dag:
@@ -114,7 +114,7 @@ export async function suggestDinners({
     ...days.map((day) => describeDay(day, people)),
     "",
     otherDishes.length > 0
-      ? `Allerede planlagt eller spist for nylig (undgå gentagelser): ${otherDishes.join("; ")}`
+      ? `Spist de sidste to uger eller allerede planlagt. Foreslå ikke nogen af dem igen, heller ikke under et andet navn eller som en lille variation: ${otherDishes.join("; ")}`
       : "Ingen andre retter planlagt endnu.",
     ...(liked.length > 0
       ? [

@@ -73,20 +73,23 @@ function words(dish: string): Set<string> {
   );
 }
 
+/** Whether two dishes are the same, written a little differently (see findSavedRecipe). */
+export function sameDish(a: string, b: string): boolean {
+  const first = words(a);
+  const second = words(b);
+  if (first.size === 0 || second.size === 0) return false;
+  const [short, long] = first.size <= second.size ? [first, second] : [second, first];
+  const shared = [...short].filter((word) => long.has(word)).length;
+  return shared === short.size && (short.size === long.size || short.size >= 2);
+}
+
 /**
  * The saved recipe for a dish, also when it is written a little differently: the same words
  * apart from little ones ("med", "og"…), or all of the shorter one's (at least two) in the
  * longer. The best rated wins when several fit. Null when none does.
  */
 export async function findSavedRecipe(dish: string): Promise<SavedRecipeDto | null> {
-  const wanted = words(dish);
-  if (wanted.size === 0) return null;
-  const fits = (await getRecipes()).filter((recipe) => {
-    const saved = words(recipe.dish);
-    const [short, long] = wanted.size <= saved.size ? [wanted, saved] : [saved, wanted];
-    const shared = [...short].filter((word) => long.has(word)).length;
-    return shared === short.size && (short.size === long.size || short.size >= 2);
-  });
+  const fits = (await getRecipes()).filter((recipe) => sameDish(dish, recipe.dish));
   fits.sort((a, b) => (b.rating ?? 3) - (a.rating ?? 3));
   return fits[0] ?? null;
 }
