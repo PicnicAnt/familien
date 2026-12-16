@@ -362,6 +362,24 @@ async function knownRatings(): Promise<Map<string, { rating: number; reviewsUrl:
   }
 }
 
+/**
+ * The Trustpilot score we already have for a link's shop (from earlier lookups, any age), or
+ * null. Used for links typed by hand, which get no lookup of their own.
+ */
+export async function rememberedRating(url: string): Promise<{ rating: number; reviewsUrl: string } | null> {
+  try {
+    const shop = shopDomain(url);
+    const rows = await db.select().from(schema.shopRatings);
+    const row = rows
+      .filter((entry) => shop === entry.domain || shop.endsWith(`.${entry.domain}`))
+      .sort((a, b) => b.domain.length - a.domain.length)[0];
+    return row ? { rating: Math.round(row.rating * 10) / 10, reviewsUrl: row.reviewsUrl } : null;
+  } catch (error) {
+    console.error("Reading the shop's rating failed:", error);
+    return null;
+  }
+}
+
 /** Saves the score of every Trustpilot page that was fetched, for the next lookups. */
 async function rememberRatings(fetched: Map<string, string>) {
   const rows = [...fetched].flatMap(([url, text]) => {

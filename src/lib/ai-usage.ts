@@ -12,6 +12,7 @@ export const AI_FEATURES = {
   "suggest-meals": "Foreslå retter",
   "find-ingredients": "Find ingredienser",
   "find-recipe": "Find opskrift",
+  "link-price": "Pris på link (ønskeseddel)",
   "dinner-offers": "Tilbud til aftensmad (sortering)",
 } as const;
 

@@ -59,6 +59,7 @@ import {
   setItemDone,
   setItemLink,
   findWishLink,
+  lookUpLinkPrice,
   updateItemText,
 } from "../actions";
 import { WishLink, useWishLinkEditor } from "@/components/wish-link";
@@ -350,7 +351,14 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
     void mutate(
       (current) => current.map((existing) => (existing.id === item.id ? { ...existing, link, linkRating: null, linkReviews: null, linkPriceOre: null, linkPriceSource: null } : existing)),
       () => setItemLink(listId, item.id, link),
-    );
+    ).then(async () => {
+      // Then the price on the page, which can take a few seconds.
+      if (!link) return;
+      const fresh = await lookUpLinkPrice(listId, item.id, link).catch(() => null);
+      if (!fresh) return;
+      if (pendingRef.current === 0 && !isBusy()) setItems(fresh);
+      else await refetch();
+    });
   }
 
   /** "Find side": the server picks a shop and returns the list with the new link. */

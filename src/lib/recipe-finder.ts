@@ -8,6 +8,7 @@ import { COOKING_MINUTES, type MealDayDto, type MealIngredient, type MealRecipe 
 import type { SavedRecipeDto } from "@/lib/recipes";
 import type { OfferDto } from "@/lib/stores";
 import { recordAiUsage } from "@/lib/ai-usage";
+import { asArray, findNode, jsonBlocks, text } from "@/lib/structured-data";
 
 // Finding a recipe page and rewriting a recipe are easy tasks: Haiku costs a fortieth of Opus.
 // The recipe itself is read by the server from the page's structured data, so Claude never
@@ -207,49 +208,12 @@ export async function readRecipePage(url: string): Promise<Source | null> {
 
 /** A schema.org Recipe object anywhere in the page: in a JSON-LD script or the page's own data. */
 function fromJsonLd(html: string, url: string): Source | null {
-  const blocks = [...html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]);
-  // Some sites (Arla) keep it in their app data instead: cut out the object around each Recipe.
-  for (const match of html.matchAll(/"@type"\s*:\s*"Recipe"/g)) {
-    const object = enclosingObject(html, match.index);
-    if (object) blocks.push(object);
-  }
-  for (const block of blocks) {
-    let data: unknown;
-    try {
-      data = JSON.parse(block.trim());
-    } catch {
-      continue;
-    }
-    const recipe = findRecipeNode(data);
+  for (const data of jsonBlocks(html, "Recipe")) {
+    const recipe = findNode(data, "Recipe");
     if (!recipe) continue;
     const ingredients = asArray(recipe.recipeIngredient).map(text).filter(Boolean);
     if (ingredients.length < 2) continue;
     return source(url, text(recipe.name), ingredients, instructions(recipe.recipeInstructions), asArray(recipe.recipeYield).map(text).find(Boolean) ?? null);
-  }
-  return null;
-}
-
-/** The {…} that contains position `at`, by counting braces (good enough for JSON in a page). */
-function enclosingObject(html: string, at: number): string | null {
-  let depth = 0;
-  let start = -1;
-  for (let i = at; i >= 0 && at - i < 200_000; i--) {
-    const char = html[i];
-    if (char === "}") depth++;
-    else if (char === "{") {
-      if (depth === 0) {
-        start = i;
-        break;
-      }
-      depth--;
-    }
-  }
-  if (start < 0) return null;
-  depth = 0;
-  for (let i = start; i < html.length && i - start < 400_000; i++) {
-    const char = html[i];
-    if (char === "{") depth++;
-    else if (char === "}" && --depth === 0) return html.slice(start, i + 1);
   }
   return null;
 }
@@ -283,21 +247,6 @@ function source(url: string, title: string, ingredients: string[], steps: string
 
 type Node = Record<string, unknown>;
 
-function findRecipeNode(data: unknown): Node | null {
-  if (Array.isArray(data)) {
-    for (const item of data) {
-      const found = findRecipeNode(item);
-      if (found) return found;
-    }
-    return null;
-  }
-  if (!data || typeof data !== "object") return null;
-  const node = data as Node;
-  const type = asArray(node["@type"]).map(String);
-  if (type.includes("Recipe")) return node;
-  return findRecipeNode(node["@graph"] ?? null);
-}
-
 /** Steps from recipeInstructions: a string, HowToSteps, or HowToSections of steps. */
 function instructions(value: unknown): string[] {
   return asArray(value).flatMap((item): string[] => {
@@ -310,24 +259,6 @@ function instructions(value: unknown): string[] {
     }
     return [];
   });
-}
-
-const asArray = (value: unknown): unknown[] => (Array.isArray(value) ? value : value == null ? [] : [value]);
-
-/** Plain text: tags removed, entities decoded, spaces tidied. */
-function text(value: unknown): string {
-  if (typeof value !== "string" && typeof value !== "number") return "";
-  return String(value)
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&quot;/g, '"')
-    .replace(/&#0?39;|&apos;/g, "'")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&#(\d+);/g, (_, code: string) => String.fromCharCode(Number(code)))
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 /** Remembers the URLs the web search returned. */

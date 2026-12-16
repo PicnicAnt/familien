@@ -61,14 +61,16 @@ function comparisonName(source: string | null): string {
 /** The shop's price, linking to the price comparison it was the cheapest good shop on. */
 function LinkPrice({ priceOre, source }: { priceOre: number; source: string | null }) {
   const price = formatPrice(priceOre);
-  const label = strings.lists.linkPrice(price, comparisonName(source));
+  const label = source ? strings.lists.linkPrice(price, comparisonName(source)) : strings.lists.linkPriceOnPage(price);
   const className = "text-xs font-semibold text-stone-700 tabular-nums";
   return source ? (
     <a href={source} target="_blank" rel="noopener noreferrer" aria-label={label} title={label} className={`${className} hover:underline`}>
       {price}
     </a>
   ) : (
-    <span className={className}>{price}</span>
+    <span className={className} title={label} aria-label={label}>
+      {price}
+    </span>
   );
 }
 

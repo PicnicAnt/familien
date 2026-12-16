@@ -20,7 +20,8 @@ import {
 import { insertItems, isShoppingList, knownEmojis, nextSortOrder } from "@/lib/list-mutations";
 import { listExists, queryListItems } from "@/lib/lists";
 import { getOfferMatches } from "@/lib/offer-matching";
-import { findWishShop } from "@/lib/wish-shop-finder";
+import { findWishShop, rememberedRating } from "@/lib/wish-shop-finder";
+import { readPagePrice } from "@/lib/page-price";
 import type { MatchedOffer } from "@/lib/stores";
 import { requireUser } from "@/lib/session";
 import { aiToken, wasCancelled } from "@/lib/ai-work";
@@ -80,12 +81,46 @@ export async function setItemLink(listId: string, itemId: string, link: string |
   const value = link === null ? null : wishLink.parse(link);
   return withList(listId, async (list) => {
     if ((await listTypeOf(list)) !== "wishlist") throw new Error("Links are only for wish lists");
+    // A link set by hand gets the shop's Trustpilot score when we have it already; its price is
+    // read after (lookUpLinkPrice), so saving stays quick.
+    const known = value ? await rememberedRating(value) : null;
     await db
       .update(todoItems)
-      // A link set by hand has no rating: it may be another shop.
-      .set({ link: value, linkRating: null, linkReviews: null, linkPriceOre: null, linkPriceSource: null })
+      .set({
+        link: value,
+        linkRating: known?.rating ?? null,
+        linkReviews: known?.reviewsUrl ?? null,
+        linkPriceOre: null,
+        linkPriceSource: null,
+      })
       .where(and(eq(todoItems.id, id), eq(todoItems.listId, list)));
   });
+}
+
+/**
+ * Reads the price on a wish's link (typed by hand) and saves it, if the link is still the same.
+ * Null when no price was found or the link changed meanwhile.
+ */
+export async function lookUpLinkPrice(listId: string, itemId: string, link: string): Promise<ListItemDto[] | null> {
+  try {
+    const id = uuid.parse(itemId);
+    const value = wishLink.parse(link);
+    const price = await readPagePrice(value);
+    if (price === null) return null;
+    let saved = false;
+    const items = await withList(listId, async (list) => {
+      const updated = await db
+        .update(todoItems)
+        .set({ linkPriceOre: price, linkPriceSource: null })
+        .where(and(eq(todoItems.id, id), eq(todoItems.listId, list), eq(todoItems.link, value)))
+        .returning({ id: todoItems.id });
+      saved = updated.length > 0;
+    });
+    return saved ? items : null;
+  } catch (error) {
+    console.error("Looking up the link's price failed:", error);
+    return null;
+  }
 }
 
 /** `vague`: the wish fits several products, so the link is PriceRunner's search for it. */
