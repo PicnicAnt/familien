@@ -1,15 +1,46 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { HOME, SKIES, phaseForHour, weatherKind, type SkyPhase, type Weather } from "@/lib/sky";
+import {
+  HOME,
+  SKIES,
+  phaseForHour,
+  weatherKind,
+  type SkyPhase,
+  type Weather,
+  type WeatherKind,
+} from "@/lib/sky";
 import { strings } from "@/lib/strings";
 
 const WEATHER_API = "https://api.open-meteo.com/v1/forecast";
 const CACHE_KEY = "familien.weather";
 const CACHE_MS = 30 * 60 * 1000;
 
-type SkyState = { phase: SkyPhase; weather: Weather | null };
-const SkyContext = createContext<SkyState>({ phase: "night", weather: null });
+/** A pretend time of day and/or weather, to see how the app looks then (kept on this device). */
+export type SkySimulation = { phase?: SkyPhase; weather?: WeatherKind };
+const SIMULATION_KEY = "familien.skySimulation";
+
+type SkyState = {
+  phase: SkyPhase;
+  weather: Weather | null;
+  simulation: SkySimulation;
+  setSimulation: (simulation: SkySimulation) => void;
+};
+const SkyContext = createContext<SkyState>({
+  phase: "night",
+  weather: null,
+  simulation: {},
+  setSimulation: () => undefined,
+});
+
+function readSimulation(): SkySimulation {
+  try {
+    const value = JSON.parse(localStorage.getItem(SIMULATION_KEY) ?? "{}") as SkySimulation;
+    return value && typeof value === "object" ? value : {};
+  } catch {
+    return {};
+  }
+}
 
 /** The phone's position, or null when it isn't shared (asked once; the browser remembers the answer). */
 function currentPosition(): Promise<GeolocationCoordinates | null> {
@@ -61,6 +92,22 @@ async function loadWeather(): Promise<Weather | null> {
 export function SkyProvider({ initialPhase, children }: { initialPhase: SkyPhase; children: ReactNode }) {
   const [phase, setPhase] = useState(initialPhase);
   const [weather, setWeather] = useState<Weather | null>(null);
+  const [simulation, setSimulationState] = useState<SkySimulation>({});
+
+  function setSimulation(value: SkySimulation) {
+    setSimulationState(value);
+    try {
+      if (value.phase || value.weather) localStorage.setItem(SIMULATION_KEY, JSON.stringify(value));
+      else localStorage.removeItem(SIMULATION_KEY);
+    } catch {
+      // Private mode: the simulation lasts until the page is reloaded.
+    }
+  }
+
+  useEffect(() => {
+    // After the first paint, so it matches the server's.
+    void Promise.resolve().then(() => setSimulationState(readSimulation()));
+  }, []);
 
   useEffect(() => {
     const update = () => setPhase(phaseForHour(new Date().getHours()));
@@ -85,7 +132,23 @@ export function SkyProvider({ initialPhase, children }: { initialPhase: SkyPhase
     };
   }, []);
 
-  return <SkyContext.Provider value={{ phase, weather }}>{children}</SkyContext.Provider>;
+  const shownWeather: Weather | null = simulation.weather
+    ? {
+        kind: simulation.weather,
+        // Snow on a mild day would look odd in the grass.
+        temperature:
+          simulation.weather === "snow" ? Math.min(weather?.temperature ?? -2, -1) : (weather?.temperature ?? 12),
+        place: weather?.place ?? HOME.name,
+      }
+    : weather;
+
+  return (
+    <SkyContext.Provider
+      value={{ phase: simulation.phase ?? phase, weather: shownWeather, simulation, setSimulation }}
+    >
+      {children}
+    </SkyContext.Provider>
+  );
 }
 
 export function useSky() {
@@ -330,15 +393,88 @@ const WEATHER_TEXT = {
   snow: strings.sky.snow,
 } as const;
 
-/** "Regn, 6° · Aabybro". Hidden until the weather is known. */
+const PHASE_TEXT = {
+  morning: strings.sky.morning,
+  day: strings.sky.day,
+  evening: strings.sky.evening,
+  night: strings.sky.night,
+} as const;
+
+/**
+ * "Regn, 6° · Aabybro". Hidden until the weather is known. A tap opens a panel that pretends
+ * another time of day or weather, to see how the sky and the grass look then.
+ */
 export function WeatherPill() {
-  const { weather } = useSky();
+  const { weather, simulation, setSimulation } = useSky();
+  const [open, setOpen] = useState(false);
   if (!weather) return null;
+  const simulated = Boolean(simulation.phase || simulation.weather);
   const text = `${WEATHER_TEXT[weather.kind]}, ${weather.temperature}°${weather.place ? ` · ${weather.place}` : ""}`;
   return (
-    <p className="mt-2 inline-flex items-center rounded-full border border-[rgba(255,255,255,0.14)] bg-night/40 px-3 py-1 text-sm font-medium text-stone-800">
-      {text}
-    </p>
+    <div className="mt-2">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        className="sky-chip inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium"
+      >
+        {text}
+        {simulated && (
+          <span className="rounded-full bg-lilac px-2 text-xs font-semibold text-night">{strings.sky.simulated}</span>
+        )}
+      </button>
+      {open && (
+        <div className="mt-2 max-w-sm space-y-3 rounded-2xl bg-night/70 p-3 ring-1 ring-[rgba(255,255,255,0.12)] backdrop-blur-md">
+          <SimulationRow
+            label={strings.sky.simulateTime}
+            options={(["morning", "day", "evening", "night"] as const).map((key) => [key, PHASE_TEXT[key]])}
+            value={simulation.phase}
+            onChange={(phase) => setSimulation({ ...simulation, phase })}
+          />
+          <SimulationRow
+            label={strings.sky.simulateWeather}
+            options={(["clear", "cloudy", "rain", "snow"] as const).map((key) => [key, WEATHER_TEXT[key]])}
+            value={simulation.weather}
+            onChange={(kind) => setSimulation({ ...simulation, weather: kind })}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** "Rigtig" (the real one) plus each choice. */
+function SimulationRow<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: [T, string][];
+  value: T | undefined;
+  onChange: (value: T | undefined) => void;
+}) {
+  const all: [T | undefined, string][] = [[undefined, strings.sky.real], ...options];
+  return (
+    <fieldset>
+      <legend className="mb-1.5 text-xs font-medium text-stone-700">{label}</legend>
+      <div className="flex flex-wrap gap-1.5">
+        {all.map(([key, text]) => (
+          <button
+            key={key ?? "real"}
+            type="button"
+            onClick={() => onChange(key)}
+            aria-pressed={value === key}
+            className={`rounded-full px-3 py-1 text-sm font-medium ring-1 ${
+              value === key ? "bg-lilac text-night ring-lilac" : "text-stone-800 ring-[rgba(255,255,255,0.14)] hover:bg-night/60"
+            }`}
+          >
+            {text}
+          </button>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 

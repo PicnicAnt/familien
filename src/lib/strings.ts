@@ -195,6 +195,15 @@ export const strings = {
     cloudy: "Skyet",
     rain: "Regn",
     snow: "Sne",
+    morning: "Morgen",
+    day: "Dag",
+    evening: "Aften",
+    night: "Nat",
+    /** Simulating another time of day or weather (tap the weather pill). */
+    simulated: "Simuleret",
+    simulateTime: "Tidspunkt",
+    simulateWeather: "Vejr",
+    real: "Rigtig",
   },
 
   ai: {
