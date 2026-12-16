@@ -233,7 +233,8 @@ export function useWishLinkEditor({
   const findButton = link ? (
     <div className="flex shrink-0 flex-col">
       {findOnly}
-      <div className="-mt-1 flex min-h-7 items-center">{linkIcon("h-7 w-8")}</div>
+      {/* As tall as the link chip beside it, so their middles line up. */}
+      <div className="-mt-1 flex">{linkIcon("h-5 w-8")}</div>
     </div>
   ) : (
     findOnly
