@@ -135,3 +135,17 @@ export async function setAiBalance(balanceUsd: number): Promise<void> {
     .values({ id: "main", balanceUsd, setAt: now })
     .onConflictDoUpdate({ target: schema.aiBalance.id, set: { balanceUsd, setAt: now } });
 }
+
+/** What was spent per day (Copenhagen dates, "2026-12-16"), for the last `days` days. */
+export async function getDailyUsage(days = 62): Promise<{ today: string; daily: { day: string; usd: number }[] }> {
+  const day = sql<string>`to_char((${schema.aiUsage.createdAt} at time zone 'Europe/Copenhagen')::date, 'YYYY-MM-DD')`;
+  const rows = await db
+    .select({ day, usd: sql<number>`sum(${schema.aiUsage.costUsd})::float8` })
+    .from(schema.aiUsage)
+    .where(gte(schema.aiUsage.createdAt, sql`now() - make_interval(days => ${days})`))
+    .groupBy(day)
+    .orderBy(day);
+  // "sv-SE" writes dates as 2026-12-16.
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Copenhagen" }).format(new Date());
+  return { today, daily: rows };
+}
