@@ -96,6 +96,7 @@ export async function queryListItems(listId: string): Promise<ListItemDto[]> {
       emoji: todoItems.emoji,
       isDone: todoItems.isDone,
       sortOrder: todoItems.sortOrder,
+      link: todoItems.link,
     })
     .from(todoItems)
     .where(eq(todoItems.listId, listId))

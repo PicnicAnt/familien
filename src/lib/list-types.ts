@@ -9,6 +9,8 @@ export type ListItemDto = {
   emoji: string | null;
   isDone: boolean;
   sortOrder: number;
+  /** Wish lists: where it can be bought. */
+  link: string | null;
 };
 
 /**
@@ -32,6 +34,43 @@ export type SuggestionDto = {
 export const MAX_ITEM_LENGTH = 200;
 export const MAX_LIST_NAME_LENGTH = 60;
 export const MAX_RESERVER_NAME_LENGTH = 40;
+export const MAX_LINK_LENGTH = 500;
+
+/**
+ * An http(s) link from what was typed ("saxo.com/bog" gets https://), normalised,
+ * or null if it isn't one.
+ */
+export function parseLink(raw: string): string | null {
+  const value = raw.trim();
+  if (!value || value.length > MAX_LINK_LENGTH) return null;
+  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(value) ? value : `https://${value}`;
+  try {
+    const url = new URL(withScheme);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    if (!url.hostname.includes(".") || url.username || url.password) return null;
+    return url.href.length <= MAX_LINK_LENGTH ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/** "https://www.saxo.com/dk/bog" → "saxo.com". */
+export function linkDomain(link: string): string {
+  try {
+    return new URL(link).hostname.replace(/^www\./, "");
+  } catch {
+    return link;
+  }
+}
+
+/** Takes a link out of an added wish: "Lego https://lego.com/x" → "Lego" and the link. */
+export function splitLink(raw: string): { text: string; link: string | null } {
+  const match = /https?:\/\/\S+/i.exec(raw);
+  const link = match ? parseLink(match[0]) : null;
+  if (!match || !link) return { text: raw, link: null };
+  const text = (raw.slice(0, match.index) + raw.slice(match.index + match[0].length)).replace(/\s+/g, " ").trim();
+  return { text: text || linkDomain(link), link };
+}
 
 /**
  * UUID v4 that also works on plain http:// LAN addresses, where

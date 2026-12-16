@@ -42,7 +42,7 @@ export async function knownEmojis(listId: string, texts: string[]): Promise<Map<
  */
 export async function insertItems(
   listId: string,
-  items: { id: string; text: string }[],
+  items: { id: string; text: string; link?: string | null }[],
   userId: string | null,
 ): Promise<string[]> {
   const ids: string[] = [];
@@ -72,6 +72,7 @@ export async function insertItems(
           id: item.id,
           listId,
           text: item.text,
+          link: item.link ?? null,
           emoji: emojis.get(categoryKey(item.text)) ?? null,
           createdBy: userId,
           sortOrder: sortOrder++,

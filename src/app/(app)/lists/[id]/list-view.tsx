@@ -41,6 +41,7 @@ import {
   MAX_ITEM_LENGTH,
   newId,
   splitItemText,
+  splitLink,
   type ListItemDto,
   type ListType,
   type ReservationDto,
@@ -55,8 +56,10 @@ import {
   getListOffers,
   reorderItems,
   setItemDone,
+  setItemLink,
   updateItemText,
 } from "../actions";
+import { WishLink, WishLinkEditor } from "@/components/wish-link";
 import { ReservationTag, useReservations } from "./reservations";
 
 const POLL_INTERVAL_MS = 5000;
@@ -236,7 +239,8 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
 
   function add(texts: string[]) {
     if (texts.length === 0) return;
-    const newItems = texts.map((text) => ({ id: newId(), text }));
+    // A link in a wish ("Lego https://…") becomes its link.
+    const newItems = texts.map((text) => ({ id: newId(), ...(type === "wishlist" ? splitLink(text) : { text, link: null }) }));
     const emojiOf = (text: string) =>
       suggestions.find((suggestion) => suggestion.key === categoryKey(text))?.emoji ?? null;
     void mutate(
@@ -331,6 +335,13 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
     void mutate(
       (current) => current.filter((existing) => existing.id !== item.id),
       () => deleteItem(listId, item.id),
+    );
+  }
+
+  function changeLink(item: ListItemDto, link: string | null) {
+    void mutate(
+      (current) => current.map((existing) => (existing.id === item.id ? { ...existing, link } : existing)),
+      () => setItemLink(listId, item.id, link),
     );
   }
 
@@ -581,6 +592,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
                         onDelete={() => remove(item)}
                         onStartEdit={() => startEditing(item.id)}
                         onSaveEdit={(text) => rename(item, text)}
+                        onSaveLink={type === "wishlist" ? (link) => changeLink(item, link) : undefined}
                         onCancelEdit={() => startEditing(null)}
                       />
                     )}
@@ -746,6 +758,7 @@ function ItemRow({
   onStartEdit,
   onSaveEdit,
   onCancelEdit,
+  onSaveLink,
 }: {
   item: ListItemDto;
   offers?: MatchedOffer[];
@@ -762,6 +775,8 @@ function ItemRow({
   onStartEdit?: () => void;
   onSaveEdit?: (text: string) => void;
   onCancelEdit?: () => void;
+  /** Wish lists: the wish's link can be changed. */
+  onSaveLink?: (link: string | null) => void;
 }) {
   return (
     <div className="flex min-h-12 items-center gap-1 pr-2 pl-1">
@@ -833,6 +848,15 @@ function ItemRow({
             )}
           </button>
           {reservation && <ReservationTag reservation={reservation} />}
+          {onSaveLink ? (
+            <WishLinkEditor link={item.link} itemText={item.text} onSave={onSaveLink} />
+          ) : (
+            item.link && (
+              <div className="-mt-1 pb-2">
+                <WishLink link={item.link} />
+              </div>
+            )
+          )}
           {!item.isDone && offers && offers.length > 0 && (
             <OfferTags offers={offers} itemText={item.text} oneStore={oneStore} />
           )}

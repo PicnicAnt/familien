@@ -75,6 +75,8 @@ export const todoItems = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     completedAt: timestamp("completed_at", { withTimezone: true }),
     sortOrder: integer("sort_order").notNull().default(0),
+    /** Wish lists: where the wish can be bought (http(s) URL). */
+    link: text("link"),
     /** Wish lists: reserved by a visitor of the shared link, under this name. */
     reservedBy: text("reserved_by"),
     reservedAt: timestamp("reserved_at", { withTimezone: true }),

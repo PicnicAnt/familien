@@ -12,6 +12,8 @@ import { db, schema } from "@/lib/db";
 import { categoryKey, sectionRank } from "@/lib/grocery-sections";
 import {
   MAX_ITEM_LENGTH,
+  MAX_LINK_LENGTH,
+  parseLink,
   MAX_LIST_NAME_LENGTH,
   type ListItemDto,
   type ReservationDto,
@@ -26,6 +28,12 @@ const { listItemHistory, listItemTicks, todoItems, todoLists } = schema;
 
 const uuid = z.uuid();
 const itemText = z.string().trim().min(1).max(MAX_ITEM_LENGTH);
+/** An http(s) link, as typed ("saxo.com/x" is taken as https://saxo.com/x). */
+const wishLink = z
+  .string()
+  .max(MAX_LINK_LENGTH)
+  .transform((value) => parseLink(value) ?? "")
+  .pipe(z.url({ protocol: /^https?$/ }).max(MAX_LINK_LENGTH));
 const listName = z.string().trim().min(1).max(MAX_LIST_NAME_LENGTH);
 const listType = z.enum(["shopping", "todo", "wishlist"]);
 const LIST_TYPE_ICONS = { shopping: "basket", todo: "check", wishlist: "gift" } as const;
@@ -53,10 +61,34 @@ export async function addItems(
   listId: string,
   items: { id: string; text: string }[],
 ): Promise<ListItemDto[]> {
-  const parsed = z.array(z.object({ id: uuid, text: itemText })).min(1).max(100).parse(items);
+  const parsed = z
+    .array(z.object({ id: uuid, text: itemText, link: wishLink.nullish() }))
+    .min(1)
+    .max(100)
+    .parse(items);
   return withList(listId, async (id, userId) => {
-    await insertItems(id, parsed, userId);
+    // Links are only for wishes.
+    const keepLinks = (await listTypeOf(id)) === "wishlist";
+    await insertItems(id, parsed.map((item) => ({ ...item, link: keepLinks ? item.link : null })), userId);
   });
+}
+
+/** Sets or clears (null) where a wish can be bought. Wish lists only. */
+export async function setItemLink(listId: string, itemId: string, link: string | null): Promise<ListItemDto[]> {
+  const id = uuid.parse(itemId);
+  const value = link === null ? null : wishLink.parse(link);
+  return withList(listId, async (list) => {
+    if ((await listTypeOf(list)) !== "wishlist") throw new Error("Links are only for wish lists");
+    await db
+      .update(todoItems)
+      .set({ link: value })
+      .where(and(eq(todoItems.id, id), eq(todoItems.listId, list)));
+  });
+}
+
+async function listTypeOf(listId: string) {
+  const [row] = await db.select({ type: todoLists.type }).from(todoLists).where(eq(todoLists.id, listId));
+  return row?.type;
 }
 
 export async function setItemDone(

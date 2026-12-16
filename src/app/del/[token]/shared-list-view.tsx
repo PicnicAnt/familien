@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { MAX_RESERVER_NAME_LENGTH, type ListType } from "@/lib/list-types";
 import type { PublicItem } from "@/lib/shared-lists";
 import { strings } from "@/lib/strings";
+import { WishLink } from "@/components/wish-link";
 import { reserveWish, undoReservation } from "./actions";
 
 /** The visitor's name, remembered in this browser for the next wish. */
@@ -99,6 +100,11 @@ export function SharedListView({
                       </button>
                     ) : null)}
                 </div>
+                {item.link && (
+                  <div className="mt-1 pl-9">
+                    <WishLink link={item.link} />
+                  </div>
+                )}
                 {isWishlist && reservingId === item.id && !item.reserved && (
                   <form action={(formData) => reserve(item, formData)} className="mt-2 flex flex-wrap gap-2">
                     <input
