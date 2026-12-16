@@ -487,7 +487,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
         <button
           type="submit"
           disabled={!draft.trim()}
-          className="absolute top-1.5 right-1.5 flex h-[calc(100%-0.75rem)] items-center gap-1.5 rounded-lg bg-stone-900 px-3 text-sm font-medium text-white disabled:opacity-40"
+          className="absolute top-1.5 right-1.5 flex h-[calc(100%-0.75rem)] items-center gap-1.5 rounded-lg bg-lilac px-3 text-sm font-semibold text-night hover:bg-lilac/90 disabled:opacity-40"
         >
           <svg aria-hidden viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-[2.5]">
             <path d="M10 4v12M4 10h12" strokeLinecap="round" />
