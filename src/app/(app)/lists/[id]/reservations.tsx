@@ -47,9 +47,15 @@ export function useReservations(listId: string) {
         onClick={toggle}
         disabled={isPending}
         aria-pressed={reservations !== null}
-        className="sky-chip rounded-lg px-3 py-2 text-sm font-medium disabled:opacity-60"
+        className="sky-chip flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium disabled:opacity-60"
       >
-        {reservations ? strings.lists.hideReservations : strings.lists.showReservations}
+        {/* An open eye while they show, struck through while hidden. */}
+        <svg aria-hidden viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10Z" />
+          <circle cx="10" cy="10" r="2.5" />
+          {!reservations && <path d="M3.5 3.5l13 13" />}
+        </svg>
+        {strings.lists.reservations}
       </button>
     </>
   );
