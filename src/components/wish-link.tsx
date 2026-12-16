@@ -6,7 +6,7 @@ import { formatPrice } from "@/lib/stores";
 import { MAX_LINK_LENGTH, linkDomain, newId, parseLink } from "@/lib/list-types";
 import { strings } from "@/lib/strings";
 
-/** Where a wish can be bought: the shop's domain, opening in a new tab, and its Trustpilot stars if known. */
+/** Where a wish can be bought: the shop's domain, opening in a new tab, and its rating if known. */
 export function WishLink({
   link,
   rating = null,
@@ -24,7 +24,7 @@ export function WishLink({
   const domain = linkDomain(link);
   return (
     <span className="inline-flex max-w-full flex-wrap items-center gap-2">
-      {/* One tag: the shop's link, and its Trustpilot score beside it inside the tag. */}
+      {/* One tag: the shop's link, and its rating beside it inside the tag. */}
       <span className="inline-flex max-w-full items-center overflow-hidden rounded-full bg-lilac/15 text-xs font-medium text-lilac ring-1 ring-lilac/30">
       <a
         href={link}
@@ -72,7 +72,7 @@ function LinkPrice({ priceOre, source }: { priceOre: number; source: string | nu
   );
 }
 
-/** The shop's TrustScore ("★ 4,4") inside the link tag, linking to its Trustpilot page. */
+/** The shop's rating ("★ 4,4") inside the link tag, linking to where it is from (Trustpilot or PriceRunner). */
 function StarRating({
   rating,
   reviews,
@@ -80,9 +80,8 @@ function StarRating({
   rating: number;
   reviews: string | null;
 }) {
-  const label = strings.lists.trustpilotRating(
-    rating.toLocaleString("da-DK", { minimumFractionDigits: 1 }),
-  );
+  const source = reviews && /pricerunner\./i.test(reviews) ? "PriceRunner" : "Trustpilot";
+  const label = strings.lists.shopRating(source, rating.toLocaleString("da-DK", { minimumFractionDigits: 1 }));
   const stars = (
     <>
       <span aria-hidden className="text-[#ffd166]">★</span>
