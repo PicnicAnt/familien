@@ -25,7 +25,22 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="da" className={`${outfit.variable} ${quicksand.variable} h-full antialiased`}>
-      <body className="min-h-full bg-night text-stone-900">{children}</body>
+      <body className="min-h-full bg-night text-stone-900">
+        {/* The rainbow of AI icons (.ai-icon in globals.css), in the 20×20 space the icons use. */}
+        <svg aria-hidden width="0" height="0" className="absolute">
+          <defs>
+            <linearGradient id="ai-rainbow" gradientUnits="userSpaceOnUse" x1="2" y1="2" x2="18" y2="18">
+              <stop offset="0" stopColor="#ff6b8a" />
+              <stop offset="0.25" stopColor="#ffb86b" />
+              <stop offset="0.45" stopColor="#ffe66b" />
+              <stop offset="0.65" stopColor="#7ee0c3" />
+              <stop offset="0.82" stopColor="#6bb8ff" />
+              <stop offset="1" stopColor="#b48cff" />
+            </linearGradient>
+          </defs>
+        </svg>
+        {children}
+      </body>
     </html>
   );
 }

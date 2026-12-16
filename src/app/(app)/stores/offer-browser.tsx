@@ -259,8 +259,14 @@ export function OfferBrowser({
             type="button"
             onClick={() => startRefresh(() => refreshAllOffers())}
             disabled={isRefreshing}
-            className="ai-border relative rounded-lg px-2 py-1 font-medium text-stone-600 hover:bg-stone-200 disabled:opacity-60"
+            className={`relative flex items-center gap-1.5 rounded-lg px-2 py-1 font-medium text-stone-600 hover:bg-stone-200 disabled:opacity-60 ${
+              isRefreshing ? "ai-busy" : ""
+            }`}
           >
+            {/* Rainbow: fetching also has Claude estimate normal prices. */}
+            <svg aria-hidden viewBox="0 0 20 20" className="ai-icon size-4 fill-none stroke-current stroke-2">
+              <path d="M16 10a6 6 0 1 1-1.8-4.3M16 3.5v3h-3" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
             {isRefreshing ? strings.stores.refreshing : strings.stores.refresh}
           </button>
         </span>

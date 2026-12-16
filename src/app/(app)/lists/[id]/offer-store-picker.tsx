@@ -80,8 +80,8 @@ export function OfferStorePicker({
         aria-controls={menuId}
         aria-label={`${t.offerStoresLabel}: ${loading || failed ? label : chosen.map(storeName).join(", ")}`}
         className={`relative flex max-w-64 items-center gap-2 rounded-lg bg-amber-100 px-3 py-2 text-sm font-medium text-amber-900 ${
-          // Rainbow while Claude matches the offers.
-          loading ? "ai-border animate-pulse" : ""
+          // The rainbow edge spins while Claude matches the offers.
+          loading ? "ai-busy" : ""
         }`}
       >
         <svg aria-hidden viewBox="0 0 20 20" className="size-4 shrink-0 fill-none stroke-current stroke-2">

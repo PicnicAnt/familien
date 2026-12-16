@@ -492,12 +492,14 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
             <button
               type="button"
               onClick={() => setOfferStores("auto")}
-              // Only the first time asks Claude to match the offers; after that they are known.
-              className={`relative flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-200 ${
-                hasOffers ? "" : "ai-border"
-              }`}
+              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-200"
             >
-              <svg aria-hidden viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-2">
+              {/* Rainbow (AI) only the first time: then Claude matches the offers; after that they are known. */}
+              <svg
+                aria-hidden
+                viewBox="0 0 20 20"
+                className={`size-4 fill-none stroke-current stroke-2 ${hasOffers ? "" : "ai-icon"}`}
+              >
                 <path d="M10.5 3H16a1 1 0 0 1 1 1v5.5l-7.5 7.5L3 10.5 10.5 3Z" />
                 <circle cx="13.5" cy="6.5" r="1" />
               </svg>
@@ -517,13 +519,11 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
               onClick={autoSort}
               disabled={isSorting}
               aria-busy={isSorting}
-              className="ai-border relative flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-200 disabled:opacity-60"
+              className={`relative flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-200 disabled:opacity-60 ${
+                isSorting ? "ai-busy" : ""
+              }`}
             >
-              <svg
-                aria-hidden
-                viewBox="0 0 20 20"
-                className={`size-4 fill-none stroke-current stroke-2 ${isSorting ? "animate-pulse" : ""}`}
-              >
+              <svg aria-hidden viewBox="0 0 20 20" className="ai-icon size-4 fill-none stroke-current stroke-2">
                 <path d="M6 4v12M3 13l3 3 3-3M14 16V4M11 7l3-3 3 3" />
               </svg>
               {isSorting ? strings.lists.autoSorting : strings.lists.autoSort}

@@ -162,11 +162,22 @@ select {
 }
 
 /*
- * A rainbow border on what asks AI (Claude) or what it estimated or guessed, such as an
- * estimated discount. Drawn inside the element's own edge, so it changes no size, and on top
- * of any background. Positioned elements only: add `relative` unless the element is absolute.
+ * AI in the app (Claude):
+ * - .ai-icon: the icon of a button that asks it, in the rainbow (the gradient #ai-rainbow is
+ *   defined once in the root layout).
+ * - .ai-border: a thin rainbow edge on what it estimated, such as an estimated discount.
+ * - .ai-busy: a rainbow edge that spins round while it works.
+ * Edges are drawn inside the element's own edge, so they change no size, and on top of any
+ * background. Positioned elements only: add `relative` unless the element is absolute.
  */
-.ai-border::before {
+.ai-icon.fill-current {
+  fill: url(#ai-rainbow);
+}
+.ai-icon.stroke-current {
+  stroke: url(#ai-rainbow);
+}
+.ai-border::before,
+.ai-busy::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -179,4 +190,34 @@ select {
   -webkit-mask-composite: xor;
   mask-composite: exclude;
   pointer-events: none;
+}
+@property --ai-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes ai-spin {
+  to {
+    --ai-angle: 360deg;
+  }
+}
+.ai-busy::before {
+  padding: 2px;
+  background: conic-gradient(
+    from var(--ai-angle),
+    #ff6b8a,
+    #ffb86b,
+    #ffe66b,
+    #7ee0c3,
+    #6bb8ff,
+    #b48cff,
+    transparent 75%,
+    #ff6b8a
+  );
+  animation: ai-spin 1.4s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-busy::before {
+    animation: none;
+  }
 }

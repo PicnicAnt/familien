@@ -163,19 +163,27 @@ export function MealPlanner({
     );
 
   function suggest(dates: string[]) {
+  /** Days Claude is suggesting a dish for: their suggest button spins. */
+  const [suggesting, setSuggesting] = useState<Set<string>>(new Set());
+
     if (dates.length === 0) {
       setMessage(strings.meals.nothingToSuggest);
       return;
     }
     void run(dates, async () => {
-      await flushHome(dates);
-      const result = await suggestMeals(dates);
-      if (!result.ok) {
-        setMessage(strings.meals.suggestError);
-        return null;
+    setSuggesting((current) => new Set([...current, ...dates]));
+      try {
+        await flushHome(dates);
+        const result = await suggestMeals(dates);
+        if (!result.ok) {
+          setMessage(strings.meals.suggestError);
+          return null;
+        }
+        findRecipes(result.days);
+        return result.days;
+      } finally {
+        setSuggesting((current) => new Set([...current].filter((date) => !dates.includes(date))));
       }
-      findRecipes(result.days);
-      return result.days;
     });
   }
 
@@ -193,9 +201,11 @@ export function MealPlanner({
           onClick={() => suggest(emptyDates)}
           disabled={busy.size > 0}
           aria-busy={isSuggestingAll}
-          className="ai-border relative flex items-center gap-2 rounded-xl bg-night/60 px-4 py-3 font-medium text-stone-900 backdrop-blur-md hover:bg-night/80 disabled:opacity-50"
+          className={`relative flex items-center gap-2 rounded-xl bg-night/60 px-4 py-3 font-medium text-stone-900 ring-1 ring-[rgba(255,255,255,0.12)] backdrop-blur-md hover:bg-night/80 disabled:opacity-50 ${
+            isSuggestingAll ? "ai-busy" : ""
+          }`}
         >
-          <SparkleIcon className={isSuggestingAll ? "animate-pulse" : ""} />
+          <SparkleIcon />
           {strings.meals.suggestEmpty}
         </button>
         <span className="sr-only" aria-live="polite">
@@ -233,6 +243,7 @@ export function MealPlanner({
               family={family}
               isBusy={busy.has(day.date)}
               anyBusy={busy.size > 0}
+              isSuggesting={suggesting.has(day.date)}
               showOffers={showOffers}
               onChange={(patch) => update(day.date, patch)}
               onAbsentChange={(ids) => setAbsent(day.date, ids)}
@@ -297,6 +308,7 @@ function DayCard({
   family,
   isBusy,
   anyBusy,
+  isSuggesting,
   showOffers,
   onChange,
   onAbsentChange,
@@ -313,6 +325,7 @@ function DayCard({
   family: Member[];
   isBusy: boolean;
   anyBusy: boolean;
+  isSuggesting: boolean;
   showOffers: boolean;
   onChange: (patch: Parameters<typeof saveMealDay>[1]) => void;
   onAbsentChange: (absentMemberIds: string[]) => void;
@@ -437,7 +450,9 @@ function DayCard({
                 type="button"
                 onClick={onSuggest}
                 disabled={anyBusy || homeCount === 0}
-                className="ai-border relative flex items-center gap-1.5 rounded-l-lg px-2 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50"
+                className={`relative flex items-center gap-1.5 rounded-l-lg px-2 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50 ${
+                  isSuggesting ? "ai-busy" : ""
+                }`}
               >
                 <SparkleIcon />
                 {day.dish ? strings.meals.newSuggestion : strings.meals.suggestOne}
@@ -504,9 +519,9 @@ function RecipeLine({
       <span
         role="status"
         aria-label={t.findingRecipe}
-        className="ai-border relative flex min-h-9 shrink-0 animate-pulse items-center gap-1.5 rounded-full px-3 text-xs font-medium text-stone-500"
+        className="ai-busy relative flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-stone-500"
       >
-        <BookIcon />
+        <BookIcon ai />
         {t.findingRecipeShort}
       </span>
     );
@@ -518,9 +533,9 @@ function RecipeLine({
         onClick={onFind}
         disabled={disabled}
         title={search === "notFound" ? t.noRecipe : undefined}
-        className="ai-border relative flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-stone-600 hover:text-stone-900 disabled:opacity-50"
+        className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium ring-1 text-stone-600 ring-[rgba(255,255,255,0.12)] hover:text-stone-900 hover:ring-lilac/60 disabled:opacity-50"
       >
-        <BookIcon />
+        <BookIcon ai />
         {search === "notFound" ? t.findRecipeAgain : t.findRecipe}
       </button>
       {search === "notFound" && (
@@ -537,9 +552,14 @@ function RecipeLine({
   );
 }
 
-function BookIcon() {
+/** `ai`: in the rainbow, on a button that asks Claude. */
+function BookIcon({ ai = false }: { ai?: boolean }) {
   return (
-    <svg aria-hidden viewBox="0 0 20 20" className="size-4 shrink-0 fill-none stroke-current stroke-[1.6] opacity-70">
+    <svg
+      aria-hidden
+      viewBox="0 0 20 20"
+      className={`size-4 shrink-0 fill-none stroke-current stroke-[1.6] ${ai ? "ai-icon" : "opacity-70"}`}
+    >
       <path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H16v12H5.5A1.5 1.5 0 0 0 4 16.5v-12ZM4 16.5A1.5 1.5 0 0 0 5.5 18H16" />
     </svg>
   );
@@ -765,7 +785,7 @@ function RecipeSteps({
             type="button"
             onClick={onFetch}
             disabled={disabled || searching}
-            className={`ai-border relative rounded-lg px-2 py-1 font-medium text-stone-800 disabled:opacity-50 ${searching ? "animate-pulse" : ""}`}
+            className={`relative flex items-center gap-1.5 rounded-lg px-2 py-1 font-medium text-stone-800 disabled:opacity-50 ${searching ? "ai-busy" : ""}`}
           >
             {searching ? strings.meals.findingRecipeShort : strings.meals.recipeFetchSteps}
           </button>
@@ -780,14 +800,17 @@ function RecipeSteps({
         {strings.meals.recipeSource(siteName(recipe.url))}
         <span className="sr-only"> {strings.meals.opensInNewTab}</span>
       </a>
+            <SparkleIcon />
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={onAnother}
           disabled={disabled || searching}
-          className="ai-border relative flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50"
+          className={`relative flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-stone-700 ring-1 ring-stone-300 hover:bg-stone-100 disabled:opacity-50 ${
+            searching ? "ai-busy" : ""
+          }`}
         >
-          <SparkleIcon className={searching ? "animate-pulse" : ""} />
+          <SparkleIcon />
           {searching ? strings.meals.findingRecipeShort : strings.meals.anotherRecipe}
         </button>
         {search === "noOther" && (
@@ -842,7 +865,7 @@ function DishInput({
 
 function SparkleIcon({ className = "" }: { className?: string }) {
   return (
-    <svg aria-hidden viewBox="0 0 20 20" className={`size-4 fill-current ${className}`}>
+    <svg aria-hidden viewBox="0 0 20 20" className={`ai-icon size-4 fill-current ${className}`}>
       <path d="M10 2l1.8 4.7L16.5 8.5l-4.7 1.8L10 15l-1.8-4.7L3.5 8.5l4.7-1.8zM15.5 13l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" />
     </svg>
   );
