@@ -91,10 +91,10 @@ export async function setItemLink(listId: string, itemId: string, link: string |
 export type FindWishLinkResult = { ok: true; items: ListItemDto[] } | { ok: false; reason: "none" | "error" | "stopped" };
 
 /**
- * "Find side": Claude looks the wish up on a price comparison (Prisjagt/PriceRunner) and picks
- * the cheapest shop with at least MIN_SHOP_RATING on Trustpilot, and sets it as the wish's link
- * with the rating and price. A wish that
- * already has a link gets one from another shop. `token` lets the app stop it (cancelAiWork):
+ * "Find side": Claude looks the wish up on PriceRunner and sets the wish's link to the cheapest
+ * well-rated shop (with its rating and price), else the product's PriceRunner page, else
+ * PriceRunner's search for the wish (see findWishShop). A wish that already has a link gets
+ * another one. `token` lets the app stop it (cancelAiWork):
  * then the link is left as it was.
  */
 export async function findWishLink(listId: string, itemId: string, token?: string): Promise<FindWishLinkResult> {

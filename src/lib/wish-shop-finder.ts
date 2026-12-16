@@ -8,8 +8,8 @@ import { db, schema } from "@/lib/db";
 import { MIN_SHOP_RATING, linkDomain, parseLink } from "@/lib/list-types";
 import { recordAiUsage } from "@/lib/ai-usage";
 
-// Mostly searching and reading pages. Haiku costs a twentieth of Sonnet per token; a lookup
-// with Sonnet and no caching cost about 1 $.
+// Mostly reading pages. Haiku costs a twentieth of Sonnet per token; a lookup with Sonnet,
+// web searches to find the product and no caching cost about 1 $.
 const MODEL = "claude-haiku-5-5";
 /** TrustScores read within this many days are reused instead of fetching Trustpilot again. */
 const RATING_DAYS = 30;
@@ -17,62 +17,74 @@ const RATING_DAYS = 30;
 const MAX_CONTINUATIONS = 3;
 
 const ShopSchema = z.object({
+  /**
+   * "shop": a shop's own page was found. "product": the product was found on PriceRunner, but
+   * no shop page. "search": the wish fits several products (or none): link to the search.
+   */
+  kind: z.enum(["shop", "product", "search"]),
+  /** The product's PriceRunner page (https://www.pricerunner.dk/pl/…), or null. */
+  productUrl: z.string().nullable(),
   /** The shop's own product page, copied exactly from a search result or fetched page, or null. */
   url: z.string().nullable(),
-  /** Where the rating is from: PriceRunner's own shop rating on its page, or Trustpilot. */
-  ratingSource: z.enum(["pricerunner", "trustpilot"]),
+  /** Where the shop's rating is from: PriceRunner's own shop rating on the product page, or Trustpilot. */
+  ratingSource: z.enum(["pricerunner", "trustpilot"]).nullable(),
   /** The shop's Trustpilot page, e.g. https://www.trustpilot.com/review/www.saxo.com, or null. */
   trustpilotUrl: z.string().nullable(),
   /** The shop's rating, e.g. 4.3, or null. */
   rating: z.number().nullable(),
-  /** The price comparison page (Prisjagt or PriceRunner) the price was read from, or null. */
-  comparisonUrl: z.string().nullable(),
-  /** The shop's price there in kroner, e.g. 969 or 299.95, or null. */
+  /** The shop's price on the PriceRunner page in kroner, e.g. 969 or 299.95, or null. */
   price: z.number().nullable(),
 });
 
 const MIN = MIN_SHOP_RATING.toLocaleString("da-DK");
 
-const SYSTEM_PROMPT = `Du finder den billigste webshop, hvor et ønske fra en dansk families ønskeseddel kan købes, blandt butikker med gode anmeldelser.
+const SYSTEM_PROMPT = `Du finder, hvor et ønske fra en dansk families ønskeseddel kan købes billigst, via PriceRunner.
 
-1. Find varen på PriceRunner: søg efter "<varen> pricerunner" med web_search, og hent varens produktside (https://www.pricerunner.dk/pl/…) med web_fetch. web_fetch kan kun hente adresser, der har stået i et søgeresultat. Ønsket kan være skrevet anderledes end varens navn (fx "Pitch Black - Booster Bundle - Pokemon kort" er "Pokémon ME05 Mega Evolution: Pitch Black Booster Pack Bundle"), men tjek, at det er den samme vare (samme model, udgave og størrelse). Siden viser butikkerne med PriceRunners butiksvurdering og pris, fx "Sneakerground 5.0 (17) … 399 kr.". Findes varen ikke på PriceRunner, så brug Prisjagt på samme måde ("<varen> prisjagt", https://prisjagt.dk/product.php?p=…).
-2. Gå butikkerne igennem fra den billigste, og find deres vurdering:
-   a. Står butikken under "Kendte Trustpilot-scorer" i beskeden, så brug den score (ratingSource "trustpilot"). Den går forud for PriceRunners vurdering.
-   b. Ellers: viser PriceRunner-siden en butiksvurdering med mindst 3 anmeldelser, så brug den (ratingSource "pricerunner").
-   c. Ellers: søg efter "<butikkens domæne> trustpilot", og hent butikkens Trustpilot-side (fx https://www.trustpilot.com/review/www.proshop.dk) med web_fetch. Læs TrustScore (fx "rated … with 4.4 / 5"). En score fra et søgeresultat tæller ikke.
+1. Søg efter "site:pricerunner.dk <ønsket>" med web_search (PriceRunners egen søgeside kan ikke hentes). Er produktet ikke blandt resultaterne, så søg én gang til uden site: og med en kortere form af ønsket, fx "Pitch Black Booster Bundle pricerunner". Er der blandt resultaterne ét PriceRunner-produkt (https://www.pricerunner.dk/pl/…), der klart er det ønskede, så hent dets produktside med web_fetch. Ønsket kan være skrevet anderledes end produktets navn (fx er "Pitch Black - Booster Bundle - Pokemon kort" det samme som "Pokémon ME05 Mega Evolution: Pitch Black Booster Pack Bundle"). Passer flere forskellige produkter (fx forskellige størrelser, udgaver eller modeller), er ønsket for generelt, eller findes intet, så stop og svar kind "search".
+2. Produktsiden viser butikkerne med pris og PriceRunners butiksvurdering, fx "Sneakerground 5.0 (17) … 399 kr.". Gå butikkerne igennem fra den laveste pris, og find deres vurdering:
+   a. Står butikken under "Kendte Trustpilot-scorer" i beskeden, så brug den (ratingSource "trustpilot").
+   b. Ellers: viser produktsiden en butiksvurdering med mindst 3 anmeldelser, så brug den (ratingSource "pricerunner").
+   c. Ellers: søg efter "<butikkens domæne> trustpilot" med web_search, og hent butikkens Trustpilot-side med web_fetch. Læs TrustScore (fx "rated … with 4.4 / 5"). En score fra et søgeresultat tæller ikke.
    Vælg den billigste butik med en vurdering på mindst ${MIN}. Spring markedspladser med mange sælgere over.
-3. Find butikkens egen side med varen: søg efter "<butikkens navn> <varens navn>" med web_search, og brug adressen på butikkens eget domæne. Brug aldrig prissammenligningens "Til butik"-links eller andre videresendelser. Finder du ikke siden efter et par søgninger, så tag den næste butik.
-4. Findes varen hverken på PriceRunner eller Prisjagt, så find den i en dansk webshop med web_search, tjek butikken på Trustpilot som i 2c, og svar med comparisonUrl og price null.
+3. Find butikkens egen side med varen: søg efter "<butikkens navn> <produktets navn>" med web_search, og brug adressen på butikkens eget domæne. Brug aldrig PriceRunners "Til butik"-links eller andre videresendelser. Finder du ikke siden efter et par søgninger, så tag den næste butik.
+4. Finder du ingen butik med en egen side, så svar kind "product".
 
 Svar:
-- url: adressen på butikkens egen produktside, kopieret nøjagtigt fra søgeresultatet eller den hentede side. Find aldrig selv på en adresse. null, hvis du ikke fandt varen i en butik med mindst ${MIN} stjerner.
-- ratingSource: "pricerunner" eller "trustpilot", efter hvor vurderingen er fra.
-- trustpilotUrl: butikkens Trustpilot-side, som du hentede eller som stod ved den kendte score; null ved "pricerunner".
-- rating: butikkens vurdering som tal (fx 4.3).
-- comparisonUrl: prissammenligningens side for varen, som du hentede, eller null.
-- price: butikkens pris på den side i kroner, som tal (fx 969 eller 299.95), eller null.`;
+- kind: "shop", "product" eller "search".
+- productUrl: PriceRunners produktside, som du hentede (null ved "search").
+- url: butikkens egen produktside, kopieret nøjagtigt fra søgeresultatet eller den hentede side; null, hvis kind ikke er "shop". Find aldrig selv på en adresse.
+- ratingSource, trustpilotUrl, rating: butikkens vurdering, som i trin 2 (trustpilotUrl null ved "pricerunner").
+- price: butikkens pris på produktsiden i kroner, som tal (fx 969 eller 299.95), eller null.`;
 
 export type ShopFind = {
   url: string;
-  rating: number;
-  reviewsUrl: string;
+  /** The shop's rating and where it is from (Trustpilot or PriceRunner); null for a PriceRunner link. */
+  rating: number | null;
+  reviewsUrl: string | null;
   /** The price at that shop in øre, and the price comparison page it is from, when known. */
   priceOre: number | null;
   priceSource: string | null;
 };
 
+const PRICERUNNER = /(^|\.)pricerunner\.(dk|com)$/i;
+
+/** PriceRunner's search for the wish, e.g. https://www.pricerunner.dk/results?q=Pitch%20Black. */
+const searchUrl = (wish: string) => `https://www.pricerunner.dk/results?q=${encodeURIComponent(wish.trim())}`;
+
 /**
- * Looks a wish up on a price comparison (PriceRunner, else Prisjagt) and returns the cheapest
- * shop rated at least MIN_SHOP_RATING (PriceRunner's own shop rating, else Trustpilot), with a
- * link to the shop's own product page. Without a price comparison page, any such shop (no price).
+ * Looks a wish up on PriceRunner. One clear product: the cheapest shop on its page rated at
+ * least MIN_SHOP_RATING (a remembered Trustpilot score, else PriceRunner's own shop rating, else
+ * Trustpilot), linked on its own product page; failing that, the product's PriceRunner page.
+ * Several possible products (or none): PriceRunner's search page.
  *
- * Checked here, not taken on trust: the product URL came from the search results or a fetched
- * page; a PriceRunner rating is on the fetched PriceRunner page by the shop's name, or the
- * shop's Trustpilot page was fetched, is for that shop, and its score (read by us) is high enough; the price is only kept when the price comparison page was fetched and shows
- * it. Returns null if nothing fitting was found.
+ * Checked here, not taken on trust: the product page was fetched; the shop's URL came from the
+ * search results or a fetched page, and still exists (no 404); its rating is on the fetched
+ * PriceRunner page by its name, or on its fetched (or remembered) Trustpilot page; the price is
+ * shown on the product page. Returns null only when the result is the link the wish already has.
  */
 export async function findWishShop(wish: string, exclude: string | null): Promise<ShopFind | null> {
   const known = await knownRatings();
+  const search = searchUrl(wish);
   const request = [
     `Ønske: ${wish}`,
     exclude ? `Familien vil have en anden butik end ${linkDomain(exclude)}.` : null,
@@ -88,17 +100,19 @@ export async function findWishShop(wish: string, exclude: string | null): Promis
   const messages: BetaMessageParam[] = [{ role: "user", content: request }];
   const searched = new Set<string>();
   const fetched = new Map<string, string>();
+  const unlessExcluded = (found: ShopFind) => (exclude && comparable(exclude) === comparable(found.url) ? null : found);
+  const plain = (url: string): ShopFind => ({ url, rating: null, reviewsUrl: null, priceOre: null, priceSource: null });
 
-  // A chosen page that turns out to be gone is sent back once, for another page or shop.
+  // A chosen page that turns out to be gone is sent back once, for another shop.
   let deadLinksReported = 0;
   for (let attempt = 0; attempt <= MAX_CONTINUATIONS + 1; attempt++) {
     const response = await getClaude().beta.messages.parse({
       model: MODEL,
       max_tokens: 16000,
+      output_config: { effort: "low", format: betaZodOutputFormat(ShopSchema) },
       // Each search and fetch turn reads the whole conversation again (the fetched pages too):
       // cached, those repeats cost a tenth. The API adds cache points after the tool results.
       cache_control: { type: "ephemeral" },
-      output_config: { effort: "low", format: betaZodOutputFormat(ShopSchema) },
       tools: [
         // The versions without dynamic filtering: newer ones run searches and fetches through
         // code execution, which takes many more turns and hides the fetched pages from the
@@ -106,7 +120,7 @@ export async function findWishShop(wish: string, exclude: string | null): Promis
         {
           type: "web_search_20250305",
           name: "web_search",
-          max_uses: 10,
+          max_uses: 6,
           user_location: { type: "approximate", country: "DK" },
         },
         { type: "web_fetch_20250910", name: "web_fetch", max_uses: 6, max_content_tokens: 12000 },
@@ -127,103 +141,91 @@ export async function findWishShop(wish: string, exclude: string | null): Promis
 
     const chosen = response.parsed_output;
     const log = { wish, chosen, searched: [...searched], fetched: [...fetched.keys()] };
-    if (!chosen?.url || (chosen.ratingSource === "trustpilot" && !chosen.trustpilotUrl)) {
-      console.warn("Wish shop: none chosen", log);
-      return null;
+
+    // The product page counts only if it was fetched and is a PriceRunner product page.
+    const productKey = chosen?.productUrl ? comparable(chosen.productUrl) : null;
+    const productPage = productKey ? fetched.get(productKey) : undefined;
+    const product =
+      productKey && productPage !== undefined && PRICERUNNER.test(new URL(productKey).hostname) && new URL(productKey).pathname.startsWith("/pl/")
+        ? chosen!.productUrl!.trim()
+        : null;
+    const fallback = () => unlessExcluded(plain(product ?? search));
+
+    if (!chosen || chosen.kind === "search" || !product) {
+      if (chosen?.kind !== "search") console.warn("Wish shop: no fetched product page, linking the search", log);
+      return unlessExcluded(plain(search));
     }
+    if (chosen.kind === "product" || !chosen.url) return fallback();
 
     const url = parseLink(chosen.url);
     const key = url && comparable(url);
     if (!url || !key || !(searched.has(key) || fetched.has(key) || linkedFromShopPage(url, fetched))) {
       console.warn("Wish shop: URL not from the results", log);
-      return null;
+      return fallback();
     }
     const shop = shopDomain(url);
-    if (COMPARISON_SITES.test(shop)) {
-      console.warn("Wish shop: link is the price comparison, not the shop", log);
-      return null;
-    }
-    if (exclude && linkDomain(exclude) === linkDomain(url)) return null;
+    if (COMPARISON_SITES.test(shop) || (exclude && linkDomain(exclude) === linkDomain(url))) return fallback();
 
-    const comparisonKey = chosen.comparisonUrl ? comparable(chosen.comparisonUrl) : null;
-    const comparisonPage = comparisonKey ? fetched.get(comparisonKey) : undefined;
-
-    let rating: number | null;
-    let reviewsUrl: string;
     // A Trustpilot score we already have wins over PriceRunner's own rating: it is fairer.
     const rememberedForShop = [...known].find(([domain]) => shop === domain || shop.endsWith(`.${domain}`))?.[1];
-    if (chosen.ratingSource === "pricerunner" && rememberedForShop) {
+    let rating: number | null = null;
+    let reviewsUrl: string | null = null;
+    if (rememberedForShop) {
       rating = rememberedForShop.rating;
       reviewsUrl = rememberedForShop.reviewsUrl;
     } else if (chosen.ratingSource === "pricerunner") {
-      // PriceRunner's own shop rating: the fetched PriceRunner page must show it by the shop's name.
-      const onPage =
-        comparisonKey !== null &&
-        comparisonPage !== undefined &&
-        /(^|\.)pricerunner\.(dk|com)$/i.test(new URL(comparisonKey).hostname) &&
-        chosen.rating !== null &&
-        showsRatingBy(comparisonPage, shop, chosen.rating);
-      if (!onPage) {
-        console.warn("Wish shop: PriceRunner rating not on the fetched page", log);
-        return null;
+      // PriceRunner's own shop rating: the fetched product page must show it by the shop's name.
+      if (chosen.rating !== null && showsRatingBy(productPage!, shop, chosen.rating)) {
+        rating = chosen.rating;
+        reviewsUrl = product;
       }
-      rating = chosen.rating;
-      reviewsUrl = chosen.comparisonUrl!.trim();
-    } else {
-      // The Trustpilot page must have been fetched (now, or for a score we remember), and be
-      // the page for this shop.
-      const reviewsKey = comparable(chosen.trustpilotUrl!);
+    } else if (chosen.trustpilotUrl) {
+      // The shop's Trustpilot page must have been fetched, and be the page for this shop.
+      const reviewsKey = comparable(chosen.trustpilotUrl);
       const reviewsPage = reviewsKey ? fetched.get(reviewsKey) : undefined;
       const reviewed = reviewsKey ? trustpilotDomain(reviewsKey) : null;
-      const remembered = reviewed ? known.get(reviewed) : undefined;
-      if (!reviewsKey || (reviewsPage === undefined && !remembered) || !reviewed || (shop !== reviewed && !shop.endsWith(`.${reviewed}`))) {
-        console.warn("Wish shop: Trustpilot page not fetched or for another shop", log);
-        return null;
+      if (reviewsPage !== undefined && reviewed && (shop === reviewed || shop.endsWith(`.${reviewed}`))) {
+        rating = readTrustScore(reviewsPage) ?? chosen.rating;
+        const reviews = new URL(chosen.trustpilotUrl.trim());
+        reviewsUrl = `${reviews.origin}${reviews.pathname}`;
       }
-      // Our own reading of the page wins; Claude's only counts when the page shows no score we can read.
-      rating = reviewsPage !== undefined ? (readTrustScore(reviewsPage) ?? chosen.rating) : remembered!.rating;
-      const reviews = new URL(chosen.trustpilotUrl!.trim());
-      reviewsUrl = `${reviews.origin}${reviews.pathname}`;
     }
     if (rating === null || !(rating >= MIN_SHOP_RATING && rating <= 5)) {
-      console.warn("Wish shop: rating too low or unknown", { ...log, rating });
-      return null;
+      console.warn("Wish shop: rating unconfirmed or too low", { ...log, rating });
+      return fallback();
     }
-
-    // The price only counts if the fetched price comparison page shows it, with the shop's name.
-    const priceOk =
-      chosen.price !== null &&
-      chosen.price > 0 &&
-      comparisonKey !== null &&
-      comparisonPage !== undefined &&
-      COMPARISON_SITES.test(new URL(comparisonKey).hostname) &&
-      showsPrice(comparisonPage, chosen.price) &&
-      comparisonPage.toLowerCase().includes(shopName(shop));
-    if (chosen.price !== null && !priceOk) console.warn("Wish shop: price not confirmed, left out", log);
 
     // Search results can be old: a product page that is gone (404, or sent on to the front page) is no use.
     if (await pageIsGone(url)) {
       console.warn("Wish shop: the shop's page is gone", log);
-      if (deadLinksReported++ > 0) return null;
+      if (deadLinksReported++ > 0) return fallback();
       messages.push(
         { role: "assistant", content: response.content },
         {
           role: "user",
-          content: `Siden ${url} findes ikke længere (404). Find varen på en anden side i butikken, eller tag den næste butik, og svar igen.`,
+          content: `Siden ${url} findes ikke længere (404). Tag den næste butik på produktsiden, og svar igen.`,
         },
       );
       continue;
     }
 
-    return {
+    // The price only counts if the product page shows it, with the shop's name.
+    const priceOk =
+      chosen.price !== null &&
+      chosen.price > 0 &&
+      showsPrice(productPage!, chosen.price) &&
+      productPage!.toLowerCase().replace(/\s+/g, "").includes(shopName(shop));
+    if (chosen.price !== null && !priceOk) console.warn("Wish shop: price not confirmed, left out", log);
+
+    return unlessExcluded({
       url,
       rating: Math.round(rating * 10) / 10,
       reviewsUrl,
       priceOre: priceOk ? Math.round(chosen.price! * 100) : null,
-      priceSource: priceOk ? chosen.comparisonUrl!.trim() : null,
-    };
+      priceSource: priceOk ? product : null,
+    });
   }
-  return null;
+  return unlessExcluded(plain(search));
 }
 
 /**
