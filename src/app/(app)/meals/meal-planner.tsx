@@ -497,12 +497,12 @@ function DayCard({
             />
           )}
 
-          {day.recipe && (
+          {/* Only with steps to show: a recipe without them is just the link by the dish. */}
+          {day.recipe && day.recipe.steps.length > 0 && (
             <RecipeSteps
               recipe={day.recipe}
               disabled={isBusy}
               search={recipeSearch}
-              onFetch={onFindRecipe}
               onAnother={onAnotherRecipe}
               onStop={onStopRecipe}
             />
@@ -903,49 +903,31 @@ function RecipeSteps({
   recipe,
   disabled,
   search,
-  onFetch,
   onAnother,
   onStop,
 }: {
   recipe: MealRecipe;
   disabled: boolean;
   search: RecipeSearch | null;
-  onFetch: () => void;
   onAnother: () => void;
   onStop: () => void;
 }) {
   const searching = search === "searching";
   return (
     <Foldable title={strings.meals.recipeTitle} note={recipe.servings}>
-      {recipe.steps.length > 0 ? (
-        <ol className="space-y-3">
-          {recipe.steps.map((step, index) => (
-            <li key={index} className="flex gap-3 text-[0.95rem] leading-relaxed text-stone-700">
-              <span
-                aria-hidden
-                className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-stone-100 text-xs font-semibold text-stone-600"
-              >
-                {index + 1}
-              </span>
-              <span className="min-w-0">{step}</span>
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <div className="flex flex-wrap items-center gap-2 text-sm text-stone-500">
-          <span>{strings.meals.recipeNoSteps}</span>
-          <button
-            type="button"
-            onClick={searching ? onStop : onFetch}
-            disabled={disabled && !searching}
-            aria-label={searching ? `${strings.meals.findingRecipeShort} ${strings.ai.stopHint}` : undefined}
-            className={`relative flex items-center gap-1.5 rounded-lg px-2 py-1 font-medium text-stone-800 disabled:opacity-50 ${searching ? "ai-busy" : ""}`}
-          >
-            <SparkleIcon />
-            {searching ? strings.meals.findingRecipeShort : strings.meals.recipeFetchSteps}
-          </button>
-        </div>
-      )}
+      <ol className="space-y-3">
+        {recipe.steps.map((step, index) => (
+          <li key={index} className="flex gap-3 text-[0.95rem] leading-relaxed text-stone-700">
+            <span
+              aria-hidden
+              className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-stone-100 text-xs font-semibold text-stone-600"
+            >
+              {index + 1}
+            </span>
+            <span className="min-w-0">{step}</span>
+          </li>
+        ))}
+      </ol>
       <a
         href={recipe.url}
         target="_blank"
