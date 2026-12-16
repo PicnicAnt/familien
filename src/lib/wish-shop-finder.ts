@@ -2,10 +2,15 @@ import "server-only";
 import type { BetaContentBlock, BetaMessageParam } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
+import { gt, sql } from "drizzle-orm";
 import { getClaude } from "@/lib/claude";
+import { db, schema } from "@/lib/db";
 import { MIN_SHOP_RATING, linkDomain, parseLink } from "@/lib/list-types";
 
-const MODEL = "claude-opus-5-5";
+// Mostly searching and reading pages: Sonnet does it as well as Opus, and faster.
+const MODEL = "claude-sonnet-5-5";
+/** TrustScores read within this many days are reused instead of fetching Trustpilot again. */
+const RATING_DAYS = 30;
 /** A server-side search/fetch turn can pause; continue it at most this many times. */
 const MAX_CONTINUATIONS = 3;
 
@@ -27,14 +32,14 @@ const MIN = MIN_SHOP_RATING.toLocaleString("da-DK");
 const SYSTEM_PROMPT = `Du finder den billigste webshop, hvor et ønske fra en dansk families ønskeseddel kan købes, blandt butikker med gode anmeldelser på Trustpilot.
 
 1. Find varen på en dansk prissammenligning: søg efter "<varen> prisjagt" med web_search (eller "<varen> pricerunner"), og hent varens produktside med web_fetch, fx https://prisjagt.dk/product.php?p=… eller https://www.pricerunner.dk/pl/…. web_fetch kan kun hente adresser, der har stået i et søgeresultat. Tjek, at det er den samme vare (samme model, udgave og størrelse). Siden viser butikkerne med deres priser, fx "Proshop, LEGO City 60337 Eksprestog, 969 kr.".
-2. Gå butikkerne igennem fra den billigste: søg efter "<butikkens domæne> trustpilot" med web_search, og hent butikkens Trustpilot-side (fx https://www.trustpilot.com/review/www.proshop.dk) med web_fetch. Læs TrustScore (fx "rated … with 4.4 / 5"). Vælg den billigste butik med en TrustScore på mindst ${MIN}. Spring markedspladser med mange sælgere over.
+2. Gå butikkerne igennem fra den billigste. Står butikken under "Kendte Trustpilot-scorer" i beskeden, så brug den score og spring Trustpilot over. Ellers: søg efter "<butikkens domæne> trustpilot" med web_search, og hent butikkens Trustpilot-side (fx https://www.trustpilot.com/review/www.proshop.dk) med web_fetch. Læs TrustScore (fx "rated … with 4.4 / 5"). Hent altid siden med web_fetch: en score fra søgeresultatet tæller ikke, for den kan ikke tjekkes. Vælg den billigste butik med en TrustScore på mindst ${MIN}. Spring markedspladser med mange sælgere over.
 3. Find butikkens egen side med varen: søg efter "<butikkens navn> <varens navn>" med web_search, og brug adressen på butikkens eget domæne. Brug aldrig prissammenligningens "Til butik"-links eller andre videresendelser.
 4. Findes varen ikke på en prissammenligning, så find den i en dansk webshop med web_search som en produktside, tjek butikken på Trustpilot på samme måde, og svar med comparisonUrl og price null.
 
 Svar:
 - url: adressen på butikkens egen produktside, kopieret nøjagtigt fra søgeresultatet eller den hentede side. Find aldrig selv på en adresse. null, hvis du ikke fandt varen i en butik med mindst ${MIN} stjerner.
-- trustpilotUrl: adressen på butikkens Trustpilot-side, som du hentede.
-- rating: butikkens TrustScore fra Trustpilot-siden, som tal (fx 4.3).
+- trustpilotUrl: adressen på butikkens Trustpilot-side, som du hentede eller som stod ved den kendte score.
+- rating: butikkens TrustScore fra Trustpilot-siden eller listen, som tal (fx 4.3).
 - comparisonUrl: prissammenligningens side for varen, som du hentede, eller null.
 - price: butikkens pris på den side i kroner, som tal (fx 969 eller 299.95), eller null.`;
 
@@ -58,9 +63,15 @@ export type ShopFind = {
  * it. Returns null if nothing fitting was found.
  */
 export async function findWishShop(wish: string, exclude: string | null): Promise<ShopFind | null> {
+  const known = await knownRatings();
   const request = [
     `Ønske: ${wish}`,
     exclude ? `Familien vil have en anden butik end ${linkDomain(exclude)}.` : null,
+    known.size > 0
+      ? `Kendte Trustpilot-scorer (læst inden for ${RATING_DAYS} dage):\n${[...known]
+          .map(([domain, { rating, reviewsUrl }]) => `- ${domain}: ${rating.toLocaleString("da-DK")} (${reviewsUrl})`)
+          .join("\n")}`
+      : null,
   ]
     .filter(Boolean)
     .join("\n");
@@ -78,19 +89,23 @@ export async function findWishShop(wish: string, exclude: string | null): Promis
       fallbacks: "default",
       output_config: { effort: "low", format: betaZodOutputFormat(ShopSchema) },
       tools: [
+        // The versions without dynamic filtering: newer ones run searches and fetches through
+        // code execution, which takes many more turns and hides the fetched pages from the
+        // checks below.
         {
-          type: "web_search_20260318",
+          type: "web_search_20250305",
           name: "web_search",
           max_uses: 8,
           user_location: { type: "approximate", country: "DK" },
         },
-        { type: "web_fetch_20260318", name: "web_fetch", max_uses: 6, max_content_tokens: 12000 },
+        { type: "web_fetch_20250910", name: "web_fetch", max_uses: 6, max_content_tokens: 12000 },
       ],
       system: SYSTEM_PROMPT,
       messages,
     });
 
     collect(response.content, searched, fetched);
+    await rememberRatings(fetched);
 
     if (response.stop_reason === "pause_turn") {
       messages.push({ role: "assistant", content: response.content });
@@ -118,17 +133,20 @@ export async function findWishShop(wish: string, exclude: string | null): Promis
     }
     if (exclude && linkDomain(exclude) === linkDomain(url)) return null;
 
-    // The Trustpilot page must have been fetched, and be the page for this shop.
+    // The Trustpilot page must have been fetched (now, or for a score we remember), and be
+    // the page for this shop.
     const reviewsKey = comparable(chosen.trustpilotUrl);
     const reviewsPage = reviewsKey ? fetched.get(reviewsKey) : undefined;
     const reviewed = reviewsKey ? trustpilotDomain(reviewsKey) : null;
-    if (!reviewsKey || reviewsPage === undefined || !reviewed || (shop !== reviewed && !shop.endsWith(`.${reviewed}`))) {
+    const remembered = reviewed ? known.get(reviewed) : undefined;
+    if (!reviewsKey || (reviewsPage === undefined && !remembered) || !reviewed || (shop !== reviewed && !shop.endsWith(`.${reviewed}`))) {
       console.warn("Wish shop: Trustpilot page not fetched or for another shop", log);
       return null;
     }
 
     // Our own reading of the page wins; Claude's only counts when the page shows no score we can read.
-    const rating = readTrustScore(reviewsPage) ?? chosen.rating;
+    const rating =
+      reviewsPage !== undefined ? (readTrustScore(reviewsPage) ?? chosen.rating) : remembered!.rating;
     if (rating === null || !(rating >= MIN_SHOP_RATING && rating <= 5)) {
       console.warn("Wish shop: rating too low or unknown", { ...log, rating });
       return null;
@@ -242,4 +260,45 @@ function readTrustScore(text: string): number | null {
   if (!match) return null;
   const value = Number(match[1].replace(",", "."));
   return Number.isFinite(value) ? value : null;
+}
+
+/** TrustScores read within RATING_DAYS, by shop domain. */
+async function knownRatings(): Promise<Map<string, { rating: number; reviewsUrl: string }>> {
+  try {
+    const rows = await db
+      .select()
+      .from(schema.shopRatings)
+      .where(gt(schema.shopRatings.checkedAt, sql`now() - make_interval(days => ${RATING_DAYS})`));
+    return new Map(rows.map((row) => [row.domain, { rating: row.rating, reviewsUrl: row.reviewsUrl }]));
+  } catch (error) {
+    // Without them it just looks the shops up on Trustpilot.
+    console.error("Reading shop ratings failed:", error);
+    return new Map();
+  }
+}
+
+/** Saves the score of every Trustpilot page that was fetched, for the next lookups. */
+async function rememberRatings(fetched: Map<string, string>) {
+  const rows = [...fetched].flatMap(([url, text]) => {
+    const domain = trustpilotDomain(url);
+    const rating = domain ? readTrustScore(text) : null;
+    if (!domain || rating === null || !(rating >= 0 && rating <= 5)) return [];
+    const page = new URL(url);
+    // The keys dropped "www."; trustpilot.com answers on www.
+    if (page.hostname === "trustpilot.com") page.hostname = "www.trustpilot.com";
+    return [{ domain, rating, reviewsUrl: `${page.origin}${page.pathname}` }];
+  });
+  for (const row of rows) {
+    try {
+      await db
+        .insert(schema.shopRatings)
+        .values(row)
+        .onConflictDoUpdate({
+          target: schema.shopRatings.domain,
+          set: { rating: row.rating, reviewsUrl: row.reviewsUrl, checkedAt: sql`now()` },
+        });
+    } catch (error) {
+      console.error("Saving a shop rating failed:", error);
+    }
+  }
 }

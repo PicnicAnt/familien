@@ -231,6 +231,19 @@ export const aiCancellations = pgTable("ai_cancellations", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Shops' TrustScores read from their Trustpilot pages by "Find side". Kept so the next lookup
+ * can skip Trustpilot for shops it already knows (scores older than 30 days are looked up again).
+ */
+export const shopRatings = pgTable("shop_ratings", {
+  /** The shop's domain without "www.", e.g. "proshop.dk". */
+  domain: text("domain").primaryKey(),
+  rating: real("rating").notNull(),
+  /** The Trustpilot page it was read from. */
+  reviewsUrl: text("reviews_url").notNull(),
+  checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type AllowedUser = typeof allowedUsers.$inferSelect;
 export type FamilyMember = typeof familyMembers.$inferSelect;
 export type TodoList = typeof todoLists.$inferSelect;

@@ -24,12 +24,14 @@ export function WishLink({
   const domain = linkDomain(link);
   return (
     <span className="inline-flex max-w-full flex-wrap items-center gap-2">
+      {/* One tag: the shop's link, and its Trustpilot score beside it inside the tag. */}
+      <span className="inline-flex max-w-full items-center overflow-hidden rounded-full bg-lilac/15 text-xs font-medium text-lilac ring-1 ring-lilac/30">
       <a
         href={link}
         target="_blank"
         rel="noopener noreferrer"
         aria-label={strings.lists.buyAt(domain)}
-        className="inline-flex max-w-full items-center gap-1 rounded-full bg-lilac/15 px-2 py-0.5 text-xs font-medium text-lilac ring-1 ring-lilac/30 hover:bg-lilac/25"
+        className="inline-flex min-w-0 items-center gap-1 py-0.5 pr-2 pl-2 hover:bg-lilac/25"
       >
         <svg
           aria-hidden
@@ -40,8 +42,9 @@ export function WishLink({
         </svg>
         <span className="truncate">{domain}</span>
       </a>
-      {priceOre !== null && <LinkPrice priceOre={priceOre} source={priceSource} />}
       {rating !== null && <StarRating rating={rating} reviews={reviews} />}
+      </span>
+      {priceOre !== null && <LinkPrice priceOre={priceOre} source={priceSource} />}
     </span>
   );
 }
@@ -69,7 +72,7 @@ function LinkPrice({ priceOre, source }: { priceOre: number; source: string | nu
   );
 }
 
-/** The shop's TrustScore as five stars, partly filled, linking to its Trustpilot page. */
+/** The shop's TrustScore ("★ 4,4") inside the link tag, linking to its Trustpilot page. */
 function StarRating({
   rating,
   reviews,
@@ -82,23 +85,13 @@ function StarRating({
   );
   const stars = (
     <>
-      <span
-        aria-hidden
-        className="relative inline-block text-sm leading-none tracking-tight"
-      >
-        <span className="text-stone-300">★★★★★</span>
-        <span
-          className="absolute inset-y-0 left-0 overflow-hidden text-amber-500"
-          style={{ width: `${(rating / 5) * 100}%` }}
-        >
-          ★★★★★
-        </span>
-      </span>
-      <span aria-hidden className="text-xs text-stone-500 tabular-nums">
+      <span aria-hidden className="text-[#ffd166]">★</span>
+      <span aria-hidden className="tabular-nums">
         {rating.toLocaleString("da-DK", { minimumFractionDigits: 1 })}
       </span>
     </>
   );
+  const className = "inline-flex shrink-0 items-center gap-0.5 border-l border-lilac/30 py-0.5 pr-2 pl-1.5";
   return reviews ? (
     <a
       href={reviews}
@@ -106,7 +99,7 @@ function StarRating({
       rel="noopener noreferrer"
       aria-label={label}
       title={label}
-      className="inline-flex items-center gap-1 rounded hover:opacity-80"
+      className={`${className} hover:bg-lilac/25`}
     >
       {stars}
     </a>
@@ -115,7 +108,7 @@ function StarRating({
       role="img"
       aria-label={label}
       title={label}
-      className="inline-flex items-center gap-1"
+      className={className}
     >
       {stars}
     </span>
