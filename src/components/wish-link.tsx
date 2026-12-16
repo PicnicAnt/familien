@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { cancelAiWork } from "@/lib/ai-cancel";
+import { formatPrice } from "@/lib/stores";
 import { MAX_LINK_LENGTH, linkDomain, newId, parseLink } from "@/lib/list-types";
 import { strings } from "@/lib/strings";
 
@@ -43,13 +44,6 @@ export function WishLink({
       {rating !== null && <StarRating rating={rating} reviews={reviews} />}
     </span>
   );
-}
-
-/** "969 kr" / "299,95 kr". */
-function formatPrice(ore: number): string {
-  const kroner = ore / 100;
-  const decimals = ore % 100 === 0 ? 0 : 2;
-  return `${kroner.toLocaleString("da-DK", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })} kr`;
 }
 
 /** "Prisjagt" / "PriceRunner" for the price comparison page. */
