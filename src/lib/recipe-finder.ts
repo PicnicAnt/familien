@@ -26,6 +26,7 @@ const SearchSchema = z.object({
 
 const RecipeSchema = z.object({
   title: z.string(),
+  description: z.string(),
   ingredients: z.array(z.object({ name: z.string(), amount: z.string().nullable(), offerIndex: z.number().int().nullable() })),
   steps: z.array(z.string()),
   servings: z.string().nullable(),
@@ -41,6 +42,7 @@ const ADAPT_PROMPT = `Du får en opskrift og skriver den til en dansk families m
 
 Svar:
 - title: opskriftens titel, kort.
+- description: én-to sætninger til madplanen om retten: hvad det er, og gerne hvilke ingredienser der er på tilbud. Følger familien en variation, så nævn den.
 - ingredients: opskriftens ingredienser, som de skal købes:
   name: skrevet som på en indkøbsliste, uden mængde (fx "hakket oksekød", "hakkede tomater", "spaghetti").
   amount: mængden fra opskriften (fx "500 g", "2 dåser", "1 stk."), eller null.
@@ -51,10 +53,23 @@ Svar:
 - servings: hvor mange opskriften er til (fx "4 personer"), eller null.`;
 
 /** `recipe` is null when the dish came from a saved recipe that has no web recipe. */
-export type RecipeResult = { recipe: MealRecipe | null; ingredients: MealIngredient[] | null };
+export type RecipeResult = {
+  recipe: MealRecipe | null;
+  ingredients: MealIngredient[] | null;
+  /** A short description of the dish for the meal plan, written from the recipe. */
+  description: string;
+};
 
 /** A recipe as read from a page or a saved recipe, before it is written for the family. */
-type Source = { url: string | null; title: string; ingredients: string[]; steps: string[]; servings: string | null };
+type Source = {
+  url: string | null;
+  title: string;
+  /** The recipe's own introduction, when it has one. */
+  description?: string;
+  ingredients: string[];
+  steps: string[];
+  servings: string | null;
+};
 
 /**
  * A recipe for the day's dish, its ingredients tied to this week's offers.
@@ -74,6 +89,7 @@ export async function findRecipe(
     const source: Source = {
       url: known.recipe?.url ?? null,
       title: known.recipe?.title ?? known.dish,
+      description: known.description,
       ingredients: known.ingredients.map((item) => [item.amount, item.name].filter(Boolean).join(" ")),
       steps: known.recipe?.steps ?? [],
       servings: known.recipe?.servings ?? null,
@@ -89,7 +105,7 @@ export async function findRecipe(
   if (candidates.length === 0) return null;
   // No page had a readable recipe: link the best one, without ingredients or steps.
   console.warn("Recipe search: no structured recipe on", candidates);
-  return { recipe: { url: candidates[0], title: day.dish, steps: [], servings: null }, ingredients: null };
+  return { recipe: { url: candidates[0], title: day.dish, steps: [], servings: null }, ingredients: null, description: "" };
 }
 
 function timeFor(day: MealDayDto) {
@@ -150,6 +166,7 @@ async function adapt(day: MealDayDto, source: Source, offers: OfferDto[]): Promi
     day.description ? `Beskrivelse: ${day.description}` : null,
     "",
     `Opskrift: ${source.title}`,
+    source.description ? `Opskriftens beskrivelse: ${source.description}` : null,
     source.servings ? `Til: ${source.servings}` : null,
     `Ingredienser:\n${source.ingredients.map((line) => `- ${line}`).join("\n")}`,
     source.steps.length > 0 ? `Fremgangsmåde:\n${source.steps.map((step, index) => `${index + 1}. ${step}`).join("\n")}` : "Fremgangsmåde: ingen (steps er så en tom liste).",
@@ -184,6 +201,7 @@ async function adapt(day: MealDayDto, source: Source, offers: OfferDto[]): Promi
         }
       : null,
     ingredients: ingredients.length > 0 ? ingredients : null,
+    description: written.description.trim().slice(0, 600),
   };
 }
 
@@ -213,7 +231,10 @@ function fromJsonLd(html: string, url: string): Source | null {
     if (!recipe) continue;
     const ingredients = asArray(recipe.recipeIngredient).map(text).filter(Boolean);
     if (ingredients.length < 2) continue;
-    return source(url, text(recipe.name), ingredients, instructions(recipe.recipeInstructions), asArray(recipe.recipeYield).map(text).find(Boolean) ?? null);
+    return {
+      ...source(url, text(recipe.name), ingredients, instructions(recipe.recipeInstructions), asArray(recipe.recipeYield).map(text).find(Boolean) ?? null),
+      description: text(recipe.description).slice(0, 600),
+    };
   }
   return null;
 }

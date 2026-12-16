@@ -188,6 +188,8 @@ export async function findMealRecipe(date: string, another = false, token?: stri
         await writeDay({
           ...current,
           recipe: found.recipe ?? current.recipe,
+          // A dish typed by hand has no description yet: the recipe gives it one.
+          description: current.description || found.description,
           ingredients: found.ingredients
             ? mergeIngredients(current.ingredients, found.ingredients)
             : current.ingredients,
