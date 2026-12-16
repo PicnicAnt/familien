@@ -108,45 +108,6 @@ h2 {
   }
 }
 
-/* The family walking on the grass (src/components/meadow.tsx); one look per activity. */
-@keyframes meadow-swing {
-  0%, 100% { transform: rotate(24deg); }
-  50% { transform: rotate(-24deg); }
-}
-@keyframes meadow-bob {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-1.5px); }
-}
-.meadow-walker {
-  transform-origin: bottom center;
-}
-.meadow-leg,
-.meadow-arm {
-  transform-box: fill-box;
-  transform-origin: top center;
-}
-.meadow-face {
-  transition: transform 0.3s ease;
-}
-.meadow-walker[data-direction="right"] .meadow-face { transform: translateX(1.5px); }
-.meadow-walker[data-direction="left"] .meadow-face { transform: translateX(-1.5px); }
-.meadow-walker[data-activity="walking"] .meadow-leg,
-.meadow-walker[data-activity="walking"] .meadow-arm {
-  animation: meadow-swing 0.55s ease-in-out infinite;
-}
-.meadow-walker[data-activity="walking"] .meadow-leg-b,
-.meadow-walker[data-activity="walking"] .meadow-arm-a {
-  animation-delay: -0.275s;
-}
-.meadow-walker[data-activity="walking"] .meadow-bob {
-  animation: meadow-bob 0.275s ease-in-out infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .meadow-walker * {
-    animation: none !important;
-  }
-}
-
 /*
  * Dropdowns: the browser's own arrow sits tight against the edge and differs between
  * phones. Every select gets the same soft chevron with room around it. Unlayered, so it

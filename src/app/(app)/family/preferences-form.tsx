@@ -2,8 +2,11 @@
 
 import { useId, useState, useTransition } from "react";
 import { Avatar } from "@/components/avatar";
+import { MultiSelect } from "@/components/multi-select";
+import { ACTIVITIES, ACTIVITY_IDS, type ActivityId } from "@/lib/activities";
+import { LOOK_CONDITIONS, LOOK_IDS, LOOKS, lookCondition, type LookId } from "@/lib/looks";
 import { strings } from "@/lib/strings";
-import { saveFoodPreferences } from "./actions";
+import { saveMember } from "./actions";
 
 type Member = {
   id: string;
@@ -12,6 +15,8 @@ type Member = {
   foodAvoids: string;
   foodLikes: string;
   favoriteDishes: string;
+  activities: ActivityId[];
+  looks: LookId[];
 };
 
 const FIELDS = [
@@ -20,26 +25,39 @@ const FIELDS = [
   { name: "favoriteDishes", label: strings.family.favorites, hint: strings.family.favoritesHint },
 ] as const;
 
+const ACTIVITY_OPTIONS = ACTIVITY_IDS.map((value) => ({ value, ...ACTIVITIES[value] }));
+const LOOK_OPTIONS = LOOK_IDS.map((value) => {
+  const when = lookCondition(value);
+  return { value, label: LOOKS[value].label, emoji: LOOKS[value].emoji, hint: when && `Kun ${LOOK_CONDITIONS[when]}` };
+});
+
+const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((item) => b.includes(item));
+
 export function PreferencesForm({ member }: { member: Member }) {
   const id = useId();
   const [values, setValues] = useState({
     foodAvoids: member.foodAvoids,
     foodLikes: member.foodLikes,
     favoriteDishes: member.favoriteDishes,
+    activities: member.activities,
+    looks: member.looks,
   });
   const [saved, setSaved] = useState(values);
   const [isSaving, startSaving] = useTransition();
-  const isDirty = FIELDS.some((field) => values[field.name] !== saved[field.name]);
+  const isDirty =
+    FIELDS.some((field) => values[field.name] !== saved[field.name]) ||
+    !sameSet(values.activities, saved.activities) ||
+    !sameSet(values.looks, saved.looks);
 
   return (
     <form
       id={`member-${member.id}`}
-      className="member-card space-y-3 rounded-3xl bg-night/60 p-5 ring-1 ring-[rgba(255,255,255,0.1)] backdrop-blur-md"
+      className="member-card relative space-y-3 rounded-3xl has-[[aria-expanded=true]]:z-10 bg-night/60 p-5 ring-1 ring-[rgba(255,255,255,0.1)] backdrop-blur-md"
       onSubmit={(event) => {
         event.preventDefault();
         const snapshot = values;
         startSaving(async () => {
-          await saveFoodPreferences({ memberId: member.id, ...snapshot });
+          await saveMember({ memberId: member.id, ...snapshot });
           setSaved(snapshot);
         });
       }}
@@ -65,6 +83,21 @@ export function PreferencesForm({ member }: { member: Member }) {
           />
         </div>
       ))}
+
+      <MultiSelect
+        label={strings.family.activities}
+        hint={strings.family.activitiesHint}
+        options={ACTIVITY_OPTIONS}
+        value={values.activities}
+        onChange={(activities) => setValues({ ...values, activities: activities as ActivityId[] })}
+      />
+      <MultiSelect
+        label={strings.family.looks}
+        hint={strings.family.looksHint}
+        options={LOOK_OPTIONS}
+        value={values.looks}
+        onChange={(looks) => setValues({ ...values, looks: looks as LookId[] })}
+      />
 
       <div className="flex justify-end" aria-live="polite">
         <button

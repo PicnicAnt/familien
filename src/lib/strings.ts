@@ -163,7 +163,12 @@ export const strings = {
 
   family: {
     title: "Familien",
-    intro: "Hvad hver enkelt spiser og ikke spiser. Madplanen tager hensyn til det.",
+    intro:
+      "Hvad hver enkelt spiser og ikke spiser – madplanen tager hensyn til det. Og hvad de laver og har på i græsset nederst på skærmen.",
+    activities: "Aktiviteter",
+    activitiesHint: "Hvad de laver i græsset, ud over at gå rundt.",
+    looks: "Udseende",
+    looksHint: "Hår, hatte og briller. Nogle ting kommer kun frem i det rette vejr.",
     avoids: "Spiser ikke",
     avoidsHint: "Fx \"svinekød, undtagen medisterpølse\" eller allergier.",
     likes: "Kan godt lide",
@@ -175,6 +180,10 @@ export const strings = {
     saved: "Gemt",
     edit: "Madpræferencer",
     preferencesFor: (name: string) => `Madpræferencer for ${name}`,
+  },
+
+  multiSelect: {
+    none: "Intet valgt",
   },
 
   sky: {

@@ -4,23 +4,27 @@ import { changed } from "@/lib/cache-tags";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { ACTIVITY_IDS } from "@/lib/activities";
 import { db, schema } from "@/lib/db";
+import { LOOK_IDS } from "@/lib/looks";
 import { requireUser } from "@/lib/session";
 
-const preferences = z.object({
+const settings = z.object({
   memberId: z.uuid(),
   foodAvoids: z.string().trim().max(1000),
   foodLikes: z.string().trim().max(1000),
   favoriteDishes: z.string().trim().max(1000),
+  activities: z.array(z.enum(ACTIVITY_IDS)).max(ACTIVITY_IDS.length),
+  looks: z.array(z.enum(LOOK_IDS)).max(LOOK_IDS.length),
 });
 
-/** Saves one family member's food preferences. */
-export async function saveFoodPreferences(input: z.input<typeof preferences>): Promise<void> {
+/** Saves one family member's food preferences, and what they do and wear on the grass. */
+export async function saveMember(input: z.input<typeof settings>): Promise<void> {
   await requireUser();
-  const { memberId, ...values } = preferences.parse(input);
+  const { memberId, activities, looks, ...values } = settings.parse(input);
   await db
     .update(schema.familyMembers)
-    .set(values)
+    .set({ ...values, activities: [...new Set(activities)], looks: [...new Set(looks)] })
     .where(eq(schema.familyMembers.id, memberId));
   changed("family");
   revalidatePath("/family");

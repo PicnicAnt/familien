@@ -1,0 +1,206 @@
+/*
+ * The family on the grass (meadow.tsx, meadow-character.tsx). The walker's
+ * `data-activity` picks the prop that shows and how the figure moves; `data-direction`
+ * turns the face and the `meadow-facing` groups.
+ */
+
+@keyframes meadow-swing {
+  0%, 100% { transform: rotate(24deg); }
+  50% { transform: rotate(-24deg); }
+}
+@keyframes meadow-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.5px); }
+}
+@keyframes meadow-swinging {
+  0%, 100% { transform: rotate(-24deg); }
+  50% { transform: rotate(24deg); }
+}
+@keyframes meadow-jump {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+@keyframes meadow-rope {
+  0% { transform: scaleY(1); }
+  50% { transform: scaleY(-0.7); }
+  100% { transform: scaleY(1); }
+}
+@keyframes meadow-dance {
+  0%, 100% { transform: rotate(-9deg) translateY(0); }
+  50% { transform: rotate(9deg) translateY(-3px); }
+}
+@keyframes meadow-wave {
+  0%, 100% { transform: rotate(150deg); }
+  50% { transform: rotate(190deg); }
+}
+@keyframes meadow-strum {
+  0%, 100% { transform: rotate(10deg); }
+  50% { transform: rotate(-25deg); }
+}
+@keyframes meadow-pedal {
+  0%, 100% { transform: rotate(-35deg); }
+  50% { transform: rotate(20deg); }
+}
+@keyframes meadow-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes meadow-float {
+  0% { transform: translate(0, 0); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translate(6px, -22px); opacity: 0; }
+}
+@keyframes meadow-sway {
+  0%, 100% { transform: rotate(-8deg); }
+  50% { transform: rotate(8deg); }
+}
+@keyframes meadow-flicker {
+  0%, 100% { opacity: 1; }
+  40% { opacity: 0.7; }
+  60% { opacity: 0.95; }
+}
+@keyframes meadow-wag {
+  0%, 100% { transform: rotate(-20deg); }
+  50% { transform: rotate(20deg); }
+}
+
+.meadow-walker {
+  transform-origin: bottom center;
+}
+.meadow-walker svg * {
+  transform-box: view-box;
+}
+.meadow-leg,
+.meadow-arm,
+.meadow-wheel,
+.meadow-ball,
+.meadow-tail {
+  transform-box: fill-box !important;
+  transform-origin: top center;
+}
+.meadow-wheel,
+.meadow-ball {
+  transform-origin: center;
+}
+.meadow-tail {
+  transform-origin: bottom right;
+}
+.meadow-figure {
+  transform-origin: 20px 56px;
+}
+.meadow-facing {
+  transform-origin: 20px 0;
+}
+.meadow-walker[data-direction="left"] .meadow-facing {
+  transform: scaleX(-1);
+}
+.meadow-face {
+  transition: transform 0.3s ease;
+}
+.meadow-walker[data-direction="right"] .meadow-face { transform: translateX(1.5px); }
+.meadow-walker[data-direction="left"] .meadow-face { transform: translateX(-1.5px); }
+.meadow-eye-closed { display: none; }
+
+/* Props show only while their activity goes on. */
+.meadow-prop { display: none; }
+.meadow-walker[data-activity="swing"] .meadow-prop-swing,
+.meadow-walker[data-activity="football"] .meadow-prop-football,
+.meadow-walker[data-activity="computer"] .meadow-prop-computer,
+.meadow-walker[data-activity="phone"] .meadow-prop-phone,
+.meadow-walker[data-activity="reading"] .meadow-prop-reading,
+.meadow-walker[data-activity="jumprope"] .meadow-prop-jumprope,
+.meadow-walker[data-activity="kite"] .meadow-prop-kite,
+.meadow-walker[data-activity="bike"] .meadow-prop-bike,
+.meadow-walker[data-activity="dog"] .meadow-prop-dog,
+.meadow-walker[data-activity="dance"] .meadow-prop-dance,
+.meadow-walker[data-activity="guitar"] .meadow-prop-guitar,
+.meadow-walker[data-activity="bubbles"] .meadow-prop-bubbles,
+.meadow-walker[data-activity="icecream"] .meadow-prop-icecream,
+.meadow-walker[data-activity="sleep"] .meadow-prop-sleep {
+  display: inline;
+}
+/* The umbrella only while walking or standing. */
+.meadow-walker:not([data-activity="walking"], [data-activity="idle"]) .meadow-umbrella {
+  display: none;
+}
+
+/* Walking, and the activities done on the move. */
+.meadow-walker:is([data-activity="walking"], [data-activity="football"], [data-activity="dog"], [data-activity="kite"]) :is(.meadow-leg, .meadow-arm) {
+  animation: meadow-swing 0.55s ease-in-out infinite;
+}
+.meadow-walker:is([data-activity="walking"], [data-activity="football"], [data-activity="dog"], [data-activity="kite"]) :is(.meadow-leg-b, .meadow-arm-a) {
+  animation-delay: -0.275s;
+}
+.meadow-walker:is([data-activity="walking"], [data-activity="football"], [data-activity="dog"], [data-activity="kite"]) .meadow-bob {
+  animation: meadow-bob 0.275s ease-in-out infinite;
+}
+.meadow-walker[data-activity="football"] :is(.meadow-leg, .meadow-arm) { animation-duration: 0.4s; }
+.meadow-walker[data-activity="football"] :is(.meadow-leg-b, .meadow-arm-a) { animation-delay: -0.2s; }
+.meadow-walker[data-activity="football"] .meadow-ball { animation: meadow-spin 0.6s linear infinite; }
+.meadow-walker[data-activity="dog"] .meadow-tail { animation: meadow-wag 0.3s ease-in-out infinite; }
+.meadow-walker[data-activity="dog"] .meadow-arm-b { animation: none; transform: rotate(-30deg); }
+.meadow-walker[data-activity="kite"] .meadow-arm-a { animation: none; transform: rotate(150deg); }
+.meadow-kite {
+  transform-origin: -18px -24px;
+  animation: meadow-sway 3s ease-in-out infinite;
+}
+
+/* On the swing: hanging from the top bar, arms up to the ropes. */
+.meadow-walker[data-activity="swing"] .meadow-figure {
+  transform-origin: 20px -16px;
+  animation: meadow-swinging 2.6s ease-in-out infinite;
+}
+.meadow-walker[data-activity="swing"] .meadow-arm { transform: rotate(180deg); }
+.meadow-walker[data-activity="swing"] .meadow-shadow { opacity: 0.5; }
+
+/* On the bike: raised onto the saddle, pedalling, wheels turning. */
+.meadow-walker[data-activity="bike"] .meadow-figure { transform: translateY(-7px); }
+.meadow-walker[data-activity="bike"] .meadow-leg { animation: meadow-pedal 0.45s ease-in-out infinite; }
+.meadow-walker[data-activity="bike"] .meadow-leg-b { animation-delay: -0.225s; }
+.meadow-walker[data-activity="bike"] .meadow-arm { transform: rotate(-55deg); }
+.meadow-walker[data-activity="bike"] .meadow-wheel { animation: meadow-spin 0.5s linear infinite; }
+
+/* Screens and books: looking down. */
+.meadow-walker:is([data-activity="computer"], [data-activity="phone"], [data-activity="reading"]) .meadow-face {
+  transform: translateY(1.5px);
+}
+.meadow-walker:is([data-activity="computer"], [data-activity="reading"]) .meadow-arm-a { transform: rotate(-40deg); }
+.meadow-walker:is([data-activity="computer"], [data-activity="reading"]) .meadow-arm-b { transform: rotate(40deg); }
+.meadow-screen { animation: meadow-flicker 2.5s ease-in-out infinite; }
+
+/* Skipping: the rope goes round, the figure hops over it. */
+.meadow-walker[data-activity="jumprope"] .meadow-figure { animation: meadow-jump 0.6s ease-in-out infinite; }
+.meadow-rope {
+  transform-origin: 20px 38px;
+  animation: meadow-rope 0.6s linear infinite;
+}
+
+.meadow-walker[data-activity="dance"] .meadow-figure { animation: meadow-dance 0.8s ease-in-out infinite; }
+.meadow-walker[data-activity="dance"] .meadow-arm { animation: meadow-wave 0.4s ease-in-out infinite; }
+.meadow-walker[data-activity="dance"] .meadow-arm-b { animation-direction: reverse; }
+
+.meadow-walker[data-activity="guitar"] .meadow-arm-b { animation: meadow-strum 0.35s ease-in-out infinite; }
+.meadow-walker[data-activity="guitar"] .meadow-arm-a { transform: rotate(-70deg); }
+
+.meadow-walker[data-activity="bubbles"] .meadow-arm-b { transform: rotate(-20deg); }
+.meadow-walker[data-activity="icecream"] .meadow-arm-b { transform: rotate(-25deg); }
+
+/* Asleep: lying on the grass with closed eyes. */
+.meadow-walker[data-activity="sleep"] .meadow-figure {
+  transform-origin: 20px 52px;
+  transform: translate(-18px, -12px) rotate(90deg);
+}
+.meadow-walker[data-activity="sleep"] .meadow-eye { display: none; }
+.meadow-walker[data-activity="sleep"] .meadow-eye-closed { display: inline; }
+
+/* Notes, bubbles and z's drift up one after another. */
+:is(.meadow-notes, .meadow-floaters) > * {
+  animation: meadow-float 2.4s ease-out infinite;
+}
+:is(.meadow-notes, .meadow-floaters) > :nth-child(2) { animation-delay: -0.8s; }
+:is(.meadow-notes, .meadow-floaters) > :nth-child(3) { animation-delay: -1.6s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .meadow-walker * {
+    animation: none !important;
+  }
+}

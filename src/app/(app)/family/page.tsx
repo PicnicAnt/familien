@@ -5,6 +5,8 @@ import { PreferencesForm } from "./preferences-form";
 import { Suspense } from "react";
 import FamilyLoading from "./loading";
 import { requireUser } from "@/lib/session";
+import { isActivityId } from "@/lib/activities";
+import { isLookId } from "@/lib/looks";
 
 /** The frame shows at once (the skeleton); the content waits for the login check. */
 export default function FamilyPage() {
@@ -29,7 +31,7 @@ async function FamilyContent() {
       {family.map((member) => (
         <PreferencesForm
           // A fresh copy of the page (see RefreshIfStale) shows the saved preferences.
-          key={`${member.id}:${member.foodAvoids}:${member.foodLikes}:${member.favoriteDishes}`}
+          key={`${member.id}:${member.foodAvoids}:${member.foodLikes}:${member.favoriteDishes}:${member.activities}:${member.looks}`}
           member={{
             id: member.id,
             name: member.name,
@@ -37,6 +39,8 @@ async function FamilyContent() {
             foodAvoids: member.foodAvoids,
             foodLikes: member.foodLikes,
             favoriteDishes: member.favoriteDishes,
+            activities: member.activities.filter(isActivityId),
+            looks: member.looks.filter(isLookId),
           }}
         />
       ))}

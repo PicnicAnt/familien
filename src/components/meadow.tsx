@@ -2,7 +2,11 @@
 
 import { useEffect, useRef } from "react";
 import { useSky } from "@/components/sky";
+import { Character } from "@/components/meadow-character";
+import type { ActivityId } from "@/lib/activities";
+import { lookCondition, type LookCondition, type LookId } from "@/lib/looks";
 import type { SkyPhase } from "@/lib/sky";
+import "./meadow.css";
 
 /*
  * The meadow at the bottom of the screen: a strip of grass in front of the sky, where the
@@ -46,20 +50,48 @@ export function Grass() {
   );
 }
 
-export type MeadowMember = { id: string; name: string; color: string; role: "adult" | "child" };
+
+export type MeadowMember = {
+  id: string;
+  name: string;
+  color: string;
+  role: "adult" | "child";
+  activities: ActivityId[];
+  looks: LookId[];
+};
 
 /**
- * What a member is doing on the meadow. Only walking and standing for now; later
- * activities (sleeping, cooking, playing ball …) get their own value here, a rule in
- * `nextActivity` and a look in the CSS (`[data-activity=…]` in globals.css).
+ * What a member is doing on the meadow: walking and standing still, which everyone does,
+ * and the activities picked for them on the family page (src/lib/activities.ts). Each
+ * has a pace and a length below, and a look in meadow.css (`[data-activity=…]`).
  */
-export type Activity = "walking" | "idle";
+export type Activity = "walking" | "idle" | ActivityId;
+
+/** How fast an activity moves across the grass (times the member's pace; 0 stays put) and how long it lasts (ms). */
+const PACE: Record<Activity, { speed: number; duration: [number, number] }> = {
+  walking: { speed: 1, duration: [4000, 12000] },
+  idle: { speed: 0, duration: [1200, 4500] },
+  swing: { speed: 0, duration: [7000, 15000] },
+  football: { speed: 1.6, duration: [5000, 12000] },
+  computer: { speed: 0, duration: [8000, 16000] },
+  phone: { speed: 0, duration: [6000, 14000] },
+  reading: { speed: 0, duration: [8000, 16000] },
+  jumprope: { speed: 0, duration: [4000, 9000] },
+  kite: { speed: 0.6, duration: [8000, 16000] },
+  bike: { speed: 2.4, duration: [5000, 10000] },
+  dog: { speed: 1, duration: [6000, 14000] },
+  dance: { speed: 0, duration: [4000, 9000] },
+  guitar: { speed: 0, duration: [6000, 12000] },
+  bubbles: { speed: 0, duration: [5000, 10000] },
+  icecream: { speed: 0, duration: [5000, 10000] },
+  sleep: { speed: 0, duration: [8000, 18000] },
+};
 
 type Walker = {
   /** 0 (left edge) to 1 (right edge). */
   x: number;
   direction: 1 | -1;
-  /** Pixels per second while walking. */
+  /** The member's own walking pace, pixels per second. */
   speed: number;
   activity: Activity;
   /** When (performance.now) the current activity ends. */
@@ -67,11 +99,12 @@ type Walker = {
 };
 
 const random = (min: number, max: number) => min + Math.random() * (max - min);
+const pick = <T,>(values: readonly T[]) => values[Math.floor(Math.random() * values.length)];
 
-/** The activity after the current one, and how long it lasts (ms). */
-function nextActivity(walker: Walker): { activity: Activity; duration: number } {
-  if (walker.activity === "walking") return { activity: "idle", duration: random(1200, 4500) };
-  return { activity: "walking", duration: random(4000, 12000) };
+/** After anything comes a short pause; after a pause, a walk or one of the member's own activities. */
+function nextActivity(walker: Walker, own: ActivityId[]): Activity {
+  if (walker.activity !== "idle") return "idle";
+  return own.length > 0 && Math.random() < 0.55 ? pick(own) : "walking";
 }
 
 /** A fixed starting spot per member, spread across the meadow (same on server and browser). */
@@ -85,12 +118,18 @@ function depth(index: number) {
 }
 
 /**
- * The family walking back and forth on the grass, each at their own pace, turning at the
- * edges and now and then stopping for a moment. With reduced motion they stand still.
+ * The family on the grass, each at their own pace: walking, turning at the edges,
+ * pausing, and now and then doing one of their activities. With reduced motion they
+ * stand still.
  */
 export function Family({ members }: { members: MeadowMember[] }) {
   const tracks = useRef<(HTMLDivElement | null)[]>([]);
   const bodies = useRef<(HTMLDivElement | null)[]>([]);
+  const { phase, weather } = useSky();
+  const conditions = new Set<LookCondition>();
+  if (weather?.kind === "rain") conditions.add("rain");
+  if (weather?.kind === "clear" && (phase === "morning" || phase === "day")) conditions.add("sun");
+  if (weather && (weather.kind === "snow" || weather.temperature <= 2)) conditions.add("cold");
 
   useEffect(() => {
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -102,7 +141,7 @@ export function Family({ members }: { members: MeadowMember[] }) {
         x: startX(index, members.length),
         direction: index % 2 === 0 ? 1 : -1,
         // Children are quicker.
-        speed: (member.role === "child" ? random(26, 40) : random(16, 28)),
+        speed: member.role === "child" ? random(26, 40) : random(16, 28),
         activity: index % 3 === 1 ? "idle" : "walking",
         until: now + random(800, 6000),
       }));
@@ -116,16 +155,16 @@ export function Family({ members }: { members: MeadowMember[] }) {
           const body = bodies.current[index];
           if (!track || !body) return;
           if (time >= walker.until) {
-            const next = nextActivity(walker);
-            walker.activity = next.activity;
-            walker.until = time + next.duration;
+            walker.activity = nextActivity(walker, members[index].activities);
+            const [min, max] = PACE[walker.activity].duration;
+            walker.until = time + random(min, max);
             // Sometimes set off the other way after a pause.
-            if (next.activity === "walking" && Math.random() < 0.4) walker.direction = walker.direction === 1 ? -1 : 1;
-            if (next.activity === "walking") walker.speed *= random(0.85, 1.15);
+            if (PACE[walker.activity].speed > 0 && Math.random() < 0.4) walker.direction = walker.direction === 1 ? -1 : 1;
           }
-          if (walker.activity === "walking") {
+          const speed = PACE[walker.activity].speed * walker.speed;
+          if (speed > 0) {
             const width = Math.max(track.clientWidth, 1);
-            walker.x += (walker.direction * walker.speed * seconds) / width;
+            walker.x += (walker.direction * speed * seconds) / width;
             if (walker.x >= 1 || walker.x <= 0) {
               walker.x = Math.min(Math.max(walker.x, 0), 1);
               walker.direction = walker.direction === 1 ? -1 : 1;
@@ -181,39 +220,18 @@ export function Family({ members }: { members: MeadowMember[] }) {
             className="meadow-walker"
             style={{ transform: `scale(${member.role === "child" ? 0.8 : 1})` }}
           >
-            <Character name={member.name} color={member.color} />
+            <Character
+              name={member.name}
+              color={member.color}
+              activities={member.activities}
+              looks={member.looks.filter((look) => {
+                const when = lookCondition(look);
+                return !when || conditions.has(when);
+              })}
+            />
           </div>
         </div>
       ))}
     </div>
-  );
-}
-
-/** A small, friendly figure: a round face, a shirt in the member's colour with their initial. */
-function Character({ name, color }: { name: string; color: string }) {
-  const light = `color-mix(in oklab, ${color} 30%, #fff)`;
-  return (
-    <svg width="40" height="58" viewBox="0 0 40 58" className="overflow-visible">
-      <ellipse cx="20" cy="56" rx="11" ry="2.5" fill="rgba(0,0,0,0.25)" />
-      <g className="meadow-bob">
-        <line className="meadow-leg meadow-leg-a" x1="16" y1="42" x2="16" y2="54" stroke="#2b2f45" strokeWidth="4" strokeLinecap="round" />
-        <line className="meadow-leg meadow-leg-b" x1="24" y1="42" x2="24" y2="54" stroke="#2b2f45" strokeWidth="4" strokeLinecap="round" />
-        <line className="meadow-arm meadow-arm-a" x1="10" y1="28" x2="7" y2="38" stroke={color} strokeWidth="4" strokeLinecap="round" />
-        <line className="meadow-arm meadow-arm-b" x1="30" y1="28" x2="33" y2="38" stroke={color} strokeWidth="4" strokeLinecap="round" />
-        <rect x="9" y="24" width="22" height="21" rx="8" fill={color} />
-        <text x="20" y="39" textAnchor="middle" fontSize="11" fontWeight="700" fill="#fff" fontFamily="inherit">
-          {name[0]}
-        </text>
-        <circle cx="20" cy="13" r="11" fill={light} />
-        {/* The face looks the way the member walks. */}
-        <g className="meadow-face">
-          <circle cx="16.5" cy="12" r="1.5" fill="#1b1e33" />
-          <circle cx="23.5" cy="12" r="1.5" fill="#1b1e33" />
-          <path d="M16.5 16.5 q3.5 2.6 7 0" stroke="#1b1e33" strokeWidth="1.4" fill="none" strokeLinecap="round" />
-          <circle cx="13.5" cy="15.5" r="1.6" fill="#ff9aa8" opacity="0.55" />
-          <circle cx="26.5" cy="15.5" r="1.6" fill="#ff9aa8" opacity="0.55" />
-        </g>
-      </g>
-    </svg>
   );
 }

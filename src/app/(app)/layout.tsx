@@ -5,8 +5,10 @@ import { signOut } from "@/auth";
 import { NavFrame, NavLinks } from "@/components/nav-links";
 import { Family, Grass } from "@/components/meadow";
 import { SkyBackground, SkyProvider } from "@/components/sky";
+import { isActivityId } from "@/lib/activities";
 import { TIME_ZONE } from "@/lib/dates";
 import { getFamilyMembers } from "@/lib/family";
+import { isLookId } from "@/lib/looks";
 import { phaseForHour } from "@/lib/sky";
 import { getListLinks } from "@/lib/lists";
 import { requireUser } from "@/lib/session";
@@ -96,7 +98,14 @@ async function Meadow() {
   const members = await getFamilyMembers();
   return (
     <Family
-      members={members.map((member) => ({ id: member.id, name: member.name, color: member.color, role: member.role }))}
+      members={members.map((member) => ({
+        id: member.id,
+        name: member.name,
+        color: member.color,
+        role: member.role,
+        activities: member.activities.filter(isActivityId),
+        looks: member.looks.filter(isLookId),
+      }))}
     />
   );
 }

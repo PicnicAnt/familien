@@ -35,6 +35,10 @@ export const familyMembers = pgTable("family_members", {
   foodAvoids: text("food_avoids").notNull().default(""),
   foodLikes: text("food_likes").notNull().default(""),
   favoriteDishes: text("favorite_dishes").notNull().default(""),
+  /** What the member does on the grass at the bottom of the screen (ids in src/lib/activities.ts). */
+  activities: text("activities").array().notNull().default([]),
+  /** How the member looks there: hair, hats, glasses … (ids in src/lib/looks.ts). */
+  looks: text("looks").array().notNull().default([]),
 });
 
 export const todoLists = pgTable("todo_lists", {
