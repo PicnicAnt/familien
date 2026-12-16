@@ -293,6 +293,11 @@ export const strings = {
     doneSection: (count: number) => `Afkrydset (${count})`,
     clearDone: "Ryd afkrydsede",
     autoSort: "Sortér efter butik",
+    /** The right half of "Sortér | Efter butik" on shopping lists. */
+    autoSortShort: "Efter butik",
+    /** Shows the drag handles to put items in order by hand. */
+    reorder: "Sortér",
+    reorderDone: "Færdig",
     autoSorting: "Sorterer…",
     autoSortError: "Automatisk sortering virker ikke lige nu. Prøv igen senere.",
     suggestions: "Forslag fra tidligere",

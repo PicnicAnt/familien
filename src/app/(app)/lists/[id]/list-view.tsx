@@ -96,6 +96,8 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
   const [showDone, setShowDone] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isSorting, setIsSorting] = useState(false);
+  /** The drag handles show only after "Sortér" is tapped. */
+  const [reordering, setReordering] = useState(false);
   const [suggestions, setSuggestions] = useState(initialSuggestions);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [activeSuggestion, setActiveSuggestion] = useState(-1);
@@ -451,6 +453,26 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
     );
   }
 
+  /** "Sortér": shows the drag handles; "Færdig" hides them again. */
+  function reorderButton(rounding: string) {
+    const on = reordering && openItems.length >= 2;
+    return (
+      <button
+        type="button"
+        onClick={() => setReordering((value) => !value)}
+        aria-pressed={on}
+        className={`flex items-center gap-2 px-3 py-2 text-sm font-medium ${rounding} ${
+          on ? "border border-lilac bg-lilac text-night" : "sky-chip"
+        }`}
+      >
+        <svg aria-hidden viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-2" strokeLinecap="round" strokeLinejoin="round">
+          {on ? <path d="m4.5 10.5 3.5 3.5 7.5-8" /> : <path d="M4 6h12M4 10h12M4 14h12" />}
+        </svg>
+        {on ? strings.lists.reorderDone : strings.lists.reorder}
+      </button>
+    );
+  }
+
   return (
     <div className="space-y-4">
       <form
@@ -564,22 +586,30 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
             />
           )}
           {openItems.length >= 2 && (
-            <button
-              type="button"
-              onClick={isSorting ? stopSort : autoSort}
-              aria-busy={isSorting}
-              aria-label={isSorting ? `${strings.lists.autoSorting} ${strings.ai.stopHint}` : undefined}
-              className={`sky-chip relative flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium disabled:opacity-60 ${
-                isSorting ? "ai-busy" : ""
-              }`}
-            >
-              <svg aria-hidden viewBox="0 0 20 20" className="ai-icon size-4 fill-none stroke-current stroke-2">
-                <path d="M6 4v12M3 13l3 3 3-3M14 16V4M11 7l3-3 3 3" />
-              </svg>
-              {isSorting ? strings.lists.autoSorting : strings.lists.autoSort}
-            </button>
+            // A double button: sort by hand | sort by store (Claude).
+            <div role="group" aria-label={strings.lists.reorder} className="flex">
+              {reorderButton("rounded-l-lg")}
+              <button
+                type="button"
+                onClick={isSorting ? stopSort : autoSort}
+                aria-busy={isSorting}
+                aria-label={isSorting ? `${strings.lists.autoSorting} ${strings.ai.stopHint}` : strings.lists.autoSort}
+                className={`sky-chip relative -ml-px flex items-center gap-2 rounded-r-lg px-3 py-2 text-sm font-medium ${
+                  isSorting ? "ai-busy" : ""
+                }`}
+              >
+                <svg aria-hidden viewBox="0 0 20 20" className="ai-icon size-4 fill-none stroke-current stroke-2">
+                  <path d="M6 4v12M3 13l3 3 3-3M14 16V4M11 7l3-3 3 3" />
+                </svg>
+                {isSorting ? strings.lists.autoSorting : strings.lists.autoSortShort}
+              </button>
+            </div>
           )}
         </div>
+      )}
+
+      {type === "todo" && openItems.length >= 2 && (
+        <div className="flex justify-end">{reorderButton("rounded-lg")}</div>
       )}
 
       {type === "wishlist" && (
@@ -593,6 +623,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
           />
           {shareToken && <CopyShareLink token={shareToken} />}
           {items.length > 0 && reservationsButton}
+          {openItems.length >= 2 && reorderButton("rounded-lg")}
         </div>
       )}
 
@@ -634,7 +665,8 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
                         offers={tagsFor(item.text)}
                         reservation={reservationOf(item.id)}
                         oneStore={oneStore}
-                        handle={handle}
+                        // Without "Sortér" on, a small gap stands where the handle goes.
+                        handle={reordering ? handle : <span aria-hidden className="w-2 shrink-0" />}
                         isEditing={editingId === item.id}
                         onToggle={() => toggle(item)}
                         onDelete={() => remove(item)}
