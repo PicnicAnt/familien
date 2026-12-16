@@ -67,11 +67,12 @@ export function SharedListView({
           <ul className="divide-y divide-stone-100">
             {openItems.map((item) => (
               <li key={item.id} className="px-5 py-3">
-                <div className="flex min-h-10 flex-wrap items-center justify-between gap-2">
+                {/* One line: the wish's text wraps, the reserve button stays beside it. */}
+                <div className="flex min-h-10 items-center justify-between gap-2">
                   <ItemText item={item} />
                   {isWishlist &&
                     (item.myReservation !== null ? (
-                      <span className="flex items-center gap-2 text-sm">
+                      <span className="flex shrink-0 items-center gap-2 text-right text-sm">
                         <span className="text-lilac">{strings.shared.reservedByYou(item.myReservation)}</span>
                         <button
                           type="button"
@@ -94,7 +95,7 @@ export function SharedListView({
                           setReservingId(item.id);
                         }}
                         aria-label={strings.shared.reserveItem(item.text)}
-                        className="rounded-xl bg-stone-900 px-3 py-2 text-sm font-medium text-white hover:bg-stone-700 disabled:opacity-50"
+                        className="shrink-0 rounded-xl bg-stone-900 px-3 py-2 text-sm font-medium text-white hover:bg-stone-700 disabled:opacity-50"
                       >
                         {strings.shared.reserve}
                       </button>
@@ -202,7 +203,7 @@ function ItemText({ item }: { item: PublicItem }) {
 
 function ReservedBadge() {
   return (
-    <span className="rounded-full bg-lilac/20 px-2 py-0.5 text-xs font-medium text-lilac ring-1 ring-lilac/40">
+    <span className="shrink-0 rounded-full bg-lilac/20 px-2 py-0.5 text-xs font-medium text-lilac ring-1 ring-lilac/40">
       {strings.shared.reserved}
     </span>
   );
