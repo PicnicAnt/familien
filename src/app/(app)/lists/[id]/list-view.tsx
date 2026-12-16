@@ -84,7 +84,7 @@ type Props = {
   initialSuggestions: SuggestionDto[];
   /** "Mangler vi?": usually bought by now, not on the list. */
   restock: RestockSuggestion[];
-  /** The list's share token while it is shared with a link (wish lists show "Kopiér link"). */
+  /** The list's share token while it is shared with a link (wish lists show "Del"). */
   shareToken?: string | null;
 };
 

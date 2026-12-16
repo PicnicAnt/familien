@@ -5,13 +5,25 @@ import type { ListType } from "@/lib/list-types";
 import { strings } from "@/lib/strings";
 import { setListShared } from "../actions";
 
-/** "Kopiér link" on a shared wish list, next to "Vis reservationer". */
+/**
+ * "Del" on a shared wish list, next to "Reservationer": the phone's own share sheet where
+ * there is one, else the link is copied.
+ */
 export function CopyShareLink({ token }: { token: string }) {
   const [copied, setCopied] = useState(false);
   const [shownUrl, setShownUrl] = useState<string | null>(null);
 
   async function copy() {
     const url = `${window.location.origin}/del/${token}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ url });
+        return;
+      } catch (error) {
+        // Closing the share sheet is not a failure; anything else falls back to copying.
+        if (error instanceof DOMException && error.name === "AbortError") return;
+      }
+    }
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
@@ -33,8 +45,10 @@ export function CopyShareLink({ token }: { token: string }) {
           aria-hidden
           viewBox="0 0 20 20"
           className="size-4 fill-none stroke-current stroke-2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
         >
-          <path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5L10 5M11.5 8.5a3.5 3.5 0 0 0-5 0L4 11a3.5 3.5 0 0 0 5 5l1-1" />
+          <path d="M10 12.5V3M6.5 6.5 10 3l3.5 3.5M6 9.5H5a1.5 1.5 0 0 0-1.5 1.5v4.5A1.5 1.5 0 0 0 5 17h10a1.5 1.5 0 0 0 1.5-1.5V11A1.5 1.5 0 0 0 15 9.5h-1" />
         </svg>
         <span aria-live="polite">
           {copied ? strings.lists.copied : strings.lists.copyShareLink}
@@ -125,7 +139,7 @@ export function ListShareSettings({
             onFocus={(event) => event.currentTarget.select()}
             className="min-w-0 flex-1 rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm"
           />
-          {/* Wish lists have "Kopiér link" next to "Vis reservationer" instead. */}
+          {/* Wish lists have "Del" next to "Reservationer" instead. */}
           {type !== "wishlist" && (
             <button
               type="button"

@@ -317,7 +317,7 @@ export const strings = {
       count === 0 ? "Alle ønskerne på billedet står allerede på listen." : count === 1 ? "1 ønske er lagt på listen." : `${count} ønsker er lagt på listen.`,
     photoNone: "Kunne ikke finde nogen ønsker på billedet. Prøv et skarpere billede.",
     photoError: "Kunne ikke læse billedet lige nu. Prøv igen.",
-    copyShareLink: "Kopiér link",
+    copyShareLink: "Del",
     /** The toggle's text; the eye (open or struck through) and aria-pressed say if they show. */
     reservations: "Reservationer",
     reservedBy: (name: string, when: string) => `Reserveret af ${name}, ${when}`,
