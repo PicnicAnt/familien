@@ -14,7 +14,7 @@ import { COOKING_TIMES, PLAN_DAYS, type MealDayDto, type MealIngredient } from "
 import { getMealDay, getMealPlan, getRecentDishes, toDto } from "@/lib/meals";
 import { getOffers, refreshOffers } from "@/lib/offers";
 import { getDinnerOffers } from "@/lib/dinner-offers";
-import { findSavedRecipe, getRecipes, sameDish } from "@/lib/recipes";
+import { getRecipes, matchSavedRecipe, sameDish } from "@/lib/recipes";
 import { requireUser } from "@/lib/session";
 import { aiToken, wasCancelled } from "@/lib/ai-work";
 
@@ -177,7 +177,7 @@ export async function findMealRecipe(date: string, another = false, token?: stri
     // "Another" asks for a different recipe than the one shown.
     const exclude = another && day.recipe ? [day.recipe.url] : [];
     // A recipe the family saved for this dish is used as it is, without searching the web.
-    const known = another ? null : await findSavedRecipe(day.dish);
+    const known = another ? null : await matchSavedRecipe(day.dish);
     const found = await findRecipe(day, await getDinnerOffers(await getOffers()), exclude, known);
     // The dish may have been changed while searching: keep only a matching result.
     const current = await readDay(day.date);

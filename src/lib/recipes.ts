@@ -1,6 +1,10 @@
 import "server-only";
 import { desc, eq } from "drizzle-orm";
 import { cacheTag } from "next/cache";
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { z } from "zod";
+import { recordAiUsage } from "@/lib/ai-usage";
+import { getClaude } from "@/lib/claude";
 import { TAGS } from "@/lib/cache-tags";
 import { db, schema } from "@/lib/db";
 import type { CookingTime, MealRecipe } from "@/lib/meal-types";
@@ -92,6 +96,45 @@ export async function findSavedRecipe(dish: string): Promise<SavedRecipeDto | nu
   const fits = (await getRecipes()).filter((recipe) => sameDish(dish, recipe.dish));
   fits.sort((a, b) => (b.rating ?? 3) - (a.rating ?? 3));
   return fits[0] ?? null;
+}
+
+const PickSchema = z.object({
+  /** The number of the saved recipe that is the same dish, or null. */
+  index: z.number().int().nullable(),
+});
+
+/**
+ * The saved recipe for a dish the family typed themselves: by its words (findSavedRecipe), and
+ * else Claude (Haiku, a hundredth of a cent) judges whether it is one of the saved dishes
+ * under another name ("spagetti bolognese" is "Spaghetti med kødsovs").
+ */
+export async function matchSavedRecipe(dish: string): Promise<SavedRecipeDto | null> {
+  const byWords = await findSavedRecipe(dish);
+  if (byWords) return byWords;
+  const saved = await getRecipes();
+  if (saved.length === 0 || !dish.trim()) return null;
+  try {
+    const model = "claude-haiku-5-5";
+    const response = await getClaude().beta.messages.parse({
+      model,
+      max_tokens: 500,
+      output_config: { effort: "low", format: betaZodOutputFormat(PickSchema) },
+      system:
+        "Du får en ret fra en dansk families madplan og en nummereret liste over familiens gemte opskrifter. Svar med nummeret på den opskrift, der er den samme ret (også under et andet navn eller med en anden stavning), eller null, hvis ingen er det. En ret med en anden hovedingrediens eller tilberedning er ikke den samme.",
+      messages: [
+        {
+          role: "user",
+          content: `Ret: ${dish}\n\nGemte opskrifter:\n${saved.map((recipe, index) => `${index}: ${recipe.dish}`).join("\n")}`,
+        },
+      ],
+    });
+    await recordAiUsage("find-recipe", model, response.usage);
+    const index = response.parsed_output?.index;
+    return index != null && index >= 0 && index < saved.length ? saved[index] : null;
+  } catch (error) {
+    console.error("Matching a saved recipe failed:", error);
+    return null;
+  }
 }
 
 /** Saved recipes by dishKey, so the meal plan can show which dishes are saved. */
