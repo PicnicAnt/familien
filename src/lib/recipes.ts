@@ -77,11 +77,17 @@ function words(dish: string): Set<string> {
   );
 }
 
-/** Whether two dishes are the same, written a little differently (see findSavedRecipe). */
+/**
+ * Whether two dishes are the same, written a little differently (see findSavedRecipe). One
+ * word alone is the same as a dish that starts with it: "Flæskesteg" and "Flæskesteg med
+ * brunede kartofler og rødkål" (the rest is what goes with it).
+ */
 export function sameDish(a: string, b: string): boolean {
   const first = words(a);
   const second = words(b);
   if (first.size === 0 || second.size === 0) return false;
+  const head = (set: Set<string>) => [...set][0];
+  if ((first.size === 1 && head(first) === head(second)) || (second.size === 1 && head(second) === head(first))) return true;
   const [short, long] = first.size <= second.size ? [first, second] : [second, first];
   const shared = [...short].filter((word) => long.has(word)).length;
   return shared === short.size && (short.size === long.size || short.size >= 2);
@@ -89,8 +95,8 @@ export function sameDish(a: string, b: string): boolean {
 
 /**
  * The saved recipe for a dish, also when it is written a little differently: the same words
- * apart from little ones ("med", "og"…), or all of the shorter one's (at least two) in the
- * longer. The best rated wins when several fit. Null when none does.
+ * apart from little ones ("med", "og"…), all of the shorter one's (at least two) in the
+ * longer, or one word that the saved dish starts with. The best rated wins when several fit. Null when none does.
  */
 export async function findSavedRecipe(dish: string): Promise<SavedRecipeDto | null> {
   const fits = (await getRecipes()).filter((recipe) => sameDish(dish, recipe.dish));
@@ -120,7 +126,7 @@ export async function matchSavedRecipe(dish: string): Promise<SavedRecipeDto | n
       max_tokens: 500,
       output_config: { effort: "low", format: betaZodOutputFormat(PickSchema) },
       system:
-        "Du får en ret fra en dansk families madplan og en nummereret liste over familiens gemte opskrifter. Svar med nummeret på den opskrift, der er den samme ret (også under et andet navn eller med en anden stavning), eller null, hvis ingen er det. En ret med en anden hovedingrediens eller tilberedning er ikke den samme.",
+        "Du får en ret fra en dansk families madplan og en nummereret liste over familiens gemte opskrifter. Svar med nummeret på den opskrift, der er den samme ret (også under et andet navn eller med en anden stavning), eller null, hvis ingen er det. Det er hovedretten, der tæller: tilbehør (kartofler, sauce, rødkål, ris, brød, salat) gør ikke en ret til en anden, så \"Flæskesteg\" er den samme som \"Flæskesteg med brunede kartofler og rødkål\". En anden hovedingrediens eller tilberedning er en anden ret (fx lasagne og spaghetti med kødsovs).",
       messages: [
         {
           role: "user",
