@@ -31,11 +31,14 @@ export function useReservations(listId: string) {
     });
   }
 
+  // Sits in the wish list's row of buttons; its messages go on their own line below it.
   const toggleButton = (
-    <div className="flex flex-wrap items-center justify-end gap-2">
-      {reservations?.size === 0 && <p className="text-sm text-stone-500">{strings.lists.noReservations}</p>}
+    <>
+      {reservations?.size === 0 && (
+        <p className="order-last w-full text-right text-sm text-stone-500">{strings.lists.noReservations}</p>
+      )}
       {failed && (
-        <p role="alert" className="text-sm text-amber-900">
+        <p role="alert" className="order-last w-full text-right text-sm text-amber-900">
           {strings.lists.reservationsFailed}
         </p>
       )}
@@ -48,7 +51,7 @@ export function useReservations(listId: string) {
       >
         {reservations ? strings.lists.hideReservations : strings.lists.showReservations}
       </button>
-    </div>
+    </>
   );
 
   return { reservationOf: (itemId: string) => reservations?.get(itemId), toggleButton };

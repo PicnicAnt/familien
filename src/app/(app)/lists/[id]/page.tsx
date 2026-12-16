@@ -56,6 +56,7 @@ async function ListContent({ params }: Pick<PageProps<"/lists/[id]">, "params">)
         initialItems={list.items}
         initialSuggestions={list.suggestions}
         restock={list.restock}
+        shareToken={list.shareToken}
       />
     </div>
   );

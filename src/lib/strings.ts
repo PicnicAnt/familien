@@ -261,6 +261,13 @@ export const strings = {
     findShopNone: "Fandt ingen butik med mindst 3,5 stjerner på Trustpilot. Prøv igen, eller tilføj et link selv.",
     findShopError: "Kunne ikke finde en side lige nu. Prøv igen senere.",
     trustpilotRating: (rating: string) => `Trustpilot: ${rating} ud af 5 stjerner`,
+    takePhoto: "Tag billede",
+    photoReading: "Læser billedet…",
+    photoAdded: (count: number) =>
+      count === 0 ? "Alle ønskerne på billedet står allerede på listen." : count === 1 ? "1 ønske er lagt på listen." : `${count} ønsker er lagt på listen.`,
+    photoNone: "Kunne ikke finde nogen ønsker på billedet. Prøv et skarpere billede.",
+    photoError: "Kunne ikke læse billedet lige nu. Prøv igen.",
+    copyShareLink: "Kopiér link",
     showReservations: "Vis reservationer",
     hideReservations: "Skjul reservationer",
     reservedBy: (name: string, when: string) => `Reserveret af ${name}, ${when}`,

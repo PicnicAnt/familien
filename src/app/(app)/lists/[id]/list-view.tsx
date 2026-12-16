@@ -63,6 +63,8 @@ import {
 } from "../actions";
 import { WishLink, WishLinkEditor } from "@/components/wish-link";
 import { ReservationTag, useReservations } from "./reservations";
+import { CopyShareLink } from "./list-share-settings";
+import { WishPhotoButton } from "./wish-photo-button";
 
 const POLL_INTERVAL_MS = 5000;
 const MAX_SUGGESTIONS = 6;
@@ -82,9 +84,11 @@ type Props = {
   initialSuggestions: SuggestionDto[];
   /** "Mangler vi?": usually bought by now, not on the list. */
   restock: RestockSuggestion[];
+  /** The list's share token while it is shared with a link (wish lists show "Kopiér link"). */
+  shareToken?: string | null;
 };
 
-export function ListView({ listId, type, initialItems, initialSuggestions, restock }: Props) {
+export function ListView({ listId, type, initialItems, initialSuggestions, restock, shareToken = null }: Props) {
   const router = useRouter();
   const [items, setItems] = useState(initialItems);
   const [draft, setDraft] = useState("");
@@ -574,7 +578,19 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
         </div>
       )}
 
-      {type === "wishlist" && items.length > 0 && reservationsButton}
+      {type === "wishlist" && (
+        <div className="flex flex-wrap items-center justify-end gap-1">
+          <WishPhotoButton
+            listId={listId}
+            onAdded={(fresh) => {
+              if (pendingRef.current === 0 && !isBusy()) setItems(fresh);
+              else void refetch();
+            }}
+          />
+          {shareToken && <CopyShareLink token={shareToken} />}
+          {items.length > 0 && reservationsButton}
+        </div>
+      )}
 
       {error && (
         <p role="alert" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">

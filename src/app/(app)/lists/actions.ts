@@ -361,6 +361,8 @@ export async function setListShared(listId: string, shared: boolean): Promise<st
   const token = z.boolean().parse(shared) ? randomBytes(18).toString("base64url") : null;
   await db.update(todoLists).set({ shareToken: token }).where(eq(todoLists.id, id));
   changed("lists");
+  // The list's "Kopiér link" shows only while it is shared.
+  refresh();
   return token;
 }
 

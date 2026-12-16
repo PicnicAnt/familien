@@ -5,6 +5,55 @@ import type { ListType } from "@/lib/list-types";
 import { strings } from "@/lib/strings";
 import { setListShared } from "../actions";
 
+/** "Kopiér link" on a shared wish list, next to "Vis reservationer". */
+export function CopyShareLink({ token }: { token: string }) {
+  const [copied, setCopied] = useState(false);
+  const [shownUrl, setShownUrl] = useState<string | null>(null);
+
+  async function copy() {
+    const url = `${window.location.origin}/del/${token}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // No clipboard (plain http on the LAN): show the link so it can be copied by hand.
+      setShownUrl(url);
+    }
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={copy}
+        className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-200"
+      >
+        <svg
+          aria-hidden
+          viewBox="0 0 20 20"
+          className="size-4 fill-none stroke-current stroke-2"
+        >
+          <path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5L10 5M11.5 8.5a3.5 3.5 0 0 0-5 0L4 11a3.5 3.5 0 0 0 5 5l1-1" />
+        </svg>
+        <span aria-live="polite">
+          {copied ? strings.lists.copied : strings.lists.copyShareLink}
+        </span>
+      </button>
+      {shownUrl && (
+        <input
+          readOnly
+          autoFocus
+          value={shownUrl}
+          aria-label={strings.lists.shareLink}
+          onFocus={(event) => event.currentTarget.select()}
+          className="order-last w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm"
+        />
+      )}
+    </>
+  );
+}
+
 /** "Del med et link": a read-only public link to the list, which can be turned off again. */
 export function ListShareSettings({
   listId,
@@ -20,7 +69,10 @@ export function ListShareSettings({
   const [failed, setFailed] = useState(false);
   const [isPending, startTransition] = useTransition();
   // Only rendered once "Rediger" is open, so always in the browser.
-  const url = token && typeof window !== "undefined" ? `${window.location.origin}/del/${token}` : "";
+  const url =
+    token && typeof window !== "undefined"
+      ? `${window.location.origin}/del/${token}`
+      : "";
 
   function toggle(shared: boolean) {
     setFailed(false);
@@ -50,7 +102,9 @@ export function ListShareSettings({
         <span>
           <span className="block font-medium">{strings.lists.share}</span>
           <span className="block text-sm text-stone-500">
-            {type === "wishlist" ? strings.lists.shareHintWishlist : strings.lists.shareHint}
+            {type === "wishlist"
+              ? strings.lists.shareHintWishlist
+              : strings.lists.shareHint}
           </span>
         </span>
         <input
@@ -71,13 +125,21 @@ export function ListShareSettings({
             onFocus={(event) => event.currentTarget.select()}
             className="min-w-0 flex-1 rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm"
           />
-          <button
-            type="button"
-            onClick={(event) => copy(event.currentTarget.previousElementSibling as HTMLInputElement | null)}
-            className="shrink-0 rounded-xl bg-stone-900 px-4 py-2 text-sm font-medium text-white"
-          >
-            {copied ? strings.lists.copied : strings.lists.copyLink}
-          </button>
+          {/* Wish lists have "Kopiér link" next to "Vis reservationer" instead. */}
+          {type !== "wishlist" && (
+            <button
+              type="button"
+              onClick={(event) =>
+                copy(
+                  event.currentTarget
+                    .previousElementSibling as HTMLInputElement | null,
+                )
+              }
+              className="shrink-0 rounded-xl bg-stone-900 px-4 py-2 text-sm font-medium text-white"
+            >
+              {copied ? strings.lists.copied : strings.lists.copyLink}
+            </button>
+          )}
         </div>
       )}
       {failed && (

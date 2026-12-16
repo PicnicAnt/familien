@@ -38,6 +38,11 @@ export const MAX_ITEM_LENGTH = 200;
 export const MAX_LIST_NAME_LENGTH = 60;
 export const MAX_RESERVER_NAME_LENGTH = 40;
 export const MAX_LINK_LENGTH = 500;
+/**
+ * "Tag billede": the photo is scaled down in the browser to a JPEG of at most this many
+ * base64 characters (about 650 kB), under the 1 MB limit for a server action's request.
+ */
+export const MAX_PHOTO_BASE64 = 900_000;
 /** "Find side" only picks shops with at least this TrustScore on Trustpilot. */
 export const MIN_SHOP_RATING = 3.5;
 
