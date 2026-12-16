@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { MAX_LINK_LENGTH, linkDomain, parseLink } from "@/lib/list-types";
+import { useRef, useState } from "react";
+import { cancelAiWork } from "@/lib/ai-cancel";
+import { MAX_LINK_LENGTH, linkDomain, newId, parseLink } from "@/lib/list-types";
 import { strings } from "@/lib/strings";
 
 /** Where a wish can be bought: the shop's domain, opening in a new tab, and its Trustpilot stars if known. */
@@ -108,20 +109,33 @@ export function WishLinkEditor({
   reviews: string | null;
   itemText: string;
   onSave: (link: string | null) => void;
-  /** "Find side": Claude looks for a shop with good Trustpilot reviews. */
-  onFind: () => Promise<"ok" | "none" | "error">;
+  /** "Find side": Claude looks for a shop with good Trustpilot reviews. `token` lets it be stopped. */
+  onFind: (token: string) => Promise<"ok" | "none" | "error" | "stopped">;
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const [invalid, setInvalid] = useState(false);
   const [isFinding, setIsFinding] = useState(false);
   const [findMessage, setFindMessage] = useState<string | null>(null);
 
+  const findToken = useRef<string | null>(null);
+
+  /** A tap while it looks stops it: the result is then thrown away. */
+  function stopFinding() {
+    if (findToken.current) cancelAiWork(findToken.current);
+    findToken.current = null;
+    setIsFinding(false);
+  }
+
   async function find() {
+    const token = newId();
+    findToken.current = token;
     setIsFinding(true);
     setFindMessage(null);
-    const result = await onFind().catch(() => "error" as const);
+    const result = await onFind(token).catch(() => "error" as const);
+    if (findToken.current !== token) return;
+    findToken.current = null;
     setIsFinding(false);
-    if (result !== "ok")
+    if (result === "none" || result === "error")
       setFindMessage(
         result === "none"
           ? strings.lists.findShopNone
@@ -181,10 +195,9 @@ export function WishLinkEditor({
       {link && <WishLink link={link} rating={rating} reviews={reviews} />}
       <button
         type="button"
-        onClick={find}
-        disabled={isFinding}
+        onClick={isFinding ? stopFinding : find}
         aria-busy={isFinding}
-        aria-label={strings.lists.findShopFor(itemText)}
+        aria-label={isFinding ? `${strings.lists.findingShop} ${strings.ai.stopHint}` : strings.lists.findShopFor(itemText)}
         className={`relative flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-stone-600 hover:bg-stone-200 disabled:opacity-60 ${
           isFinding ? "ai-busy" : ""
         }`}

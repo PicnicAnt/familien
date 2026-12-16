@@ -89,17 +89,19 @@ export async function setItemLink(listId: string, itemId: string, link: string |
   });
 }
 
-export type FindWishLinkResult = { ok: true; items: ListItemDto[] } | { ok: false; reason: "none" | "error" };
+export type FindWishLinkResult = { ok: true; items: ListItemDto[] } | { ok: false; reason: "none" | "error" | "stopped" };
 
 /**
  * "Find side": Claude searches the web for a shop that sells the wish and has at least
  * MIN_SHOP_RATING on Trustpilot, and sets it as the wish's link with the rating. A wish that
- * already has a link gets one from another shop.
+ * already has a link gets one from another shop. `token` lets the app stop it (cancelAiWork):
+ * then the link is left as it was.
  */
-export async function findWishLink(listId: string, itemId: string): Promise<FindWishLinkResult> {
+export async function findWishLink(listId: string, itemId: string, token?: string): Promise<FindWishLinkResult> {
   try {
     const id = uuid.parse(itemId);
-    let found = true;
+    const workToken = aiToken.parse(token);
+    let outcome: "found" | "none" | "stopped" = "found";
     const items = await withList(listId, async (list) => {
       if ((await listTypeOf(list)) !== "wishlist") throw new Error("Find side is only for wish lists");
       const [item] = await db
@@ -109,7 +111,11 @@ export async function findWishLink(listId: string, itemId: string): Promise<Find
       if (!item) throw new Error("Item not found");
       const shop = await findWishShop(item.text, item.link);
       if (!shop) {
-        found = false;
+        outcome = "none";
+        return;
+      }
+      if (await wasCancelled(workToken)) {
+        outcome = "stopped";
         return;
       }
       await db
@@ -117,7 +123,7 @@ export async function findWishLink(listId: string, itemId: string): Promise<Find
         .set({ link: shop.url, linkRating: shop.rating, linkReviews: shop.reviewsUrl })
         .where(and(eq(todoItems.id, id), eq(todoItems.listId, list)));
     });
-    return found ? { ok: true, items } : { ok: false, reason: "none" };
+    return outcome === "found" ? { ok: true, items } : { ok: false, reason: outcome };
   } catch (error) {
     console.error("Find side failed:", error);
     return { ok: false, reason: "error" };
