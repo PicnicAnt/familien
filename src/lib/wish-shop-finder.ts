@@ -8,8 +8,9 @@ import { db, schema } from "@/lib/db";
 import { MIN_SHOP_RATING, linkDomain, parseLink } from "@/lib/list-types";
 import { recordAiUsage } from "@/lib/ai-usage";
 
-// Mostly searching and reading pages: Sonnet does it as well as Opus, and faster.
-const MODEL = "claude-sonnet-5-5";
+// Mostly searching and reading pages. Haiku costs a twentieth of Sonnet per token; a lookup
+// with Sonnet and no caching cost about 1 $.
+const MODEL = "claude-haiku-5-5";
 /** TrustScores read within this many days are reused instead of fetching Trustpilot again. */
 const RATING_DAYS = 30;
 /** A server-side search/fetch turn can pause; continue it at most this many times. */
@@ -92,9 +93,9 @@ export async function findWishShop(wish: string, exclude: string | null): Promis
     const response = await getClaude().beta.messages.parse({
       model: MODEL,
       max_tokens: 16000,
-      // If a safety classifier declines, the API retries on a suitable fallback model.
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
+      // Each search and fetch turn reads the whole conversation again (the fetched pages too):
+      // cached, those repeats cost a tenth. The API adds cache points after the tool results.
+      cache_control: { type: "ephemeral" },
       output_config: { effort: "low", format: betaZodOutputFormat(ShopSchema) },
       tools: [
         // The versions without dynamic filtering: newer ones run searches and fetches through
