@@ -43,6 +43,7 @@ import {
   splitItemText,
   type ListItemDto,
   type ListType,
+  type ReservationDto,
   type SuggestionDto,
 } from "@/lib/list-types";
 import { strings } from "@/lib/strings";
@@ -56,6 +57,7 @@ import {
   setItemDone,
   updateItemText,
 } from "../actions";
+import { ReservationTag, useReservations } from "./reservations";
 
 const POLL_INTERVAL_MS = 5000;
 const MAX_SUGGESTIONS = 6;
@@ -92,6 +94,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
   const [offers, setOffers] = useState<Record<string, MatchedOffer[]> | null>(null);
   const [offerStores, setOfferStores] = useState<OfferStores>(null);
   const [offersFailed, setOffersFailed] = useState(false);
+  const { reservationOf, toggleButton: reservationsButton } = useReservations(listId);
 
   // Server state must not overwrite optimistic changes that are still in flight,
   // a drag in progress, or an item being edited.
@@ -532,6 +535,8 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
         </div>
       )}
 
+      {type === "wishlist" && items.length > 0 && reservationsButton}
+
       {error && (
         <p role="alert" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
           {error}
@@ -568,6 +573,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
                       <ItemRow
                         item={item}
                         offers={tagsFor(item.text)}
+                        reservation={reservationOf(item.id)}
                         oneStore={oneStore}
                         handle={handle}
                         isEditing={editingId === item.id}
@@ -617,6 +623,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
                   <ItemRow
                     item={item}
                     timesTicked={ticksOf(item.text)}
+                    reservation={reservationOf(item.id)}
                     isEditing={false}
                     onToggle={() => toggle(item)}
                     onDelete={() => remove(item)}
@@ -729,6 +736,7 @@ function SortableRow({
 function ItemRow({
   item,
   offers,
+  reservation,
   oneStore = false,
   timesTicked = 0,
   handle,
@@ -741,6 +749,8 @@ function ItemRow({
 }: {
   item: ListItemDto;
   offers?: MatchedOffer[];
+  /** Who reserved this wish, while "Vis reservationer" is on. */
+  reservation?: ReservationDto;
   /** Only one store is shown: tags leave out the store and say what the offer is. */
   oneStore?: boolean;
   /** On how many days this item has been ticked off, shown on ticked-off rows in the left slot. */
@@ -821,12 +831,8 @@ function ItemRow({
                 {item.emoji}
               </span>
             )}
-            {item.reserved && (
-              <span className="ml-2 rounded-full bg-lilac/20 px-2 py-0.5 align-middle text-xs font-medium text-lilac ring-1 ring-lilac/40">
-                {strings.lists.reserved}
-              </span>
-            )}
           </button>
+          {reservation && <ReservationTag reservation={reservation} />}
           {!item.isDone && offers && offers.length > 0 && (
             <OfferTags offers={offers} itemText={item.text} oneStore={oneStore} />
           )}

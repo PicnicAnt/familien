@@ -96,7 +96,6 @@ export async function queryListItems(listId: string): Promise<ListItemDto[]> {
       emoji: todoItems.emoji,
       isDone: todoItems.isDone,
       sortOrder: todoItems.sortOrder,
-      reserved: sql<boolean>`${todoItems.reservedAt} is not null`,
     })
     .from(todoItems)
     .where(eq(todoItems.listId, listId))

@@ -1,7 +1,7 @@
 "use server";
 
 import { changed } from "@/lib/cache-tags";
-import { and, eq, inArray, max, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, max, sql } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
@@ -14,6 +14,7 @@ import {
   MAX_ITEM_LENGTH,
   MAX_LIST_NAME_LENGTH,
   type ListItemDto,
+  type ReservationDto,
 } from "@/lib/list-types";
 import { insertItems, isShoppingList, knownEmojis, nextSortOrder } from "@/lib/list-mutations";
 import { listExists, queryListItems } from "@/lib/lists";
@@ -288,6 +289,32 @@ export async function setListShared(listId: string, shared: boolean): Promise<st
   await db.update(todoLists).set({ shareToken: token }).where(eq(todoLists.id, id));
   changed("lists");
   return token;
+}
+
+const reservedAtFormat = new Intl.DateTimeFormat("da-DK", {
+  timeZone: "Europe/Copenhagen",
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+/**
+ * Who reserved what on a wish list, and when. Fetched only on "Vis reservationer", so the
+ * names never reach the browser otherwise.
+ */
+export async function getReservations(listId: string): Promise<ReservationDto[]> {
+  await requireUser();
+  const id = uuid.parse(listId);
+  const rows = await db
+    .select({ itemId: todoItems.id, name: todoItems.reservedBy, at: todoItems.reservedAt })
+    .from(todoItems)
+    .where(and(eq(todoItems.listId, id), isNotNull(todoItems.reservedAt)));
+  return rows.map((row) => ({
+    itemId: row.itemId,
+    name: row.name ?? "",
+    when: row.at ? reservedAtFormat.format(row.at) : "",
+  }));
 }
 
 /** Deletes a list and all its items, then goes back to all lists. */

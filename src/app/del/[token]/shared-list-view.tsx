@@ -191,7 +191,7 @@ function ItemText({ item }: { item: PublicItem }) {
 function ReservedBadge() {
   return (
     <span className="rounded-full bg-lilac/20 px-2 py-0.5 text-xs font-medium text-lilac ring-1 ring-lilac/40">
-      {strings.lists.reserved}
+      {strings.shared.reserved}
     </span>
   );
 }

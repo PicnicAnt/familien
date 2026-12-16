@@ -9,9 +9,13 @@ export type ListItemDto = {
   emoji: string | null;
   isDone: boolean;
   sortOrder: number;
-  /** Wish lists: reserved by a visitor of the shared link (never by whom, for the family). */
-  reserved?: boolean;
 };
+
+/**
+ * A reservation on a wish list, made on its shared link. Only fetched when "Vis reservationer"
+ * is tapped, so the family doesn't see them by accident.
+ */
+export type ReservationDto = { itemId: string; name: string; when: string };
 
 /** An item ticked off on this list before, offered as autocomplete. */
 export type SuggestionDto = {
