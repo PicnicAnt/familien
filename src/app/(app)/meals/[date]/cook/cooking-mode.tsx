@@ -222,7 +222,7 @@ export function CookingMode({
                           <span aria-hidden className="w-8 shrink-0 text-center text-2xl leading-none">
                             {item.emoji}
                           </span>
-                          <span className={`min-w-0 flex-1 ${done ? "line-through decoration-2" : ""}`}>
+                          <span className="min-w-0 flex-1">
                             {name}
                           </span>
                           {item.amount && (
@@ -278,9 +278,7 @@ export function CookingMode({
                             </span>
                             <span className="sr-only">{t.stepLabel(index + 1)}: </span>
                             <span
-                              className={`min-w-0 flex-1 pt-1 text-[1.6rem] leading-[1.55] ${
-                                done ? "line-through decoration-2" : ""
-                              }`}
+                              className="min-w-0 flex-1 pt-1 text-[1.6rem] leading-[1.55]"
                             >
                               {step}
                             </span>
