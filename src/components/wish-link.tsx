@@ -4,22 +4,90 @@ import { useState } from "react";
 import { MAX_LINK_LENGTH, linkDomain, parseLink } from "@/lib/list-types";
 import { strings } from "@/lib/strings";
 
-/** Where a wish can be bought: the shop's domain, opening in a new tab. */
-export function WishLink({ link }: { link: string }) {
+/** Where a wish can be bought: the shop's domain, opening in a new tab, and its Trustpilot stars if known. */
+export function WishLink({
+  link,
+  rating = null,
+  reviews = null,
+}: {
+  link: string;
+  rating?: number | null;
+  reviews?: string | null;
+}) {
   const domain = linkDomain(link);
   return (
+    <span className="inline-flex max-w-full flex-wrap items-center gap-2">
+      <a
+        href={link}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={strings.lists.buyAt(domain)}
+        className="inline-flex max-w-full items-center gap-1 rounded-full bg-lilac/15 px-2 py-0.5 text-xs font-medium text-lilac ring-1 ring-lilac/30 hover:bg-lilac/25"
+      >
+        <svg
+          aria-hidden
+          viewBox="0 0 20 20"
+          className="size-3 shrink-0 fill-none stroke-current stroke-2"
+        >
+          <path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5L10 5M11.5 8.5a3.5 3.5 0 0 0-5 0L4 11a3.5 3.5 0 0 0 5 5l1-1" />
+        </svg>
+        <span className="truncate">{domain}</span>
+      </a>
+      {rating !== null && <StarRating rating={rating} reviews={reviews} />}
+    </span>
+  );
+}
+
+/** The shop's TrustScore as five stars, partly filled, linking to its Trustpilot page. */
+function StarRating({
+  rating,
+  reviews,
+}: {
+  rating: number;
+  reviews: string | null;
+}) {
+  const label = strings.lists.trustpilotRating(
+    rating.toLocaleString("da-DK", { minimumFractionDigits: 1 }),
+  );
+  const stars = (
+    <>
+      <span
+        aria-hidden
+        className="relative inline-block text-sm leading-none tracking-tight"
+      >
+        <span className="text-stone-300">★★★★★</span>
+        <span
+          className="absolute inset-y-0 left-0 overflow-hidden text-amber-500"
+          style={{ width: `${(rating / 5) * 100}%` }}
+        >
+          ★★★★★
+        </span>
+      </span>
+      <span aria-hidden className="text-xs text-stone-500 tabular-nums">
+        {rating.toLocaleString("da-DK", { minimumFractionDigits: 1 })}
+      </span>
+    </>
+  );
+  return reviews ? (
     <a
-      href={link}
+      href={reviews}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={strings.lists.buyAt(domain)}
-      className="inline-flex max-w-full items-center gap-1 rounded-full bg-lilac/15 px-2 py-0.5 text-xs font-medium text-lilac ring-1 ring-lilac/30 hover:bg-lilac/25"
+      aria-label={label}
+      title={label}
+      className="inline-flex items-center gap-1 rounded hover:opacity-80"
     >
-      <svg aria-hidden viewBox="0 0 20 20" className="size-3 shrink-0 fill-none stroke-current stroke-2">
-        <path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5L10 5M11.5 8.5a3.5 3.5 0 0 0-5 0L4 11a3.5 3.5 0 0 0 5 5l1-1" />
-      </svg>
-      <span className="truncate">{domain}</span>
+      {stars}
     </a>
+  ) : (
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      className="inline-flex items-center gap-1"
+    >
+      {stars}
+    </span>
   );
 }
 
@@ -29,15 +97,37 @@ export function WishLink({ link }: { link: string }) {
  */
 export function WishLinkEditor({
   link,
+  rating,
+  reviews,
   itemText,
   onSave,
+  onFind,
 }: {
   link: string | null;
+  rating: number | null;
+  reviews: string | null;
   itemText: string;
   onSave: (link: string | null) => void;
+  /** "Find side": Claude looks for a shop with good Trustpilot reviews. */
+  onFind: () => Promise<"ok" | "none" | "error">;
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const [invalid, setInvalid] = useState(false);
+  const [isFinding, setIsFinding] = useState(false);
+  const [findMessage, setFindMessage] = useState<string | null>(null);
+
+  async function find() {
+    setIsFinding(true);
+    setFindMessage(null);
+    const result = await onFind().catch(() => "error" as const);
+    setIsFinding(false);
+    if (result !== "ok")
+      setFindMessage(
+        result === "none"
+          ? strings.lists.findShopNone
+          : strings.lists.findShopError,
+      );
+  }
 
   function save(raw: string) {
     if (!raw.trim()) {
@@ -88,7 +178,27 @@ export function WishLinkEditor({
 
   return (
     <div className="-mt-1 flex flex-wrap items-center gap-2 pb-2">
-      {link && <WishLink link={link} />}
+      {link && <WishLink link={link} rating={rating} reviews={reviews} />}
+      <button
+        type="button"
+        onClick={find}
+        disabled={isFinding}
+        aria-busy={isFinding}
+        aria-label={strings.lists.findShopFor(itemText)}
+        className={`relative flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-stone-600 hover:bg-stone-200 disabled:opacity-60 ${
+          isFinding ? "ai-busy" : ""
+        }`}
+      >
+        <svg
+          aria-hidden
+          viewBox="0 0 20 20"
+          className="ai-icon size-3.5 fill-none stroke-current stroke-2"
+        >
+          <circle cx="8.5" cy="8.5" r="5" />
+          <path d="M12.5 12.5L17 17" />
+        </svg>
+        {isFinding ? strings.lists.findingShop : strings.lists.findShop}
+      </button>
       <button
         type="button"
         onClick={() => setIsEditing(true)}
@@ -97,6 +207,11 @@ export function WishLinkEditor({
       >
         {link ? strings.lists.editLink : strings.lists.addLink}
       </button>
+      {findMessage && (
+        <p role="alert" className="w-full text-xs text-amber-900">
+          {findMessage}
+        </p>
+      )}
     </div>
   );
 }

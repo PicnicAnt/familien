@@ -37,6 +37,8 @@ export async function getSharedList(token: string) {
       emoji: todoItems.emoji,
       isDone: todoItems.isDone,
       link: todoItems.link,
+      linkRating: todoItems.linkRating,
+      linkReviews: todoItems.linkReviews,
       reservedBy: todoItems.reservedBy,
       reservedGuest: todoItems.reservedGuest,
     })
@@ -54,6 +56,9 @@ export type PublicItem = {
   isDone: boolean;
   /** Where the wish can be bought. */
   link: string | null;
+  /** The shop's TrustScore and Trustpilot page, when "Find side" chose the link. */
+  linkRating: number | null;
+  linkReviews: string | null;
   reserved: boolean;
   /** The name this visitor reserved it under; null if someone else did, or nobody. */
   myReservation: string | null;
@@ -70,6 +75,8 @@ export function toPublicItems(
     emoji: item.emoji,
     isDone: item.isDone,
     link: item.link,
+    linkRating: item.linkRating,
+    linkReviews: item.linkReviews,
     reserved: item.reservedBy !== null,
     myReservation: guestHash !== null && item.reservedGuest === guestHash ? item.reservedBy : null,
   }));

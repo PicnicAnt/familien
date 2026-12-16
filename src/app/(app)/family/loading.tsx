@@ -4,8 +4,10 @@ import { strings } from "@/lib/strings";
 export default function FamilyLoading() {
   return (
     <PageSkeleton title={strings.family.title} intro={strings.family.intro}>
-      <CardSkeleton lines={4} />
-      <CardSkeleton lines={4} />
+      {/* The members, folded (see preferences-form.tsx). */}
+      {Array.from({ length: 4 }, (_, index) => (
+        <CardSkeleton key={index} lines={0} />
+      ))}
     </PageSkeleton>
   );
 }

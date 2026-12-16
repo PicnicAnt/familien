@@ -58,6 +58,7 @@ import {
   setItemDone,
   setItemLink,
   updateItemText,
+  findWishLink,
 } from "../actions";
 import { WishLink, WishLinkEditor } from "@/components/wish-link";
 import { ReservationTag, useReservations } from "./reservations";
@@ -256,7 +257,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
               existing.id === match.id ? { ...existing, isDone: false, sortOrder: next++ } : existing,
             );
           } else {
-            result.push({ ...item, emoji: emojiOf(item.text), isDone: false, sortOrder: next++ });
+            result.push({ ...item, emoji: emojiOf(item.text), isDone: false, sortOrder: next++, linkRating: null, linkReviews: null });
           }
         }
         return sortItems(result);
@@ -340,12 +341,21 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
 
   function changeLink(item: ListItemDto, link: string | null) {
     void mutate(
-      (current) => current.map((existing) => (existing.id === item.id ? { ...existing, link } : existing)),
+      (current) => current.map((existing) => (existing.id === item.id ? { ...existing, link, linkRating: null, linkReviews: null } : existing)),
       () => setItemLink(listId, item.id, link),
     );
   }
 
   function rename(item: ListItemDto, text: string) {
+  /** "Find side": the server picks a shop and returns the list with the new link. */
+  async function findLink(item: ListItemDto): Promise<"ok" | "none" | "error"> {
+    const result = await findWishLink(listId, item.id);
+    if (!result.ok) return result.reason;
+    if (pendingRef.current === 0 && !isBusy()) setItems(result.items);
+    else await refetch();
+    return "ok";
+  }
+
     startEditing(null);
     const value = text.trim();
     if (!value || value === item.text) return;
@@ -611,6 +621,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
           <div className="flex items-center justify-between gap-2 px-5 py-3">
             <button
               type="button"
+                        onFindLink={type === "wishlist" ? () => findLink(item) : undefined}
               onClick={() => setShowDone((value) => !value)}
               aria-expanded={showDone}
               className="flex items-center gap-2 text-sm font-medium text-stone-600"
@@ -777,6 +788,7 @@ function ItemRow({
   onCancelEdit?: () => void;
   /** Wish lists: the wish's link can be changed. */
   onSaveLink?: (link: string | null) => void;
+  onFindLink,
 }) {
   return (
     <div className="flex min-h-12 items-center gap-1 pr-2 pl-1">
@@ -795,6 +807,7 @@ function ItemRow({
         ))}
 
       <button
+  onFindLink?: () => Promise<"ok" | "none" | "error">;
         type="button"
         role="checkbox"
         aria-checked={item.isDone}
@@ -848,12 +861,19 @@ function ItemRow({
             )}
           </button>
           {reservation && <ReservationTag reservation={reservation} />}
-          {onSaveLink ? (
-            <WishLinkEditor link={item.link} itemText={item.text} onSave={onSaveLink} />
+          {onSaveLink && onFindLink ? (
+            <WishLinkEditor
+              link={item.link}
+              rating={item.linkRating}
+              reviews={item.linkReviews}
+              itemText={item.text}
+              onSave={onSaveLink}
+              onFind={onFindLink}
+            />
           ) : (
             item.link && (
               <div className="-mt-1 pb-2">
-                <WishLink link={item.link} />
+                <WishLink link={item.link} rating={item.linkRating} reviews={item.linkReviews} />
               </div>
             )
           )}

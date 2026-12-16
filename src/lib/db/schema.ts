@@ -7,6 +7,7 @@ import {
   pgTable,
   jsonb,
   primaryKey,
+  real,
   text,
   timestamp,
   uuid,
@@ -77,6 +78,10 @@ export const todoItems = pgTable(
     sortOrder: integer("sort_order").notNull().default(0),
     /** Wish lists: where the wish can be bought (http(s) URL). */
     link: text("link"),
+    /** The shop's TrustScore on Trustpilot when "Find side" picked the link (cleared when the link is changed by hand). */
+    linkRating: real("link_rating"),
+    /** The shop's Trustpilot page the rating was read from. */
+    linkReviews: text("link_reviews"),
     /** Wish lists: reserved by a visitor of the shared link, under this name. */
     reservedBy: text("reserved_by"),
     reservedAt: timestamp("reserved_at", { withTimezone: true }),
