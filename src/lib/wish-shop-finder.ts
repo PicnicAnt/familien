@@ -6,6 +6,7 @@ import { gt, sql } from "drizzle-orm";
 import { getClaude } from "@/lib/claude";
 import { db, schema } from "@/lib/db";
 import { MIN_SHOP_RATING, linkDomain, parseLink } from "@/lib/list-types";
+import { recordAiUsage } from "@/lib/ai-usage";
 
 // Mostly searching and reading pages: Sonnet does it as well as Opus, and faster.
 const MODEL = "claude-sonnet-5-5";
@@ -103,6 +104,7 @@ export async function findWishShop(wish: string, exclude: string | null): Promis
       system: SYSTEM_PROMPT,
       messages,
     });
+    await recordAiUsage("find-shop", MODEL, response.usage);
 
     collect(response.content, searched, fetched);
     await rememberRatings(fetched);

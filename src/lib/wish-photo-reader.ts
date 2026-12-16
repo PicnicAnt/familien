@@ -3,6 +3,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { getClaude } from "@/lib/claude";
 import { MAX_ITEM_LENGTH, parseLink } from "@/lib/list-types";
+import { recordAiUsage } from "@/lib/ai-usage";
 
 const MODEL = "claude-opus-5-5";
 /** At most this many wishes are taken from one photo. */
@@ -60,6 +61,7 @@ export async function readWishPhoto(jpegBase64: string): Promise<ReadWish[]> {
       },
     ],
   });
+  await recordAiUsage("scan-wishes", MODEL, response.usage);
 
   if (response.stop_reason === "refusal")
     throw new Error("Claude declined to read the photo");

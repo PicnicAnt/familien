@@ -10,6 +10,7 @@ import {
   GROCERY_SECTIONS,
   type GrocerySection,
 } from "@/lib/grocery-sections";
+import { recordAiUsage } from "@/lib/ai-usage";
 
 const { groceryCategories } = schema;
 
@@ -56,6 +57,7 @@ async function classifyWithClaude(texts: string[]): Promise<Map<string, ItemInfo
     system: SYSTEM_PROMPT,
     messages: [{ role: "user", content: `Varer:\n${list}` }],
   });
+  await recordAiUsage("sort-items", MODEL, response.usage);
 
   if (response.stop_reason === "refusal") {
     throw new Error("Claude declined to classify the items");

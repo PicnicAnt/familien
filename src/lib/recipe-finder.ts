@@ -14,6 +14,7 @@ import {
   type MealRecipe,
 } from "@/lib/meal-types";
 import type { OfferDto } from "@/lib/stores";
+import { recordAiUsage } from "@/lib/ai-usage";
 
 const MODEL = "claude-opus-5-5";
 /** A server-side search/fetch turn can pause; continue it at most this many times. */
@@ -118,6 +119,7 @@ export async function findRecipe(
       ],
       messages,
     });
+    await recordAiUsage("find-recipe", MODEL, response.usage);
 
     collectUrls(response.content, searched, fetched);
 

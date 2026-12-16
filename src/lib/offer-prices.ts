@@ -5,6 +5,7 @@ import { z } from "zod";
 import { getClaude } from "@/lib/claude";
 import { db, schema } from "@/lib/db";
 import { storeName } from "@/lib/stores";
+import { recordAiUsage } from "@/lib/ai-usage";
 
 const { storeOffers } = schema;
 
@@ -83,6 +84,7 @@ async function estimateBatch(
       system: SYSTEM_PROMPT,
       messages: [{ role: "user", content: `Tilbud:\n${lines.join("\n")}` }],
     });
+    await recordAiUsage("offer-prices", MODEL, response.usage);
     if (!response.parsed_output) throw new Error(`no usable result (stop_reason: ${response.stop_reason})`);
 
     const estimates = new Map<number, number | null>();

@@ -5,6 +5,7 @@ import { getClaude } from "@/lib/claude";
 import { formatWeekday } from "@/lib/dates";
 import { COOKING_MINUTES, type MealDayDto, type MealIngredient } from "@/lib/meal-types";
 import { formatPrice, storeName, type OfferDto } from "@/lib/stores";
+import { recordAiUsage } from "@/lib/ai-usage";
 
 /** Meal planning is a judgement-heavy task, run about once a week: use the most capable default model. */
 const MODEL = "claude-opus-5-5";
@@ -125,6 +126,7 @@ export async function suggestDinners({
     system: systemBlocks(people, offers),
     messages: [{ role: "user", content: request }],
   });
+  await recordAiUsage("suggest-meals", MODEL, response.usage);
 
   if (response.stop_reason === "refusal") throw new Error("Claude declined to plan meals");
   if (!response.parsed_output) {
@@ -172,6 +174,7 @@ export async function findIngredients({
     system: systemBlocks(people, offers),
     messages: [{ role: "user", content: request }],
   });
+  await recordAiUsage("find-ingredients", MODEL, response.usage);
 
   if (response.stop_reason === "refusal") throw new Error("Claude declined to find ingredients");
   if (!response.parsed_output) {

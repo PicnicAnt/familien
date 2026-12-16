@@ -1,6 +1,7 @@
 import {
   boolean,
   date,
+  doublePrecision,
   index,
   integer,
   pgEnum,
@@ -242,6 +243,35 @@ export const shopRatings = pgTable("shop_ratings", {
   /** The Trustpilot page it was read from. */
   reviewsUrl: text("reviews_url").notNull(),
   checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** One Claude request: what it was for, its tokens and what it cost (list price, USD). */
+export const aiUsage = pgTable(
+  "ai_usage",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Which feature made the call, e.g. "find-shop" (see AI_FEATURES in src/lib/ai-usage.ts). */
+    feature: text("feature").notNull(),
+    model: text("model").notNull(),
+    inputTokens: integer("input_tokens").notNull(),
+    outputTokens: integer("output_tokens").notNull(),
+    cacheReadTokens: integer("cache_read_tokens").notNull().default(0),
+    cacheWriteTokens: integer("cache_write_tokens").notNull().default(0),
+    webSearches: integer("web_searches").notNull().default(0),
+    costUsd: doublePrecision("cost_usd").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("ai_usage_created_at_idx").on(table.createdAt)],
+);
+
+/**
+ * The Anthropic credit balance as last entered on the usage page (the API can't read it).
+ * What is left is this minus the usage logged since. One row, id "main".
+ */
+export const aiBalance = pgTable("ai_balance", {
+  id: text("id").primaryKey(),
+  balanceUsd: doublePrecision("balance_usd").notNull(),
+  setAt: timestamp("set_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 export type AllowedUser = typeof allowedUsers.$inferSelect;

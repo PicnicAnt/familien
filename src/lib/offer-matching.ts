@@ -7,6 +7,7 @@ import { db, schema } from "@/lib/db";
 import { categoryKey } from "@/lib/grocery-sections";
 import { getOffers, lastOfferSync, refreshOffers } from "@/lib/offers";
 import { storeName, type MatchedOffer, type OfferDto } from "@/lib/stores";
+import { recordAiUsage } from "@/lib/ai-usage";
 
 const { offerMatches } = schema;
 
@@ -111,6 +112,7 @@ async function matchWithClaude(keys: string[], offers: OfferDto[]): Promise<Map<
     ],
     messages: [{ role: "user", content: `Varer:\n${itemLines.join("\n")}` }],
   });
+  await recordAiUsage("offer-matching", MODEL, response.usage);
 
   if (response.stop_reason === "refusal") throw new Error("Claude declined to match offers");
   if (!response.parsed_output) {

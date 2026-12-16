@@ -155,6 +155,13 @@
       "when": 1797446608716,
       "tag": "0021_shop_ratings",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797447417954,
+      "tag": "0022_ai_usage",
+      "breakpoints": true
     }
   ]
 }
