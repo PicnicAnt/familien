@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useSky } from "@/components/sky";
 import { Character } from "@/components/meadow-character";
+import { GroundWeather, SnowCover } from "@/components/meadow-weather";
 import type { ActivityId } from "@/lib/activities";
 import { lookCondition, type LookCondition, type LookId } from "@/lib/looks";
 import type { SkyPhase } from "@/lib/sky";
@@ -34,19 +35,31 @@ function bladesImage(color: string) {
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 
-/** The strip of grass. Painted at once, before the family (which needs the login) streams in. */
+/**
+ * The strip of grass, with the weather on it (meadow-weather.tsx). Painted at once,
+ * before the family (which needs the login) streams in; the weather shows once known.
+ */
 export function Grass() {
-  const { phase } = useSky();
+  const { phase, weather } = useSky();
   const grass = GRASS[phase];
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-x-0 bottom-0 -z-10">
-      <div className="h-3.5 bg-repeat-x" style={{ backgroundImage: bladesImage(grass.blade), backgroundSize: "48px 14px" }} />
-      <div
-        // Down behind the phone's menu, so the grass never ends in mid-air.
-        className="h-[calc(140px+env(safe-area-inset-bottom))] transition-colors duration-1000 sm:h-[84px]"
-        style={{ background: `linear-gradient(180deg, ${grass.top} 0%, ${grass.bottom} 100%)` }}
-      />
-    </div>
+    <>
+      <div aria-hidden className="pointer-events-none fixed inset-x-0 bottom-0 -z-10">
+        <div className="h-3.5 bg-repeat-x" style={{ backgroundImage: bladesImage(grass.blade), backgroundSize: "48px 14px" }} />
+        <div
+          // Down behind the phone's menu, so the grass never ends in mid-air.
+          className="h-[calc(140px+env(safe-area-inset-bottom))] transition-colors duration-1000 sm:h-[84px]"
+          style={{ background: `linear-gradient(180deg, ${grass.top} 0%, ${grass.bottom} 100%)` }}
+        />
+        {weather?.kind === "snow" && <SnowCover phase={phase} />}
+      </div>
+      {weather && weather.kind !== "snow" && (
+        // The part of the grass that shows above the phone's menu; the family walks over it.
+        <div aria-hidden className={`pointer-events-none fixed inset-x-0 -z-10 h-[84px] sm:h-[96px] ${MEADOW_FLOOR}`}>
+          <GroundWeather kind={weather.kind} phase={phase} />
+        </div>
+      )}
+    </>
   );
 }
 

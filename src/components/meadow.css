@@ -204,3 +204,35 @@
     animation: none !important;
   }
 }
+
+/* The weather on the grass (meadow-weather.tsx). */
+@keyframes meadow-ripple {
+  0% { transform: scale(0.1); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: scale(1.4); opacity: 0; }
+}
+@keyframes meadow-flower {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+@keyframes meadow-shadow-drift {
+  from { transform: translateX(-240px); }
+  to { transform: translateX(110vw); }
+}
+.meadow-ripple {
+  opacity: 0;
+  animation: meadow-ripple 1.6s ease-out infinite;
+}
+.meadow-flower {
+  transform-origin: bottom center;
+  animation: meadow-flower 3s ease-in-out infinite;
+}
+.meadow-shadow-drift {
+  transform: translateX(30vw);
+  animation: meadow-shadow-drift 80s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .meadow-ground * {
+    animation: none !important;
+  }
+}
