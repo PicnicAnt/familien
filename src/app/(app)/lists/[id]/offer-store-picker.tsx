@@ -141,7 +141,7 @@ export function OfferStorePicker({
                       <>
                         {saving.saving > 0 && (
                           // Estimated from normal prices, partly Claude's: marked like other AI estimates.
-                          <span className="ai-border relative mr-1 inline-block rounded px-1 font-medium text-stone-800">
+                          <span className="ai-text mr-1 font-semibold">
                             {t.storeSaving(formatKroner(saving.saving))}
                           </span>
                         )}

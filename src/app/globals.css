@@ -139,9 +139,9 @@ select {
  * AI in the app (Claude):
  * - .ai-icon: the icon of a button that asks it, in the rainbow (the gradient #ai-rainbow is
  *   defined once in the root layout).
- * - .ai-border: a thin rainbow edge on what it estimated, such as an estimated discount.
+ * - .ai-text: text in the rainbow, for what it estimated, such as an estimated saving.
  * - .ai-busy: a rainbow edge that spins round while it works.
- * Edges are drawn inside the element's own edge, so they change no size, and on top of any
+ * The edge is drawn inside the element's own edge, so they change no size, and on top of any
  * background. Positioned elements only: add `relative` unless the element is absolute.
  */
 .ai-icon.fill-current {
@@ -150,7 +150,12 @@ select {
 .ai-icon.stroke-current {
   stroke: url(#ai-rainbow);
 }
-.ai-border::before,
+.ai-text {
+  background: linear-gradient(110deg, #ff6b8a, #ffb86b, #ffe66b, #7ee0c3, #6bb8ff, #b48cff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
 .ai-busy::before {
   content: "";
   position: absolute;
