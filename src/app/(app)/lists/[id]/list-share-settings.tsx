@@ -48,7 +48,7 @@ export function CopyShareLink({ token }: { token: string }) {
           strokeLinecap="round"
           strokeLinejoin="round"
         >
-          <path d="M10 12.5V3M6.5 6.5 10 3l3.5 3.5M6 9.5H5a1.5 1.5 0 0 0-1.5 1.5v4.5A1.5 1.5 0 0 0 5 17h10a1.5 1.5 0 0 0 1.5-1.5V11A1.5 1.5 0 0 0 15 9.5h-1" />
+          <path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5L10 5M11.5 8.5a3.5 3.5 0 0 0-5 0L4 11a3.5 3.5 0 0 0 5 5l1-1" />
         </svg>
         <span aria-live="polite">
           {copied ? strings.lists.copied : strings.lists.copyShareLink}
