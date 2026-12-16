@@ -17,13 +17,12 @@ export type ListItemDto = {
   /** The price at that shop (øre) and the price comparison page it is from, when "Find side" found one. */
   linkPriceOre: number | null;
   linkPriceSource: string | null;
+  /** Wish lists: who reserved it on the shared link. Always loaded; shown only on "Reservationer". */
+  reservation: ReservationDto | null;
 };
 
-/**
- * A reservation on a wish list, made on its shared link. Only fetched when "Vis reservationer"
- * is tapped, so the family doesn't see them by accident.
- */
-export type ReservationDto = { itemId: string; name: string; when: string };
+/** A reservation on a wish list, made on its shared link: the name and when ("16. dec. 14.05"). */
+export type ReservationDto = { name: string; when: string };
 
 /** An item ticked off on this list before, offered as autocomplete. */
 export type SuggestionDto = {

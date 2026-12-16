@@ -105,7 +105,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
   const [offers, setOffers] = useState<Record<string, MatchedOffer[]> | null>(null);
   const [offerStores, setOfferStores] = useState<OfferStores>(null);
   const [offersFailed, setOffersFailed] = useState(false);
-  const { reservationOf, toggleButton: reservationsButton } = useReservations(listId);
+  const { reservationOf, toggleButton: reservationsButton } = useReservations(items);
 
   // Server state must not overwrite optimistic changes that are still in flight,
   // a drag in progress, or an item being edited.
@@ -264,7 +264,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
               existing.id === match.id ? { ...existing, isDone: false, sortOrder: next++ } : existing,
             );
           } else {
-            result.push({ ...item, emoji: emojiOf(item.text), isDone: false, sortOrder: next++, linkRating: null, linkReviews: null, linkPriceOre: null, linkPriceSource: null });
+            result.push({ ...item, emoji: emojiOf(item.text), isDone: false, sortOrder: next++, linkRating: null, linkReviews: null, linkPriceOre: null, linkPriceSource: null, reservation: null });
           }
         }
         return sortItems(result);
@@ -664,7 +664,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
                       <ItemRow
                         item={item}
                         offers={tagsFor(item.text)}
-                        reservation={reservationOf(item.id)}
+                        reservation={reservationOf(item)}
                         oneStore={oneStore}
                         // Without "Sortér" on, a small gap stands where the handle goes.
                         handle={reordering ? handle : type === "wishlist" ? <></> : <span aria-hidden className="w-2 shrink-0" />}
@@ -719,7 +719,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
                     item={item}
                     // Wishes are not bought again, so no count.
                     timesTicked={type === "wishlist" ? 0 : ticksOf(item.text)}
-                    reservation={reservationOf(item.id)}
+                    reservation={reservationOf(item)}
                     isEditing={false}
                     onToggle={() => toggle(item)}
                     onDelete={() => remove(item)}

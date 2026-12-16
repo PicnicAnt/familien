@@ -282,7 +282,6 @@ export const strings = {
     reservations: "Reservationer",
     reservedBy: (name: string, when: string) => `Reserveret af ${name}, ${when}`,
     noReservations: "Ingen ønsker er reserveret endnu.",
-    reservationsFailed: "Kunne ikke hente reservationerne. Prøv igen.",
     share: "Del med et link",
     shareHint: "Alle med linket kan se listen uden at logge ind, men ikke ændre den.",
     shareHintWishlist: "Alle med linket kan se ønskerne og reservere dem uden at logge ind. I kan se reservationerne under \"Reservationer\".",

@@ -88,8 +88,16 @@ export async function getDefaultList(): Promise<{ id: string } | null> {
  * Items of a list: open items in their manual order, then done items, most recently done first.
  * Callers must have checked that a user is logged in.
  */
+const reservedAtFormat = new Intl.DateTimeFormat("da-DK", {
+  timeZone: "Europe/Copenhagen",
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
 export async function queryListItems(listId: string): Promise<ListItemDto[]> {
-  return db
+  const rows = await db
     .select({
       id: todoItems.id,
       text: todoItems.text,
@@ -101,6 +109,8 @@ export async function queryListItems(listId: string): Promise<ListItemDto[]> {
       linkReviews: todoItems.linkReviews,
       linkPriceOre: todoItems.linkPriceOre,
       linkPriceSource: todoItems.linkPriceSource,
+      reservedBy: todoItems.reservedBy,
+      reservedAt: todoItems.reservedAt,
     })
     .from(todoItems)
     .where(eq(todoItems.listId, listId))
@@ -110,6 +120,10 @@ export async function queryListItems(listId: string): Promise<ListItemDto[]> {
       desc(todoItems.completedAt),
       asc(todoItems.createdAt),
     );
+  return rows.map(({ reservedBy, reservedAt, ...item }) => ({
+    ...item,
+    reservation: reservedAt ? { name: reservedBy ?? "", when: reservedAtFormat.format(reservedAt) } : null,
+  }));
 }
 
 export async function listExists(listId: string): Promise<boolean> {
