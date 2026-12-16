@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { useSky } from "@/components/sky";
 import { cancelAiWork } from "@/lib/ai-cancel";
 import { Avatar } from "@/components/avatar";
 import { addDaysIso, formatWeekday } from "@/lib/dates";
@@ -232,8 +231,6 @@ export function MealPlanner({
     .filter((day) => !day.dish && day.cookingTime !== "none")
     .map((day) => day.date);
   const isSuggestingAll = emptyDates.length > 0 && emptyDates.every((date) => suggesting.has(date));
-  const { phase } = useSky();
-  const dayText = phase === "day" ? { color: "#10203f" } : undefined;
 
   return (
     <div className="space-y-4">
@@ -244,9 +241,8 @@ export function MealPlanner({
           disabled={busy.size > 0 && !isSuggestingAll}
           aria-busy={isSuggestingAll}
           aria-label={isSuggestingAll ? `${strings.meals.suggestEmpty}, ${strings.ai.stopHint}` : undefined}
-          // Dark text on the light day sky; otherwise the theme's light text.
-          style={dayText}
-          className={`relative flex items-center gap-2 rounded-xl px-4 py-3 font-medium text-stone-900 hover:bg-[rgba(255,255,255,0.12)] disabled:opacity-50 ${
+          // Light text on a dark glass chip, like the weather on the overview.
+          className={`relative flex items-center gap-2 rounded-xl border border-[rgba(255,255,255,0.14)] bg-night/40 px-4 py-3 font-medium text-stone-800 hover:bg-night/60 disabled:opacity-50 ${
             isSuggestingAll ? "ai-busy" : ""
           }`}
         >
@@ -260,9 +256,10 @@ export function MealPlanner({
           type="button"
           onClick={toggleOffers}
           aria-pressed={showOffers}
-          style={showOffers ? undefined : dayText}
           className={`ml-auto flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${
-            showOffers ? "bg-amber-100 text-amber-900" : "text-stone-600 hover:bg-stone-200"
+            showOffers
+              ? "border border-transparent bg-amber-100 text-amber-900"
+              : "border border-[rgba(255,255,255,0.14)] bg-night/40 text-stone-800 hover:bg-night/60"
           }`}
         >
           <svg aria-hidden viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-2">
