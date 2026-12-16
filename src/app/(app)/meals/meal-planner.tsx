@@ -163,16 +163,16 @@ export function MealPlanner({
       }),
     );
 
-  function suggest(dates: string[]) {
   /** Days Claude is suggesting a dish for: their suggest button spins. */
   const [suggesting, setSuggesting] = useState<Set<string>>(new Set());
 
+  function suggest(dates: string[]) {
     if (dates.length === 0) {
       setMessage(strings.meals.nothingToSuggest);
       return;
     }
-    void run(dates, async () => {
     setSuggesting((current) => new Set([...current, ...dates]));
+    void run(dates, async () => {
       try {
         await flushHome(dates);
         const result = await suggestMeals(dates);
@@ -243,8 +243,8 @@ export function MealPlanner({
               events={events[day.date] ?? []}
               family={family}
               isBusy={busy.has(day.date)}
-              anyBusy={busy.size > 0}
               isSuggesting={suggesting.has(day.date)}
+              anyBusy={busy.size > 0}
               showOffers={showOffers}
               onChange={(patch) => update(day.date, patch)}
               onAbsentChange={(ids) => setAbsent(day.date, ids)}
@@ -308,8 +308,8 @@ function DayCard({
   events,
   family,
   isBusy,
-  anyBusy,
   isSuggesting,
+  anyBusy,
   showOffers,
   onChange,
   onAbsentChange,
@@ -325,8 +325,8 @@ function DayCard({
   events: DayEvent[];
   family: Member[];
   isBusy: boolean;
-  anyBusy: boolean;
   isSuggesting: boolean;
+  anyBusy: boolean;
   showOffers: boolean;
   onChange: (patch: Parameters<typeof saveMealDay>[1]) => void;
   onAbsentChange: (absentMemberIds: string[]) => void;
@@ -800,6 +800,7 @@ function RecipeSteps({
             disabled={disabled || searching}
             className={`relative flex items-center gap-1.5 rounded-lg px-2 py-1 font-medium text-stone-800 disabled:opacity-50 ${searching ? "ai-busy" : ""}`}
           >
+            <SparkleIcon />
             {searching ? strings.meals.findingRecipeShort : strings.meals.recipeFetchSteps}
           </button>
         </div>
@@ -813,7 +814,6 @@ function RecipeSteps({
         {strings.meals.recipeSource(siteName(recipe.url))}
         <span className="sr-only"> {strings.meals.opensInNewTab}</span>
       </a>
-            <SparkleIcon />
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <button
           type="button"
