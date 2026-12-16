@@ -46,7 +46,7 @@ export function ListHeader({
           type="button"
           onClick={() => setIsOpen((value) => !value)}
           aria-expanded={isOpen}
-          className={`shrink-0 rounded-lg px-3 py-2 text-sm hover:bg-stone-200 ${isOpen ? "bg-stone-100 font-medium text-stone-900" : "text-stone-600"}`}
+          className={`shrink-0 rounded-lg px-3 py-2 text-sm ${isOpen ? "bg-stone-100 font-medium text-stone-900 hover:bg-stone-200" : "sky-chip"}`}
         >
           {isOpen ? strings.lists.doneEditing : strings.lists.editList}
         </button>

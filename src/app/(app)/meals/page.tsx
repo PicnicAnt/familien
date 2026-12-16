@@ -42,7 +42,7 @@ async function MealsContent() {
       <Fresh />
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">{strings.meals.title}</h1>
-        <Link href="/family" className="shrink-0 text-sm text-stone-500 hover:text-stone-900">
+        <Link href="/family" className="sky-chip shrink-0 rounded-lg px-3 py-2 text-sm">
           {strings.meals.preferencesLink}
         </Link>
       </div>

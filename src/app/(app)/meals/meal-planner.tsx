@@ -242,7 +242,7 @@ export function MealPlanner({
           aria-busy={isSuggestingAll}
           aria-label={isSuggestingAll ? `${strings.meals.suggestEmpty}, ${strings.ai.stopHint}` : undefined}
           // Light text on a dark glass chip, like the weather on the overview.
-          className={`relative flex items-center gap-2 rounded-xl border border-[rgba(255,255,255,0.14)] bg-night/40 px-4 py-3 font-medium text-stone-800 hover:bg-night/60 disabled:opacity-50 ${
+          className={`relative flex items-center gap-2 rounded-xl sky-chip px-4 py-3 font-medium disabled:opacity-50 ${
             isSuggestingAll ? "ai-busy" : ""
           }`}
         >
@@ -259,7 +259,7 @@ export function MealPlanner({
           className={`ml-auto flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${
             showOffers
               ? "border border-transparent bg-amber-100 text-amber-900"
-              : "border border-[rgba(255,255,255,0.14)] bg-night/40 text-stone-800 hover:bg-night/60"
+              : "sky-chip"
           }`}
         >
           <svg aria-hidden viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-2">

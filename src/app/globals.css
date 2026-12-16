@@ -123,6 +123,19 @@ select {
 }
 
 /*
+ * A control that sits straight on the sky (not in a card): light text on dark glass, so it
+ * reads on the light day sky too. Like the weather chip on the overview.
+ */
+.sky-chip {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background-color: rgb(13 24 48 / 0.4);
+  color: var(--color-stone-800);
+}
+.sky-chip:hover {
+  background-color: rgb(13 24 48 / 0.6);
+}
+
+/*
  * AI in the app (Claude):
  * - .ai-icon: the icon of a button that asks it, in the rainbow (the gradient #ai-rainbow is
  *   defined once in the root layout).

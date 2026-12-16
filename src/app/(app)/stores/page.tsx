@@ -27,7 +27,7 @@ async function StoresContent() {
       <RefreshOffers />
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">{strings.stores.title}</h1>
-        <p className="text-sm text-stone-500">{strings.stores.intro}</p>
+        <p className="text-sm text-stone-800">{strings.stores.intro}</p>
       </div>
       <OfferBrowser offers={offers} status={status} bought={bought} />
     </div>

@@ -192,7 +192,7 @@ export function OfferBrowser({
 
       <div className="grid grid-cols-2 gap-2">
         <label className="space-y-1">
-          <span className="block text-xs font-medium text-stone-500">{strings.stores.dateFilter}</span>
+          <span className="block text-xs font-medium text-stone-800">{strings.stores.dateFilter}</span>
           <select
             value={day}
             onChange={(event) => {
@@ -212,7 +212,7 @@ export function OfferBrowser({
           </select>
         </label>
         <label className="space-y-1">
-          <span className="block text-xs font-medium text-stone-500">{strings.stores.catalogFilter}</span>
+          <span className="block text-xs font-medium text-stone-800">{strings.stores.catalogFilter}</span>
           <select
             value={catalog}
             onChange={(event) => {
@@ -267,7 +267,7 @@ export function OfferBrowser({
         </p>
       ))}
 
-      <div className="flex items-center justify-between gap-2 text-sm text-stone-500">
+      <div className="flex items-center justify-between gap-2 text-sm text-stone-800">
         <span aria-live="polite">{strings.stores.count(filtered.length)}</span>
         <span className="flex items-center gap-2">
           {newest ? strings.stores.updated(formatStamp(newest)) : strings.stores.neverFetched}
@@ -275,7 +275,7 @@ export function OfferBrowser({
             type="button"
             onClick={() => (isRefreshing ? stopRefresh() : void refresh())}
             aria-label={isRefreshing ? `${strings.stores.refreshing} ${strings.ai.stopHint}` : undefined}
-            className={`relative flex items-center gap-1.5 rounded-lg px-2 py-1 font-medium text-stone-600 hover:bg-stone-200 disabled:opacity-60 ${
+            className={`sky-chip relative flex items-center gap-1.5 rounded-lg px-2 py-1 font-medium disabled:opacity-60 ${
               isRefreshing ? "ai-busy" : ""
             }`}
           >

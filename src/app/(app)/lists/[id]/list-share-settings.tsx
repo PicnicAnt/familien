@@ -27,7 +27,7 @@ export function CopyShareLink({ token }: { token: string }) {
       <button
         type="button"
         onClick={copy}
-        className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-200"
+        className="sky-chip flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium"
       >
         <svg
           aria-hidden

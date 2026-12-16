@@ -45,7 +45,7 @@ export function PageSkeleton({
         ) : (
           <Bone className="h-8 w-44" />
         )}
-        {intro && <p className="text-sm text-stone-500">{intro}</p>}
+        {intro && <p className="text-sm text-stone-800">{intro}</p>}
       </div>
       {children}
     </div>

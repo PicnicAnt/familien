@@ -91,7 +91,7 @@ export function WishPhotoButton({
             ? `${strings.lists.photoReading} ${strings.ai.stopHint}`
             : undefined
         }
-        className={`relative flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-200 ${
+        className={`sky-chip relative flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${
           isReading ? "ai-busy" : ""
         }`}
       >

@@ -26,7 +26,7 @@ async function FamilyContent() {
       <Fresh />
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">{strings.family.title}</h1>
-        <p className="text-sm text-stone-500">{strings.family.intro}</p>
+        <p className="text-sm text-stone-800">{strings.family.intro}</p>
       </div>
       {family.map((member) => (
         <PreferencesForm

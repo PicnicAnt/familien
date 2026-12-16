@@ -41,7 +41,7 @@ export function ListSwitcher({ lists }: { lists: ListLink[] | null }) {
         <li>
           <Link
             href="/lists"
-            className="flex min-h-10 items-center rounded-full px-3.5 text-sm font-medium text-stone-500 ring-1 ring-[rgba(255,255,255,0.12)] hover:text-stone-800"
+            className="flex min-h-10 items-center sky-chip rounded-full px-3.5 text-sm font-medium"
           >
             {strings.lists.allLists}
           </Link>
