@@ -126,6 +126,9 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
   const matches = matchSuggestions(suggestions, draft, openItems);
   const timesTicked = new Map(suggestions.map((suggestion) => [suggestion.key, suggestion.daysTicked]));
   const ticksOf = (text: string) => timesTicked.get(categoryKey(text)) ?? 0;
+  // On the shopping list, what is bought most often comes first among the ticked off items.
+  const shownDone =
+    type === "shopping" ? [...doneItems].sort((a, b) => ticksOf(b.text) - ticksOf(a.text)) : doneItems;
   // Look up offers again only when the set of open item texts changes.
   const openKeys = type === "shopping" ? [...new Set(openItems.map((item) => categoryKey(item.text)))].sort().join("\n") : "";
 
@@ -722,7 +725,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
           </div>
           {showDone && (
             <ul className="divide-y divide-stone-100 border-t border-stone-100">
-              {doneItems.map((item) => (
+              {shownDone.map((item) => (
                 <li key={item.id}>
                   <ItemRow
                     item={item}
