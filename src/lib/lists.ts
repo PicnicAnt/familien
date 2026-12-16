@@ -96,6 +96,7 @@ export async function queryListItems(listId: string): Promise<ListItemDto[]> {
       emoji: todoItems.emoji,
       isDone: todoItems.isDone,
       sortOrder: todoItems.sortOrder,
+      reserved: sql<boolean>`${todoItems.reservedAt} is not null`,
     })
     .from(todoItems)
     .where(eq(todoItems.listId, listId))
@@ -136,6 +137,7 @@ export async function getListWithItems(id: string) {
     type: list.type,
     icon: list.icon,
     showInMenu: list.showInMenu,
+    shareToken: list.shareToken,
     items,
     suggestions,
     restock,

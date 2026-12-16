@@ -80,8 +80,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
     // Used by src/proxy.ts to decide whether a request may continue.
     authorized({ auth, request }) {
-      const isLoginPage = request.nextUrl.pathname.startsWith("/login");
-      if (isLoginPage) return true;
+      const { pathname } = request.nextUrl;
+      if (pathname.startsWith("/login")) return true;
+      // Lists shared with a link: public, read-only (src/app/del/[token]).
+      if (pathname.startsWith("/del/")) return true;
       return !!auth?.user;
     },
   },

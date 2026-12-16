@@ -13,7 +13,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 export const familyRole = pgEnum("family_role", ["adult", "child"]);
-export const listType = pgEnum("list_type", ["shopping", "todo"]);
+export const listType = pgEnum("list_type", ["shopping", "todo", "wishlist"]);
 
 /** Emails that are allowed to log in. Checked on every Google sign-in. */
 export const allowedUsers = pgTable("allowed_users", {
@@ -46,6 +46,11 @@ export const todoLists = pgTable("todo_lists", {
   /** Icon key, see src/components/list-icons.tsx. */
   icon: text("icon").notNull().default("list"),
   sortOrder: integer("sort_order").notNull().default(0),
+  /**
+   * Set while the list is shared: anyone with /del/<token> may see it (read-only, except
+   * reserving wishes). Null = not shared. Sharing again makes a new token.
+   */
+  shareToken: text("share_token").unique(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -66,6 +71,11 @@ export const todoItems = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     completedAt: timestamp("completed_at", { withTimezone: true }),
     sortOrder: integer("sort_order").notNull().default(0),
+    /** Wish lists: reserved by a visitor of the shared link, under this name. */
+    reservedBy: text("reserved_by"),
+    reservedAt: timestamp("reserved_at", { withTimezone: true }),
+    /** SHA-256 of the reserving visitor's guest cookie, so only they can undo it. */
+    reservedGuest: text("reserved_guest"),
   },
   (table) => [index("todo_items_list_id_idx").on(table.listId)],
 );

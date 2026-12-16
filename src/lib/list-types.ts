@@ -1,6 +1,6 @@
 /** Shapes shared between the server and the client list UI (plain JSON, no Dates). */
 
-export type ListType = "shopping" | "todo";
+export type ListType = "shopping" | "todo" | "wishlist";
 
 export type ListItemDto = {
   id: string;
@@ -9,6 +9,8 @@ export type ListItemDto = {
   emoji: string | null;
   isDone: boolean;
   sortOrder: number;
+  /** Wish lists: reserved by a visitor of the shared link (never by whom, for the family). */
+  reserved?: boolean;
 };
 
 /** An item ticked off on this list before, offered as autocomplete. */
@@ -25,6 +27,7 @@ export type SuggestionDto = {
 
 export const MAX_ITEM_LENGTH = 200;
 export const MAX_LIST_NAME_LENGTH = 60;
+export const MAX_RESERVER_NAME_LENGTH = 40;
 
 /**
  * UUID v4 that also works on plain http:// LAN addresses, where

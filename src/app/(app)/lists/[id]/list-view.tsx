@@ -821,6 +821,11 @@ function ItemRow({
                 {item.emoji}
               </span>
             )}
+            {item.reserved && (
+              <span className="ml-2 rounded-full bg-lilac/20 px-2 py-0.5 align-middle text-xs font-medium text-lilac ring-1 ring-lilac/40">
+                {strings.lists.reserved}
+              </span>
+            )}
           </button>
           {!item.isDone && offers && offers.length > 0 && (
             <OfferTags offers={offers} itemText={item.text} oneStore={oneStore} />

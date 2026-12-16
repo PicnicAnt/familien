@@ -3,6 +3,7 @@ import { Fresh } from "@/components/fresh";
 import { getListWithItems } from "@/lib/lists";
 import { ListHeader } from "./list-header";
 import { ListMenuSettings } from "./list-menu-settings";
+import { ListShareSettings } from "./list-share-settings";
 import { ListView } from "./list-view";
 import { Suspense } from "react";
 import ListLoading from "./loading";
@@ -31,12 +32,20 @@ async function ListContent({ params }: Pick<PageProps<"/lists/[id]">, "params">)
         listId={list.id}
         initialName={list.name}
         settings={
-          <ListMenuSettings
-            key={list.id}
-            listId={list.id}
-            initialShowInMenu={list.showInMenu}
-            initialIcon={list.icon}
-          />
+          <>
+            <ListMenuSettings
+              key={list.id}
+              listId={list.id}
+              initialShowInMenu={list.showInMenu}
+              initialIcon={list.icon}
+            />
+            <ListShareSettings
+              key={`share-${list.id}`}
+              listId={list.id}
+              type={list.type}
+              initialToken={list.shareToken}
+            />
+          </>
         }
       />
 

@@ -1,0 +1,107 @@
+import "server-only";
+import { createHash, randomBytes } from "node:crypto";
+import { and, asc, desc, eq } from "drizzle-orm";
+import { cacheTag } from "next/cache";
+import { cookies } from "next/headers";
+import { z } from "zod";
+import { TAGS } from "@/lib/cache-tags";
+import { db, schema } from "@/lib/db";
+
+const { todoItems, todoLists } = schema;
+
+/** Share tokens: 18 random bytes in base64url (see setListShared). */
+export const shareToken = z.string().regex(/^[A-Za-z0-9_-]{24}$/);
+
+/**
+ * A shared list and its items, found by its share token, or null when the token is malformed
+ * or no list is shared under it (sharing turned off). Public: no login needed.
+ * Holds the reservers' names and guest hashes: map it through toPublicItems before it
+ * reaches the browser.
+ */
+export async function getSharedList(token: string) {
+  "use cache";
+  cacheTag(TAGS.lists);
+  if (!shareToken.safeParse(token).success) return null;
+
+  const [list] = await db
+    .select({ id: todoLists.id, name: todoLists.name, type: todoLists.type })
+    .from(todoLists)
+    .where(eq(todoLists.shareToken, token))
+    .limit(1);
+  if (!list) return null;
+
+  const items = await db
+    .select({
+      id: todoItems.id,
+      text: todoItems.text,
+      emoji: todoItems.emoji,
+      isDone: todoItems.isDone,
+      reservedBy: todoItems.reservedBy,
+      reservedGuest: todoItems.reservedGuest,
+    })
+    .from(todoItems)
+    .where(eq(todoItems.listId, list.id))
+    .orderBy(asc(todoItems.isDone), asc(todoItems.sortOrder), desc(todoItems.completedAt), asc(todoItems.createdAt));
+  return { ...list, items };
+}
+
+/** What a visitor of a shared list sees of an item. */
+export type PublicItem = {
+  id: string;
+  text: string;
+  emoji: string | null;
+  isDone: boolean;
+  reserved: boolean;
+  /** The name this visitor reserved it under; null if someone else did, or nobody. */
+  myReservation: string | null;
+};
+
+/** Leaves out who reserved what, except the visitor's own reservations. */
+export function toPublicItems(
+  items: NonNullable<Awaited<ReturnType<typeof getSharedList>>>["items"],
+  guestHash: string | null,
+): PublicItem[] {
+  return items.map((item) => ({
+    id: item.id,
+    text: item.text,
+    emoji: item.emoji,
+    isDone: item.isDone,
+    reserved: item.reservedBy !== null,
+    myReservation: guestHash !== null && item.reservedGuest === guestHash ? item.reservedBy : null,
+  }));
+}
+
+const GUEST_COOKIE = "familien_guest";
+
+const hashGuest = (id: string) => createHash("sha256").update(id).digest("hex");
+
+/** The visitor's guest id from their cookie, hashed as stored in todo_items.reserved_guest. */
+export async function getGuestHash(): Promise<string | null> {
+  const id = (await cookies()).get(GUEST_COOKIE)?.value;
+  return id && /^[A-Za-z0-9_-]{32}$/.test(id) ? hashGuest(id) : null;
+}
+
+/** Like getGuestHash, but gives the visitor a guest cookie first if they have none. Server actions only. */
+export async function ensureGuestHash(): Promise<string> {
+  const existing = await getGuestHash();
+  if (existing) return existing;
+  const id = randomBytes(24).toString("base64url");
+  (await cookies()).set(GUEST_COOKIE, id, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/del",
+    maxAge: 60 * 60 * 24 * 365,
+  });
+  return hashGuest(id);
+}
+
+/** The shared wish list's id, or null when the token shares no wish list. */
+export async function sharedWishlistId(token: string): Promise<string | null> {
+  const [list] = await db
+    .select({ id: todoLists.id })
+    .from(todoLists)
+    .where(and(eq(todoLists.shareToken, token), eq(todoLists.type, "wishlist")))
+    .limit(1);
+  return list?.id ?? null;
+}

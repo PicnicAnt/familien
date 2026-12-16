@@ -2,6 +2,7 @@
 
 import { changed } from "@/lib/cache-tags";
 import { and, eq, inArray, max, sql } from "drizzle-orm";
+import { randomBytes } from "node:crypto";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -25,7 +26,8 @@ const { listItemHistory, listItemTicks, todoItems, todoLists } = schema;
 const uuid = z.uuid();
 const itemText = z.string().trim().min(1).max(MAX_ITEM_LENGTH);
 const listName = z.string().trim().min(1).max(MAX_LIST_NAME_LENGTH);
-const listType = z.enum(["shopping", "todo"]);
+const listType = z.enum(["shopping", "todo", "wishlist"]);
+const LIST_TYPE_ICONS = { shopping: "basket", todo: "check", wishlist: "gift" } as const;
 
 /** Every item action checks the user and the list, and returns the list's fresh items. */
 async function withList(
@@ -246,7 +248,7 @@ export async function createList(formData: FormData): Promise<void> {
   const [row] = await db.select({ value: max(todoLists.sortOrder) }).from(todoLists);
   const [list] = await db
     .insert(todoLists)
-    .values({ name, type, icon: type === "shopping" ? "basket" : "check", sortOrder: (row?.value ?? -1) + 1 })
+    .values({ name, type, icon: LIST_TYPE_ICONS[type], sortOrder: (row?.value ?? -1) + 1 })
     .returning({ id: todoLists.id });
 
   changed("lists");
@@ -272,6 +274,20 @@ export async function setListMenu(listId: string, settings: { showInMenu: boolea
   await db.update(todoLists).set({ showInMenu, icon }).where(eq(todoLists.id, id));
   changed("lists");
   refresh();
+}
+
+/**
+ * Shares the list with a link (/del/<token>), or stops sharing it. Returns the new token, or
+ * null. The token is random (not the list id), and sharing again makes a new one, so an old
+ * link stays dead.
+ */
+export async function setListShared(listId: string, shared: boolean): Promise<string | null> {
+  await requireUser();
+  const id = uuid.parse(listId);
+  const token = z.boolean().parse(shared) ? randomBytes(18).toString("base64url") : null;
+  await db.update(todoLists).set({ shareToken: token }).where(eq(todoLists.id, id));
+  changed("lists");
+  return token;
 }
 
 /** Deletes a list and all its items, then goes back to all lists. */
