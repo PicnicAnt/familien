@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { formatWeekday } from "@/lib/dates";
 import type { MealRecipe } from "@/lib/meal-types";
+import { stepParts } from "@/lib/step-parts";
 import { strings } from "@/lib/strings";
+import { StepTimer } from "./step-timer";
 
 const t = strings.meals.cook;
 
@@ -288,9 +290,12 @@ export function CookingMode({
                             <span
                               className="min-w-0 flex-1 pt-1 text-[1.6rem] leading-[1.55]"
                             >
-                              {step}
+                              <StepText step={step} />
                             </span>
                           </button>
+                          {/* Outside the step's button: a timer for each time the step names. It
+                              stays when the step is ticked off, so a running timer goes on. */}
+                          <StepTimers step={step} />
                         </li>
                       );
                     })}
@@ -318,6 +323,53 @@ export function CookingMode({
         )}
       </main>
     </div>
+  );
+}
+
+/** The step with its oven temperatures and times picked out. */
+function StepText({ step }: { step: string }) {
+  return stepParts(step).map((part, index) => {
+    if (part.kind === "temperature") {
+      const degrees = part.to ? `${part.from}–${part.to}` : String(part.from);
+      return (
+        <span
+          key={index}
+          className="mx-0.5 inline-flex items-baseline gap-1 rounded-xl bg-amber-100 px-2 font-semibold whitespace-nowrap text-amber-900 ring-1 ring-amber-200"
+        >
+          <ThermometerIcon />
+          {degrees}
+          <span className="text-[0.75em]">°C</span>
+        </span>
+      );
+    }
+    if (part.kind === "time") {
+      return (
+        <span key={index} className="font-semibold whitespace-nowrap text-stone-950 underline decoration-lilac decoration-2 underline-offset-4">
+          {part.text}
+        </span>
+      );
+    }
+    return <span key={index}>{part.text}</span>;
+  });
+}
+
+function StepTimers({ step }: { step: string }) {
+  const times = stepParts(step).filter((part) => part.kind === "time");
+  if (times.length === 0) return null;
+  return (
+    <div className="mt-2 flex flex-wrap gap-2 pl-[4.75rem]">
+      {times.map((part, index) => (
+        <StepTimer key={index} seconds={part.seconds} label={part.text} />
+      ))}
+    </div>
+  );
+}
+
+function ThermometerIcon() {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className="size-[0.8em] self-center fill-none stroke-current stroke-2 [stroke-linecap:round]">
+      <path d="M14 14.8V4a2 2 0 1 0-4 0v10.8a4 4 0 1 0 4 0z" />
+    </svg>
   );
 }
 
