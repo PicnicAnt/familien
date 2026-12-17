@@ -98,7 +98,7 @@ export function StepTimer({ seconds, label }: { seconds: number; label: string }
 
   return (
     // A column on the right of the step: a big ring with the icon, the time under it.
-    <div className="flex w-[5.5rem] flex-col items-center gap-1">
+    <div className="flex w-[6.5rem] flex-col items-center gap-1">
       <button
         type="button"
         onClick={tap}
@@ -109,7 +109,7 @@ export function StepTimer({ seconds, label }: { seconds: number; label: string }
           {done ? <BellIcon /> : state.kind === "running" ? <PauseIcon /> : state.kind === "paused" ? <PlayIcon /> : <StopwatchIcon />}
         </Ring>
         <span
-          className={`text-xl leading-tight font-bold whitespace-nowrap tabular-nums ${done ? "text-mint" : "text-stone-950"}`}
+          className={`text-2xl leading-tight font-bold whitespace-nowrap tabular-nums ${done ? "text-mint" : "text-stone-950"}`}
         >
           {done ? t.timerDoneShort : state.kind === "idle" ? formatDuration(seconds) : formatClock(left)}
         </span>
@@ -119,7 +119,7 @@ export function StepTimer({ seconds, label }: { seconds: number; label: string }
           type="button"
           onClick={() => setState({ kind: "idle" })}
           aria-label={t.timerReset(label)}
-          className="flex size-9 items-center justify-center rounded-full text-stone-500 hover:bg-stone-100 hover:text-stone-900"
+          className="flex size-11 items-center justify-center rounded-full text-stone-500 hover:bg-stone-100 hover:text-stone-900"
         >
           <ResetIcon />
         </button>
@@ -134,7 +134,7 @@ function Ring({ progress, done, active, children }: { progress: number; done: bo
   const length = 2 * Math.PI * radius;
   return (
     <span
-      className={`relative flex size-[4.5rem] shrink-0 items-center justify-center rounded-full ${
+      className={`relative flex size-[5.75rem] shrink-0 items-center justify-center rounded-full ${
         done ? "bg-mint/20" : active ? "bg-lilac/15" : "bg-stone-100/70"
       }`}
     >
@@ -152,7 +152,7 @@ function Ring({ progress, done, active, children }: { progress: number; done: bo
           className={`transition-[stroke-dashoffset] duration-300 ease-linear ${done ? "stroke-mint" : "stroke-lilac"}`}
         />
       </svg>
-      <span className={`relative [&_svg]:size-8 ${done ? "text-mint" : "text-stone-900"}`}>{children}</span>
+      <span className={`relative [&_svg]:size-10 ${done ? "text-mint" : "text-stone-900"}`}>{children}</span>
     </span>
   );
 }
