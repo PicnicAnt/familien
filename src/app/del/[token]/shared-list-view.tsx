@@ -69,7 +69,7 @@ export function SharedListView({
               <li key={item.id} className="px-5 py-3">
                 {/* One line: the wish's text wraps, the reserve button stays beside it. */}
                 <div className="flex min-h-10 items-center justify-between gap-2">
-                  <ItemText item={item} />
+                  <ItemText item={item} circle={!isWishlist} />
                   {isWishlist &&
                     (item.myReservation !== null ? (
                       <span className="flex shrink-0 items-center gap-2 text-right text-sm">
@@ -102,7 +102,7 @@ export function SharedListView({
                     ) : null)}
                 </div>
                 {item.link && (
-                  <div className="mt-1 pl-9">
+                  <div className={`mt-1 ${isWishlist ? "" : "pl-9"}`}>
                     <WishLink
                       link={item.link}
                       rating={item.linkRating}
@@ -155,7 +155,7 @@ export function SharedListView({
           <ul className="divide-y divide-stone-100 border-t border-stone-100">
             {doneItems.map((item) => (
               <li key={item.id} className="flex min-h-12 items-center px-5 py-2">
-                <ItemText item={item} />
+                <ItemText item={item} circle={!isWishlist} />
               </li>
             ))}
           </ul>
@@ -173,9 +173,11 @@ function savedName(): string {
   }
 }
 
-function ItemText({ item }: { item: PublicItem }) {
+/** The item's text; on other lists than wish lists with a round tick before it (wishes are not ticked off). */
+function ItemText({ item, circle }: { item: PublicItem; circle: boolean }) {
   return (
     <span className="flex min-w-0 items-center gap-3">
+      {circle && (
       <span
         aria-hidden
         className={`flex size-6 shrink-0 items-center justify-center rounded-full border-2 ${
@@ -188,6 +190,7 @@ function ItemText({ item }: { item: PublicItem }) {
           </svg>
         )}
       </span>
+      )}
       <span className={`min-w-0 break-words ${item.isDone ? "text-stone-400 line-through" : ""}`}>
         {item.isDone && <span className="sr-only">{strings.shared.done}: </span>}
         {item.text}
