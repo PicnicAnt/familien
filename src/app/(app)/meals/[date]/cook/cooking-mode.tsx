@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { ServingsStepper, useServings } from "@/components/servings-stepper";
 import { formatWeekday } from "@/lib/dates";
 import type { MealRecipe } from "@/lib/meal-types";
+import { parseServings, scaleAmount } from "@/lib/servings";
 import { stepParts } from "@/lib/step-parts";
 import { strings } from "@/lib/strings";
 import { StepTimer } from "./step-timer";
@@ -133,6 +135,10 @@ export function CookingMode({
   const nextStep = steps.findIndex((_, index) => !doneSteps.has(index));
   const anyTicked = ticks.steps.length > 0 || ticks.ingredients.length > 0;
 
+  const baseServings = parseServings(recipe?.servings);
+  const [servings, setServings] = useServings(dish, baseServings);
+  const factor = baseServings && servings ? servings / baseServings : 1;
+
   // Opened again on a dish already under way: straight to the step that is next, once.
   const resumed = useRef(false);
   useEffect(() => {
@@ -217,7 +223,13 @@ export function CookingMode({
             <h1 className="font-display text-4xl leading-tight font-bold tracking-tight text-balance">
               {dish}
             </h1>
-            {recipe?.servings && <p className="mt-2 text-lg text-stone-500">{recipe.servings}</p>}
+            {baseServings && servings ? (
+              <div className="mt-4">
+                <ServingsStepper count={servings} base={baseServings} onChange={setServings} large />
+              </div>
+            ) : (
+              recipe?.servings && <p className="mt-2 text-lg text-stone-500">{recipe.servings}</p>
+            )}
 
             {ingredients.length > 0 && (
               <section aria-labelledby="cook-ingredients" className="mt-8">
@@ -248,7 +260,7 @@ export function CookingMode({
                           </span>
                           {item.amount && (
                             <span className="shrink-0 text-xl font-medium text-stone-600 tabular-nums">
-                              {item.amount}
+                              {scaleAmount(item.amount, factor)}
                             </span>
                           )}
                         </button>

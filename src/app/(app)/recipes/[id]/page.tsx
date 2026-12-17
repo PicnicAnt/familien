@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/session";
 import { strings } from "@/lib/strings";
 import RecipesLoading from "../loading";
 import { DeleteRecipe } from "./delete-recipe";
+import { RecipeIngredients } from "./recipe-ingredients";
 import { RecipeRating } from "./recipe-rating";
 
 const t = strings.recipes;
@@ -45,7 +46,6 @@ async function RecipeContent({ params }: Pick<PageProps<"/recipes/[id]">, "param
           )}
           <p className="flex flex-wrap gap-x-3 text-sm text-stone-500">
             <span>{strings.meals.cookingTimes[recipe.cookingTime]}</span>
-            {recipe.recipe?.servings && <span>{recipe.recipe.servings}</span>}
           </p>
           <div className="-ml-2 flex flex-wrap items-center gap-x-3">
             <RecipeRating key={recipe.rating ?? 0} id={recipe.id} dish={recipe.dish} rating={recipe.rating} />
@@ -74,21 +74,11 @@ async function RecipeContent({ params }: Pick<PageProps<"/recipes/[id]">, "param
           <h2 id="ingredients" className="font-semibold">
             {t.ingredients}
           </h2>
-          {recipe.ingredients.length === 0 ? (
-            <p className="text-sm text-stone-500">{t.noIngredients}</p>
-          ) : (
-            <ul className="divide-y divide-stone-200">
-              {recipe.ingredients.map((item) => (
-                <li key={item.name} className="flex items-baseline gap-3 py-2">
-                  <span className="w-20 shrink-0 text-sm text-stone-500">{item.amount}</span>
-                  <span className="text-stone-900">
-                    {item.name}
-                    {item.emoji && <span className="ml-1.5">{item.emoji}</span>}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
+          <RecipeIngredients
+            dish={recipe.dish}
+            servings={recipe.recipe?.servings ?? null}
+            ingredients={recipe.ingredients}
+          />
         </section>
 
         <section aria-labelledby="steps" className="space-y-2">
