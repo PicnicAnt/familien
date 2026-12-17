@@ -24,9 +24,17 @@ async function RecipesContent() {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
-        <Link href="/meals" className="sky-chip shrink-0 rounded-lg px-3 py-2 text-sm">
-          {t.toMealPlan}
-        </Link>
+        <div className="flex shrink-0 gap-2">
+          <Link href="/meals" className="sky-chip rounded-lg px-3 py-2 text-sm">
+            {t.toMealPlan}
+          </Link>
+          <Link href="/recipes/new" className="flex items-center gap-1 rounded-lg bg-lilac px-3 py-2 text-sm font-semibold text-night hover:bg-lilac/90">
+            <svg aria-hidden viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-2">
+              <path d="M10 4.5v11M4.5 10h11" strokeLinecap="round" />
+            </svg>
+            {t.newRecipe}
+          </Link>
+        </div>
       </div>
 
       {recipes.length === 0 ? (

@@ -57,6 +57,21 @@ export const AI_FLOWS: AiFlowDoc[] = [
     code: "src/lib/recipe-finder.ts, src/lib/recipes.ts (matchSavedRecipe)",
   },
   {
+    feature: "voice-recipe",
+    title: "Ret opskrift med tale",
+    where: "Opskrifter, når du opretter eller redigerer en opskrift",
+    trigger: "du trykker “Ret med tale” og siger, hvad der skal ændres (eller skriver det).",
+    model: "Haiku 5.5",
+    steps: [
+      "Telefonens browser laver talen om til tekst (Chromes talegenkendelse på dansk). Det sker ikke hos Claude.",
+      "Haiku får opskriften, som den står i formularen, og beskeden, fx “brug 500 g oksekød og drop baconen”. Den ændrer kun det, der bedes om, og svarer med hele opskriften og én sætning om, hvad den har ændret.",
+      "En tom opskrift kan dikteres helt: ret, antal personer, ingredienser og trin.",
+      "Formularen viser ændringen. Intet gemmes, før du trykker “Gem opskrift”. Det koster ca. 0,01 cent pr. rettelse.",
+    ],
+    saved: "Intet, før du gemmer. Derefter opskriften under Opskrifter.",
+    code: "src/lib/recipe-voice.ts, src/app/(app)/recipes/recipe-form.tsx, src/app/(app)/recipes/voice-button.tsx",
+  },
+  {
     feature: "dinner-offers",
     title: "Tilbud til aftensmad (sortering)",
     where: "bag Foreslå retter og Find opskrift",

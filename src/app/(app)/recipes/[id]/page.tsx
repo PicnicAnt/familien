@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { linkDomain } from "@/lib/list-types";
+import { isOwnRecipe } from "@/lib/meal-types";
 import { getRecipe } from "@/lib/recipes";
 import { requireUser } from "@/lib/session";
 import { strings } from "@/lib/strings";
@@ -99,7 +100,7 @@ async function RecipeContent({ params }: Pick<PageProps<"/recipes/[id]">, "param
               ))}
             </ol>
           )}
-          {recipe.recipe && (
+          {recipe.recipe && !isOwnRecipe(recipe.recipe.url) && (
             <a
               href={recipe.recipe.url}
               target="_blank"
@@ -111,7 +112,17 @@ async function RecipeContent({ params }: Pick<PageProps<"/recipes/[id]">, "param
           )}
         </section>
 
-        <div className="flex justify-end border-t border-stone-200 pt-3">
+        <div className="flex items-center justify-between gap-2 border-t border-stone-200 pt-3">
+          <Link
+            href={`/recipes/${recipe.id}/edit`}
+            aria-label={t.editFor(recipe.dish)}
+            className="flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-stone-700 ring-1 ring-stone-300 hover:bg-stone-100"
+          >
+            <svg aria-hidden viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-[1.8]">
+              <path d="M13.5 3.5l3 3L7 16H4v-3z" strokeLinejoin="round" />
+            </svg>
+            {t.edit}
+          </Link>
           <DeleteRecipe id={recipe.id} dish={recipe.dish} />
         </div>
       </article>

@@ -1,10 +1,12 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { changed } from "@/lib/cache-tags";
 import { db, schema } from "@/lib/db";
 import { getMealDay } from "@/lib/meals";
+import { RecipeDraftSchema, type RecipeDraft } from "@/lib/recipe-draft";
+import { reviseRecipe } from "@/lib/recipe-voice";
 import { dishKey, getRecipes } from "@/lib/recipes";
 import { requireUser } from "@/lib/session";
 
@@ -56,6 +58,66 @@ export async function rateRecipe(id: string, rating: number | null): Promise<voi
   const stars = z.number().int().min(1).max(5).nullable().parse(rating);
   await db.update(recipes).set({ rating: stars }).where(eq(recipes.id, z.uuid().parse(id)));
   changed("recipes");
+}
+
+/**
+ * Saves a recipe written or edited in the app. A new one links to its own page, so it works in
+ * the meal plan like one from the web. Returns its id.
+ */
+export async function saveRecipe(id: string | null, input: RecipeDraft): Promise<{ id: string } | { error: true }> {
+  try {
+    await requireUser();
+    const draft = RecipeDraftSchema.parse(input);
+    if (!draft.dish) return { error: true };
+    const values = {
+      dish: draft.dish,
+      description: draft.description,
+      cookingTime: draft.cookingTime,
+      ingredients: draft.ingredients
+        .filter((item) => item.name)
+        .map((item) => ({ name: item.name, amount: item.amount || null, emoji: item.emoji })),
+      recipeSteps: draft.steps.filter(Boolean),
+      recipeServings: draft.servings ? (draft.servings === 1 ? "1 person" : `${draft.servings} personer`) : null,
+    };
+    let recipeId: string;
+    if (id) {
+      recipeId = z.uuid().parse(id);
+      await db.update(recipes).set(values).where(eq(recipes.id, recipeId));
+      // Written in the app before it had a link of its own (or the link was lost): give it one.
+      await db
+        .update(recipes)
+        .set({ recipeUrl: `/recipes/${recipeId}`, recipeTitle: draft.dish })
+        .where(and(eq(recipes.id, recipeId), isNull(recipes.recipeUrl)));
+    } else {
+      const [row] = await db.insert(recipes).values(values).returning({ id: recipes.id });
+      recipeId = row.id;
+      await db
+        .update(recipes)
+        .set({ recipeUrl: `/recipes/${recipeId}`, recipeTitle: draft.dish })
+        .where(eq(recipes.id, recipeId));
+    }
+    changed("recipes");
+    return { id: recipeId };
+  } catch (error) {
+    console.error("Saving the recipe failed:", error);
+    return { error: true };
+  }
+}
+
+/** "Ret med tale": the recipe changed as the spoken message asks. Not saved; the form shows it. */
+export async function reviseRecipeByVoice(
+  input: RecipeDraft,
+  instruction: string,
+): Promise<{ draft: RecipeDraft; summary: string } | { error: true }> {
+  try {
+    await requireUser();
+    const draft = RecipeDraftSchema.parse(input);
+    const text = z.string().trim().min(2).max(1000).parse(instruction);
+    return (await reviseRecipe(draft, text)) ?? { error: true };
+  } catch (error) {
+    console.error("Revising the recipe failed:", error);
+    return { error: true };
+  }
 }
 
 /** Removes a saved recipe. The meal plan's days keep their own copy. */

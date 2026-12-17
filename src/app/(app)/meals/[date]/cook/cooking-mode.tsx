@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { ServingsStepper, useServings } from "@/components/servings-stepper";
 import { formatWeekday } from "@/lib/dates";
-import type { MealRecipe } from "@/lib/meal-types";
+import { isOwnRecipe, type MealRecipe } from "@/lib/meal-types";
 import { parseServings, scaleAmount } from "@/lib/servings";
 import { stepParts } from "@/lib/step-parts";
 import { strings } from "@/lib/strings";
@@ -331,15 +331,17 @@ export function CookingMode({
                     {t.done}
                   </p>
                 )}
-                <a
-                  href={recipe.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-8 inline-block text-lg text-stone-500 underline decoration-stone-400 underline-offset-4"
-                >
-                  {t.source(siteName(recipe.url))}
-                  <span className="sr-only"> {strings.meals.opensInNewTab}</span>
-                </a>
+                {!isOwnRecipe(recipe.url) && (
+                  <a
+                    href={recipe.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-8 inline-block text-lg text-stone-500 underline decoration-stone-400 underline-offset-4"
+                  >
+                    {t.source(siteName(recipe.url))}
+                    <span className="sr-only"> {strings.meals.opensInNewTab}</span>
+                  </a>
+                )}
               </section>
             )}
           </>

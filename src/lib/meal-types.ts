@@ -52,6 +52,9 @@ export type MealRecipe = {
   servings: string | null;
 };
 
+/** A recipe the family wrote in the app links to its own page there, not to a website. */
+export const isOwnRecipe = (url: string) => url.startsWith("/");
+
 /** How many days the planner shows, starting today. */
 export const PLAN_DAYS = 7;
 

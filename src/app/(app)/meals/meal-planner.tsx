@@ -14,6 +14,7 @@ import {
   type MealDayDto,
   type MealIngredient,
   type MealRecipe,
+  isOwnRecipe,
 } from "@/lib/meal-types";
 import { formatPrice, storeName } from "@/lib/stores";
 import { StoreIcon } from "@/components/store-icon";
@@ -687,6 +688,18 @@ function RecipeLine({
   onStop: () => void;
 }) {
   const t = strings.meals;
+  if (recipe && isOwnRecipe(recipe.url)) {
+    return (
+      <Link
+        href={recipe.url}
+        title={recipe.title}
+        className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium bg-night/60 text-stone-800 hover:bg-stone-100"
+      >
+        <BookIcon />
+        {t.ownRecipe}
+      </Link>
+    );
+  }
   if (recipe) {
     const site = siteName(recipe.url);
     return (
@@ -980,15 +993,17 @@ function RecipeSteps({
           </li>
         ))}
       </ol>
-      <a
-        href={recipe.url}
-        target="_blank"
-        rel="noreferrer"
-        className="mt-3 inline-block text-sm text-stone-500 underline decoration-stone-400 underline-offset-2 hover:text-stone-800"
-      >
-        {strings.meals.recipeSource(siteName(recipe.url))}
-        <span className="sr-only"> {strings.meals.opensInNewTab}</span>
-      </a>
+      {!isOwnRecipe(recipe.url) && (
+        <a
+          href={recipe.url}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-3 inline-block text-sm text-stone-500 underline decoration-stone-400 underline-offset-2 hover:text-stone-800"
+        >
+          {strings.meals.recipeSource(siteName(recipe.url))}
+          <span className="sr-only"> {strings.meals.opensInNewTab}</span>
+        </a>
+      )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <button
           type="button"
