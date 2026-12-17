@@ -508,6 +508,18 @@ function DayCard({
                   <RecipeLine recipe={day.recipe} />
                 </div>
               )}
+              {/* No dish yet: to the recipes, where "Vælg" puts one on this day and comes back. */}
+              {!day.dish && (
+                <div className="shrink-0 pt-1.5">
+                  <Link
+                    href={`/recipes?til=${day.date}`}
+                    className="flex min-h-9 items-center gap-1.5 rounded-full bg-night/60 px-3 text-xs font-medium text-stone-800 hover:bg-stone-100"
+                  >
+                    <BookIcon />
+                    {strings.meals.chooseRecipe}
+                  </Link>
+                </div>
+              )}
             </div>
             {day.description && (
               <p className="mx-3 -mt-0.5 border-l-2 border-lilac/40 pt-0.5 pb-3 pl-3.5 text-[0.9rem] leading-relaxed text-stone-500 italic">
@@ -565,16 +577,7 @@ function DayCard({
                 {timeSelect}
               </div>
             )}
-            {/* To the recipes, where "Vælg" puts one on this day and comes back. */}
-            {!day.dish && (
-              <Link
-                href={`/recipes?til=${day.date}`}
-                className="flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-stone-700 ring-1 ring-stone-300 hover:bg-stone-100"
-              >
-                <BookIcon />
-                {strings.meals.chooseRecipe}
-              </Link>
-            )}
+
             {day.dish && (day.ingredients.length > 0 || day.recipe) && (
               <Link
                 href={`/meals/${day.date}/cook`}
