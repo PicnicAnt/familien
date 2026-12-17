@@ -191,24 +191,36 @@ export function CookingMode({
     // Over everything, menus included: only the cooking is on screen.
     <div className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-night text-stone-900">
       <header className="sticky top-0 z-10 border-b border-stone-200 bg-night/95 pt-[env(safe-area-inset-top)] backdrop-blur-md">
-        <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3">
+        {/* Afslut, the microphone in the middle (change the recipe by voice while cooking), Start forfra. */}
+        <div className="mx-auto grid max-w-2xl grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 py-3">
           <Link
             href={backHref}
-            className="flex min-h-12 items-center gap-1.5 rounded-xl bg-lilac px-4 text-lg font-semibold text-night"
+            className="col-start-1 flex min-h-12 justify-self-start items-center gap-1.5 rounded-xl bg-lilac px-4 text-lg font-semibold text-night"
           >
             <svg aria-hidden viewBox="0 0 20 20" className="size-5 fill-none stroke-current stroke-[2.2]">
               <path d="M12.5 4.5L7 10l5.5 5.5" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
             {t.exit}
           </Link>
-          <span className="min-w-0 flex-1 truncate text-sm text-stone-500 first-letter:uppercase">
-            {weekday}
-          </span>
+          {hasContent && (
+            <RecipeVoice
+              large
+              target={date ? { cookDay: date } : { cookRecipe: recipeId! }}
+              draft={{
+                dish,
+                description: "",
+                cookingTime: "normal",
+                servings: baseServings,
+                ingredients,
+                steps,
+              }}
+            />
+          )}
           {anyTicked && (
             <button
               type="button"
               onClick={restart}
-              className="min-h-12 shrink-0 rounded-xl px-3 text-base font-medium text-stone-700 ring-1 ring-stone-300 hover:bg-stone-100"
+              className="col-start-3 min-h-12 justify-self-end rounded-xl px-3 text-base font-medium text-stone-700 ring-1 ring-stone-300 hover:bg-stone-100"
             >
               {t.restart}
             </button>
@@ -221,24 +233,8 @@ export function CookingMode({
           <p className="text-xl leading-relaxed text-stone-600">{t.nothing}</p>
         ) : (
           <>
-            {/* The microphone: change the recipe by voice while cooking ("brug 2 løg i stedet"). */}
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <h1 className="min-w-0 flex-1 font-display text-4xl leading-tight font-bold tracking-tight text-balance">
-                {dish}
-              </h1>
-              <RecipeVoice
-                large
-                target={date ? { cookDay: date } : { cookRecipe: recipeId! }}
-                draft={{
-                  dish,
-                  description: "",
-                  cookingTime: "normal",
-                  servings: baseServings,
-                  ingredients,
-                  steps,
-                }}
-              />
-            </div>
+            {weekday && <p className="mb-1 text-sm text-stone-500 first-letter:uppercase">{weekday}</p>}
+            <h1 className="font-display text-4xl leading-tight font-bold tracking-tight text-balance">{dish}</h1>
             {baseServings && servings ? (
               <div className="mt-4">
                 <ServingsStepper count={servings} base={baseServings} onChange={setServings} large />

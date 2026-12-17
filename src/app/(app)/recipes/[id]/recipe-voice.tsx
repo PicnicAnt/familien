@@ -77,7 +77,7 @@ export function RecipeVoice({ target, draft, large = false }: { target: VoiceTar
       </button>
       {(listening || busy || heard || note || result) && (
         // Under the title row, the full width of the header.
-        <div className={`order-last basis-full space-y-1.5 ${large ? "text-lg" : "text-sm"}`} aria-live="polite">
+        <div className={`order-last col-span-full basis-full space-y-1.5 ${large ? "text-lg" : "text-sm"}`} aria-live="polite">
           {heard && !note && <p className="text-stone-700 italic">“{heard}”</p>}
           {busy && <p className="text-stone-500">{t.voiceWorking}</p>}
           {note && <p className="text-red-700">{note}</p>}
