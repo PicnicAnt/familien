@@ -10,7 +10,7 @@ export type DayEvent = {
   time: string;
   /**
    * Whether it names a family member and is during dinner (17.30–18.00, when the family eats)
-   * or all day: then it decides who is home to eat.
+   * or all day: then it decides who is home to eat. Never a holiday ("ferie").
    */
   atDinner: boolean;
 };
@@ -39,6 +39,11 @@ function namesMember(title: string, names: string[]): boolean {
   return names.some((name) => words.includes(name.toLocaleLowerCase("da-DK")));
 }
 
+/** A holiday ("Juleferie", "Emilie ferie"): time off, not away from dinner. */
+function isHoliday(title: string): boolean {
+  return title.toLocaleLowerCase("da-DK").includes("ferie");
+}
+
 /**
  * Each day's events, all-day first, then by start. Days without events are left out.
  * `names` are the family's first names.
@@ -54,7 +59,7 @@ export function eventsByDay(events: CalendarEvent[], days: string[], names: stri
         id: event.id,
         title: event.title,
         time: timeLabel(event, day),
-        atDinner: namesMember(event.title, names) && atDinner(event, day),
+        atDinner: namesMember(event.title, names) && !isHoliday(event.title) && atDinner(event, day),
       }));
     }
   }
