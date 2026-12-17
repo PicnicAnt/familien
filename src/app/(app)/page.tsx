@@ -10,14 +10,14 @@ import { getCalendarEvents, groupByDay } from "@/lib/calendar";
 import { pageTime } from "@/lib/clock";
 import { addDaysIso, formatFullDate, formatWeekday, todayIso } from "@/lib/dates";
 import { getFamilyMembers } from "@/lib/family";
+import { SHOPPING_PREVIEW } from "@/lib/list-types";
 import { getShoppingOverview } from "@/lib/lists";
 import { getCachedMealPlan } from "@/lib/meals";
 import { requireUser } from "@/lib/session";
 import { strings } from "@/lib/strings";
 import OverviewLoading from "./loading";
+import { ShoppingCards } from "./shopping-cards";
 
-/** How many items each shopping list shows on the overview. */
-const PREVIEW = 4;
 /** How many days of the meal plan the overview shows, from today. */
 const MEAL_DAYS = 3;
 
@@ -35,7 +35,7 @@ async function OverviewContent() {
   const now = await pageTime();
   const today = todayIso(new Date(now));
   const [shoppingLists, family, meals] = await Promise.all([
-    getShoppingOverview(PREVIEW),
+    getShoppingOverview(SHOPPING_PREVIEW),
     getFamilyMembers(),
     getCachedMealPlan(today, MEAL_DAYS),
   ]);
@@ -64,39 +64,7 @@ async function OverviewContent() {
         </Suspense>
       </Card>
 
-      {shoppingLists.length === 0 ? (
-        <Card title={strings.overview.shopping}>
-          <p className="text-sm text-stone-500">{strings.overview.noShoppingList}</p>
-        </Card>
-      ) : (
-        shoppingLists.map((list) => (
-          <Card
-            key={list.id}
-            title={list.name}
-            action={
-              <Link href={`/lists/${list.id}`} className="text-sm font-medium text-lilac hover:underline">
-                {strings.overview.openItems(list.openCount)}
-              </Link>
-            }
-          >
-            {list.preview.length > 0 && (
-              <Link href={`/lists/${list.id}`} className="flex flex-wrap items-center gap-1.5">
-                {list.preview.map((item) => (
-                  <span key={item.id} className="rounded-full bg-stone-100/80 px-3 py-1.5 text-sm">
-                    {item.text}
-                    {item.emoji && <span className="ml-1">{item.emoji}</span>}
-                  </span>
-                ))}
-                {list.openCount > list.preview.length && (
-                  <span className="px-1 text-sm text-stone-500">
-                    {strings.overview.more(list.openCount - list.preview.length)}
-                  </span>
-                )}
-              </Link>
-            )}
-          </Card>
-        ))
-      )}
+      <ShoppingCards initial={shoppingLists} />
 
       <Card
         title={strings.overview.meals}

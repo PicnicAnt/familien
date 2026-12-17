@@ -1,10 +1,10 @@
-import Link from "next/link";
 import { Fresh } from "@/components/fresh";
 import { MAX_LIST_NAME_LENGTH } from "@/lib/list-types";
 import { getListsWithOpenCounts } from "@/lib/lists";
 import { strings } from "@/lib/strings";
 import { createList } from "./actions";
 import { Suspense } from "react";
+import { ListRows } from "./list-rows";
 import ListsLoading from "./loading";
 import { requireUser } from "@/lib/session";
 
@@ -26,28 +26,7 @@ async function ListsContent() {
       <Fresh />
       <h1 className="text-2xl font-semibold tracking-tight">{strings.lists.title}</h1>
 
-      {lists.length === 0 ? (
-        <p className="text-stone-500">{strings.lists.empty}</p>
-      ) : (
-        <ul className="space-y-2">
-          {lists.map((list) => (
-            <li key={list.id}>
-              <Link
-                href={`/lists/${list.id}`}
-                className="flex items-center justify-between rounded-2xl bg-white px-5 py-4 shadow-sm ring-1 ring-stone-200 hover:bg-stone-50"
-              >
-                <div>
-                  <p className="font-medium">{list.name}</p>
-                  <p className="text-xs text-stone-500">{strings.lists.types[list.type]}</p>
-                </div>
-                <span className="text-sm text-stone-500">
-                  {strings.lists.openItems(list.openCount)}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ListRows initial={lists} />
 
       <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-stone-200">
         <h2 className="mb-3 font-semibold">{strings.lists.newList}</h2>

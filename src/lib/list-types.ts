@@ -105,3 +105,6 @@ export function splitItemText(raw: string): string[] {
     .filter(Boolean)
     .map((line) => line.slice(0, MAX_ITEM_LENGTH));
 }
+
+/** How many items each shopping list shows on the overview. */
+export const SHOPPING_PREVIEW = 4;

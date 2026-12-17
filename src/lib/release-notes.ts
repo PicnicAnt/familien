@@ -13,7 +13,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     date: "2026-12-17",
     items: [
       "Lav mad: grader i et trin vises tydeligt (200 °C), og en tid i et trin (“30 minutter”) får en timer, der kan startes, sættes på pause og nulstilles. Den ringer og vibrerer, når tiden er gået.",
-      "Sider, du lige har set, åbner med det samme igen: før blev de hentet forfra efter hvert sideskift. Er appen væk fra skærmen i over et halvt minut, hentes siden frisk, når du kommer tilbage.",
+      "Sider, du lige har set, åbner med det samme igen: før blev de hentet forfra efter hvert sideskift. Er appen væk fra skærmen i over et halvt minut, hentes siden frisk, når du kommer tilbage. Lister, Oversigtens indkøbskort og antallet på Lister viser stadig ændringer fra andre telefoner med det samme.",
       "Indstillinger i toppen samler Forbrug, Release notes og Dokumentation. I Dokumentation kan hver del foldes ud, og AI-funktionerne har regnbuestjernen.",
       "Forbrug: træk hen over grafen for at se, hvad en periode kostede i alt, pr. dag og pr. funktion.",
       "Himlen får en svag farve efter temperaturen: varmere over 0 grader, koldere under. Temperaturen kan simuleres fra vejret, fra -20 til 35 grader.",
