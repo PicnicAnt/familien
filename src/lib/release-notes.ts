@@ -12,7 +12,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-17",
     items: [
-      "Opskrifter: se hvor mange personer en opskrift er til, og vælg flere eller færre med − og +. Mængderne af ingredienser regnes om, også i Lav mad.",
+      "Opskrifter: se hvor mange personer en opskrift er til, og vælg flere eller færre med − og +. Mængderne af ingredienser regnes om, også i Madplan og Lav mad.",
       "Madplan: dagene står samlet i ét kort og kan foldes sammen. Kun i dag er foldet ud fra start, og de andre dage viser retten under datoen.",
       "Lav mad: grader i et trin vises tydeligt (200 °C), og en tid i et trin (“30 minutter”) får en stor timer til højre i trinets felt. En cirkel viser, hvor langt den er, og tiden der er tilbage står under. Den kan sættes på pause og nulstilles, og den ringer og vibrerer, når tiden er gået. Åbner du en ret, der er i gang, starter siden ved det næste trin.",
       "Sider, du lige har set, åbner med det samme igen: før blev de hentet forfra efter hvert sideskift. Er appen væk fra skærmen i over et halvt minut, hentes siden frisk, når du kommer tilbage. Lister, Oversigtens indkøbskort og antallet på Lister viser stadig ændringer fra andre telefoner med det samme.",

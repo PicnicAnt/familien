@@ -22,8 +22,13 @@ function parseNumber(text: string): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
-/** A Danish amount: whole numbers above 10, else to the nearest half or quarter ("1½", "¾"). */
+/**
+ * A Danish amount as a cook would weigh it: to the nearest 10 from 200 (438 → 440), the nearest
+ * 5 from 50 (63 → 65), whole numbers from 10, else halves and quarters ("1½", "¾").
+ */
 export function formatAmount(value: number): string {
+  if (value >= 200) return String(Math.round(value / 10) * 10);
+  if (value >= 50) return String(Math.round(value / 5) * 5);
   if (value >= 10) return String(Math.round(value));
   const quarters = Math.round(value * 4);
   if (quarters === 0) return "¼";

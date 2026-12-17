@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { ServingsStepper, useServings } from "@/components/servings-stepper";
+import { parseServings, scaleAmount } from "@/lib/servings";
 import { cancelAiWork } from "@/lib/ai-cancel";
 import { Avatar } from "@/components/avatar";
 import { addDaysIso, formatWeekday } from "@/lib/dates";
@@ -524,6 +526,8 @@ function DayCard({
             <IngredientList
               key={day.ingredients.map((item) => `${item.name}:${item.onList}`).join("|")}
               ingredients={day.ingredients}
+              dish={day.dish}
+              servings={day.recipe?.servings ?? null}
               showOffers={showOffers}
               disabled={isBusy}
               onAdd={onAddToList}
@@ -756,11 +760,16 @@ function BookIcon({ ai = false }: { ai?: boolean }) {
  */
 function IngredientList({
   ingredients,
+  dish,
+  servings,
   showOffers,
   disabled,
   onAdd,
 }: {
   ingredients: MealIngredient[];
+  dish: string;
+  /** "4 personer" from the recipe: amounts follow the number chosen (shared with Lav mad). */
+  servings: string | null;
   showOffers: boolean;
   disabled: boolean;
   onAdd: (names: string[]) => void;
@@ -773,6 +782,9 @@ function IngredientList({
       : new Set(ingredients.map((item) => item.name)),
   );
   const remaining = ingredients.filter((item) => !item.onList);
+  const baseServings = parseServings(servings);
+  const [count, setCount] = useServings(dish, baseServings);
+  const factor = baseServings && count ? count / baseServings : 1;
 
   function toggle(name: string) {
     setChosen((current) => {
@@ -787,7 +799,12 @@ function IngredientList({
     <Foldable title={strings.meals.ingredientsTitle} note={String(ingredients.length)}>
     <fieldset>
       <legend className="sr-only">{strings.meals.ingredientsLegend}</legend>
-      <div className="mb-2 flex justify-end">
+      <div className="mb-2 flex items-center justify-between gap-3">
+        {baseServings && count ? (
+          <ServingsStepper count={count} base={baseServings} onChange={setCount} />
+        ) : (
+          <span />
+        )}
         {remaining.length > 1 && (
           <button
             type="button"
@@ -832,7 +849,7 @@ function IngredientList({
                   )}
                 </span>
                 {item.amount && (
-                  <span className="shrink-0 text-sm text-stone-500 tabular-nums">{item.amount}</span>
+                  <span className="shrink-0 text-sm text-stone-500 tabular-nums">{scaleAmount(item.amount, factor)}</span>
                 )}
                 <input
                   id={inputId}
