@@ -5,7 +5,8 @@ import { getRecipes } from "@/lib/recipes";
 import { requireUser } from "@/lib/session";
 import { strings } from "@/lib/strings";
 import RecipesLoading from "./loading";
-import { PickRecipe } from "./pick-recipe";
+import { FindOnWeb, PickRecipe } from "./pick-recipe";
+import { getMealDay } from "@/lib/meals";
 
 const t = strings.recipes;
 
@@ -25,7 +26,7 @@ async function RecipesContent({ searchParams }: Pick<PageProps<"/recipes">, "sea
   await requireUser();
   const { til } = await searchParams;
   const pickFor = typeof til === "string" && /^\d{4}-\d{2}-\d{2}$/.test(til) ? til : null;
-  const recipes = await getRecipes();
+  const [recipes, day] = await Promise.all([getRecipes(), pickFor ? getMealDay(pickFor) : null]);
 
   return (
     <div className="space-y-4">
@@ -45,9 +46,11 @@ async function RecipesContent({ searchParams }: Pick<PageProps<"/recipes">, "sea
       </div>
 
       {pickFor && (
-        <p className="rounded-xl bg-lilac/15 px-4 py-3 text-sm text-stone-800 ring-1 ring-lilac/40 first-letter:uppercase">
-          {t.pickFor(formatWeekday(pickFor))}
-        </p>
+        <div className="space-y-3 rounded-xl bg-lilac/15 px-4 py-3 text-sm text-stone-800 ring-1 ring-lilac/40">
+          <p className="first-letter:uppercase">{t.pickFor(formatWeekday(pickFor))}</p>
+          {/* A dish on the day: or search the web for a recipe for it. */}
+          {day?.dish && <FindOnWeb date={pickFor} dish={day.dish} another={!!day.recipe} />}
+        </div>
       )}
 
       {recipes.length === 0 ? (

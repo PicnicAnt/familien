@@ -12,6 +12,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-17",
     items: [
+      "Madplan: ved retten står opskriften (et link til den) med “Vælg ny” under. Uden opskrift står “Find opskrift”. Begge åbner Opskrifter, hvor du kan vælge en gemt opskrift eller lade Claude finde en på nettet.",
       "Madplan: “Vælg opskrift” til højre for rettens navn åbner Opskrifter, hvor “Vælg” sætter opskriften på dagen og går tilbage til madplanen. Rettens navn har et lille kryds til at rydde dagen (den spørger kun først, hvis der er fundet en opskrift). Menuen med hvem der spiser med åbner opad, når der ikke er plads nedenunder.",
       "Madplan: knapperne er ryddet op. Opskrifter og Madpræferencer er ikoner ved titlen. I hver dag er Lav mad den store knap med Nyt forslag, Find opskrift (i regnbuefarver) og Gem opskrift som ikoner ved siden af. Tiden står sammen med “Foreslå ret” og vises kun, før der er en ret.",
       "Madplan: “Gem opskrift” (bogmærket) åbner opskriften, når den er gemt.",

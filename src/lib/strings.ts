@@ -191,6 +191,8 @@ export const strings = {
     calendarLabel: "Kalender",
     atDinner: "(under aftensmaden)",
     findRecipe: "Find opskrift",
+    findNewRecipe: "Find ny opskrift",
+    chooseNewRecipe: "Vælg ny",
     findRecipeAgain: "Prøv igen",
     findingRecipe: "Finder en opskrift og læser ingredienserne…",
     findingRecipeShort: "Finder…",

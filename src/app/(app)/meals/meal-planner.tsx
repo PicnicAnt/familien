@@ -310,7 +310,6 @@ export function MealPlanner({
               onStopSuggest={() => stopSuggest([day.date])}
               onStopRecipe={() => stopRecipe(day.date)}
               recipeSearch={recipeSearch.get(day.date) ?? null}
-              onFindRecipe={() => findRecipes([day])}
               onAnotherRecipe={() => findRecipes([day], true)}
               onClear={() => void run([day.date], async () => [await clearMealDay(day.date)])}
               onAddToList={(names) =>
@@ -380,7 +379,6 @@ function DayCard({
   onStopSuggest,
   onStopRecipe,
   recipeSearch,
-  onFindRecipe,
   onAnotherRecipe,
   onClear,
   onAddToList,
@@ -403,7 +401,6 @@ function DayCard({
   onStopSuggest: () => void;
   onStopRecipe: () => void;
   recipeSearch: RecipeSearch | null;
-  onFindRecipe: () => void;
   onAnotherRecipe: () => void;
   onClear: () => void;
   onAddToList: (names: string[]) => void;
@@ -503,23 +500,39 @@ function DayCard({
                   }}
                 />
               </div>
-              {day.recipe && (
-                <div className="shrink-0 pt-1.5">
-                  <RecipeLine recipe={day.recipe} />
-                </div>
-              )}
-              {/* No dish yet: to the recipes, where "Vælg" puts one on this day and comes back. */}
-              {!day.dish && (
-                <div className="shrink-0 pt-1.5">
+              {/* To the recipes, where "Vælg" puts a saved one on this day, or Find opskrift searches the web. */}
+              <div className="shrink-0 pt-1.5">
+                {recipeSearch === "searching" ? (
+                  <button
+                    type="button"
+                    onClick={onStopRecipe}
+                    aria-label={`${strings.meals.findingRecipe}, ${strings.ai.stopHint}`}
+                    className="ai-busy relative flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-stone-500"
+                  >
+                    <BookIcon ai />
+                    {strings.meals.findingRecipeShort}
+                  </button>
+                ) : day.recipe ? (
+                  // The recipe itself, and below it a way to choose another.
+                  <div className="flex flex-col items-end">
+                    <RecipeLink recipe={day.recipe} />
+                    <Link
+                      href={`/recipes?til=${day.date}`}
+                      className="px-3 py-1 text-xs text-stone-500 underline decoration-stone-300 underline-offset-2 hover:text-stone-800"
+                    >
+                      {strings.meals.chooseNewRecipe}
+                    </Link>
+                  </div>
+                ) : (
                   <Link
                     href={`/recipes?til=${day.date}`}
                     className="flex min-h-9 items-center gap-1.5 rounded-full bg-night/60 px-3 text-xs font-medium text-stone-800 hover:bg-stone-100"
                   >
                     <BookIcon />
-                    {strings.meals.chooseRecipe}
+                    {day.dish ? strings.meals.findRecipe : strings.meals.chooseRecipe}
                   </Link>
-                </div>
-              )}
+                )}
+              </div>
             </div>
             {day.description && (
               <p className="mx-3 -mt-0.5 border-l-2 border-lilac/40 pt-0.5 pb-3 pl-3.5 text-[0.9rem] leading-relaxed text-stone-500 italic">
@@ -603,15 +616,6 @@ function DayCard({
               >
                 <RenewIcon />
               </button>
-            )}
-            {day.dish && !day.recipe && (
-              <FindRecipeButton
-                dish={day.dish}
-                search={recipeSearch}
-                disabled={isBusy}
-                onFind={onFindRecipe}
-                onStop={onStopRecipe}
-              />
             )}
             {day.dish && (
               <SaveRecipeButton
@@ -708,77 +712,32 @@ function SaveRecipeButton({
   );
 }
 
-/** The recipe link, or a way to find one. */
-function RecipeLine({ recipe }: { recipe: NonNullable<MealDayDto["recipe"]> }) {
-  const t = strings.meals;
+
+/** The day's recipe: a saved one opens in the app, one from the web on its site. */
+function RecipeLink({ recipe }: { recipe: MealRecipe }) {
+  const className =
+    "flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-night/60 px-3 text-xs font-medium text-stone-800 hover:bg-stone-100";
   if (isOwnRecipe(recipe.url)) {
     return (
-      <Link
-        href={recipe.url}
-        title={recipe.title}
-        className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium bg-night/60 text-stone-800 hover:bg-stone-100"
-      >
+      <Link href={recipe.url} title={recipe.title} className={className}>
         <BookIcon />
-        {t.ownRecipe}
+        {strings.meals.ownRecipe}
       </Link>
     );
   }
-  {
-    const site = siteName(recipe.url);
-    return (
-      <a
-        href={recipe.url}
-        target="_blank"
-        rel="noopener noreferrer"
-        title={recipe.title}
-        aria-label={`${recipe.title}, ${site} ${t.opensInNewTab}`}
-        className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium bg-night/60 text-stone-800 hover:bg-stone-100"
-      >
-        <BookIcon />
-        {site}
-      </a>
-    );
-  }
-}
-
-/** "Find opskrift" as a rainbow icon by the dish's other buttons; a tap while it looks stops it. */
-function FindRecipeButton({
-  search,
-  disabled,
-  onFind,
-  onStop,
-}: {
-  dish: string;
-  search: RecipeSearch | null;
-  disabled: boolean;
-  onFind: () => void;
-  onStop: () => void;
-}) {
-  const t = strings.meals;
-  const searching = search === "searching";
-  const label = searching ? t.findingRecipe : search === "notFound" ? `${t.findRecipe}: ${t.findRecipeAgain}` : t.findRecipe;
+  const site = siteName(recipe.url);
   return (
-    <button
-      type="button"
-      onClick={searching ? onStop : onFind}
-      disabled={disabled && !searching}
-      aria-label={searching ? `${label}, ${strings.ai.stopHint}` : label}
-      title={label}
-      className={`relative flex size-11 items-center justify-center rounded-lg hover:bg-stone-100 disabled:opacity-50 ${searching ? "ai-busy" : ""}`}
+    <a
+      href={recipe.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={recipe.title}
+      aria-label={`${recipe.title}, ${site} ${strings.meals.opensInNewTab}`}
+      className={className}
     >
-      <FindBookIcon />
-    </button>
-  );
-}
-
-/** "Find opskrift": a book with a magnifying glass, in the rainbow. */
-function FindBookIcon() {
-  return (
-    <svg aria-hidden viewBox="0 0 20 20" className="ai-icon size-6 shrink-0 fill-none stroke-current stroke-[1.6]" strokeLinecap="round">
-      <path d="M3.5 15.5v-11A1.5 1.5 0 0 1 5 3h9.5v6M3.5 15.5A1.5 1.5 0 0 0 5 17h4M3.5 15.5A1.5 1.5 0 0 1 5 14h4" strokeLinejoin="round" />
-      <circle cx="13.8" cy="13.3" r="2.8" />
-      <path d="M15.9 15.4l2.1 2.1" />
-    </svg>
+      <BookIcon />
+      {site}
+    </a>
   );
 }
 
