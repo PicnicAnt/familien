@@ -511,7 +511,7 @@ function DayCard({
               </p>
             )}
               {/* Under the dish: its recipe, or to the recipes, where "Vælg" puts a saved one on this day, or Find opskrift searches the web. */}
-              <div className="mx-3 flex flex-wrap items-center gap-x-1 pb-2">
+              <div className={`mx-3 flex flex-wrap items-center gap-x-1 pb-2 ${day.recipe && recipeSearch !== "searching" ? "hidden" : ""}`}>
                 {recipeSearch === "searching" ? (
                   <button
                     type="button"
