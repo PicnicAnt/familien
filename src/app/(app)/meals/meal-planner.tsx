@@ -268,7 +268,7 @@ export function MealPlanner({
           type="button"
           onClick={toggleOffers}
           aria-pressed={showOffers}
-          className={`ml-auto flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${
+          className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${
             showOffers
               ? "border border-transparent bg-amber-100 text-amber-900"
               : "sky-chip"
@@ -499,18 +499,28 @@ function DayCard({
                   onSave={(dish) => onChange({ dish })}
                 />
               </div>
+              {/* Clearing the day sits by the dish's name, away from the buttons below. */}
               {day.dish && (
-                <div className="pt-1.5">
-                <RecipeLine
-                  recipe={day.recipe}
-                  dish={day.dish}
-                  search={recipeSearch}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (window.confirm(strings.meals.confirmClear(day.dish))) onClear();
+                  }}
                   disabled={isBusy}
-                  onFind={onFindRecipe}
-                  onStop={onStopRecipe}
-                />
-                </div>
+                  aria-label={strings.meals.clear}
+                  title={strings.meals.clear}
+                  className="flex mt-1.5 size-10 shrink-0 items-center justify-center rounded-lg text-stone-500 hover:bg-stone-100 hover:text-red-700 disabled:opacity-50"
+                >
+                  <svg aria-hidden viewBox="0 0 20 20" className="size-5 fill-none stroke-current stroke-[1.5]">
+                    <path d="M4 6h12M8 6V4h4v2M6 6l.7 10h6.6L14 6M8.5 9v4.5M11.5 9v4.5" />
+                  </svg>
+                </button>
               )}
+              {/* What the dish is: how long it takes, and its recipe. */}
+              <div className="flex shrink-0 flex-col items-end gap-1 pt-1.5">
+                <div className="rounded-full ring-1 ring-stone-300">{timeSelect}</div>
+                {day.recipe && <RecipeLine recipe={day.recipe} />}
+              </div>
             </div>
             {day.description && (
               <p className="mx-3 -mt-0.5 border-l-2 border-lilac/40 pt-0.5 pb-3 pl-3.5 text-[0.9rem] leading-relaxed text-stone-500 italic">
@@ -547,24 +557,22 @@ function DayCard({
             />
           )}
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {/* The time decides what is suggested, so the two sit together. */}
-            <div className="flex items-stretch rounded-lg ring-1 ring-stone-300">
+          {/* One row: Lav mad, the one big button, then the dish's icons. */}
+          <div className="flex flex-wrap items-center gap-1">
+            {!day.dish && (
               <button
                 type="button"
                 onClick={isSuggesting ? onStopSuggest : onSuggest}
                 disabled={(anyBusy && !isSuggesting) || homeCount === 0}
-                aria-label={isSuggesting ? `${day.dish ? strings.meals.newSuggestion : strings.meals.suggestOne}, ${strings.ai.stopHint}` : undefined}
-                className={`relative flex items-center gap-1.5 rounded-l-lg px-2 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50 ${
-                  isSuggesting ? "ai-busy" : ""
+                aria-label={isSuggesting ? `${strings.meals.suggestOne}, ${strings.ai.stopHint}` : undefined}
+                className={`relative flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-stone-700 ring-1 ring-stone-300 hover:bg-stone-100 disabled:opacity-50 ${
+                  isSuggesting ? "ai-busy ring-0" : ""
                 }`}
               >
                 <SparkleIcon />
-                {day.dish ? strings.meals.newSuggestion : strings.meals.suggestOne}
+                {strings.meals.suggestOne}
               </button>
-              <span aria-hidden className="w-px bg-stone-300" />
-              {timeSelect}
-            </div>
+            )}
             {day.dish && (day.ingredients.length > 0 || day.recipe) && (
               <Link
                 href={`/meals/${day.date}/cook`}
@@ -578,6 +586,29 @@ function DayCard({
               </Link>
             )}
             {day.dish && (
+              <button
+                type="button"
+                onClick={isSuggesting ? onStopSuggest : onSuggest}
+                disabled={(anyBusy && !isSuggesting) || homeCount === 0}
+                aria-label={isSuggesting ? `${strings.meals.newSuggestion}, ${strings.ai.stopHint}` : strings.meals.newSuggestion}
+                title={strings.meals.newSuggestion}
+                className={`relative ml-auto flex size-11 items-center justify-center rounded-lg hover:bg-stone-100 disabled:opacity-50 ${
+                  isSuggesting ? "ai-busy" : ""
+                }`}
+              >
+                <RenewIcon />
+              </button>
+            )}
+            {day.dish && !day.recipe && (
+              <FindRecipeButton
+                dish={day.dish}
+                search={recipeSearch}
+                disabled={isBusy}
+                onFind={onFindRecipe}
+                onStop={onStopRecipe}
+              />
+            )}
+            {day.dish && (
               <SaveRecipeButton
                 date={day.date}
                 dish={day.dish}
@@ -586,23 +617,20 @@ function DayCard({
                 onSaved={onRecipeSaved}
               />
             )}
-            {day.dish && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (window.confirm(strings.meals.confirmClear(day.dish))) onClear();
-                }}
-                disabled={isBusy}
-                aria-label={strings.meals.clear}
-                title={strings.meals.clear}
-                className="flex size-11 items-center justify-center rounded-lg text-stone-500 hover:bg-stone-100 hover:text-red-700 disabled:opacity-50"
-              >
-                <svg aria-hidden viewBox="0 0 20 20" className="size-6 fill-none stroke-current stroke-[1.5]">
-                  <path d="M4 6h12M8 6V4h4v2M6 6l.7 10h6.6L14 6M8.5 9v4.5M11.5 9v4.5" />
-                </svg>
-              </button>
-            )}
           </div>
+          {day.dish && !day.recipe && recipeSearch === "notFound" && (
+            <p className="-mt-2 text-right text-xs text-stone-500">
+              {strings.meals.noRecipe}{" "}
+              <a
+                href={`https://www.google.com/search?q=${encodeURIComponent(`opskrift ${day.dish}`)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline decoration-stone-300 underline-offset-2"
+              >
+                {strings.meals.searchYourself}
+              </a>
+            </p>
+          )}
         </>
       )}
       </div>
@@ -657,7 +685,7 @@ function SaveRecipeButton({
       disabled={disabled || saving}
       aria-label={label}
       title={savedId ? t.saved : t.save}
-      className={`ml-auto flex size-11 items-center justify-center rounded-lg hover:bg-stone-100 disabled:opacity-50 ${
+      className={`flex size-11 items-center justify-center rounded-lg hover:bg-stone-100 disabled:opacity-50 ${
         savedId ? "text-lilac" : "text-stone-500 hover:text-stone-800"
       } ${saving ? "animate-pulse" : ""}`}
     >
@@ -676,23 +704,9 @@ function SaveRecipeButton({
 }
 
 /** The recipe link, or a way to find one. */
-function RecipeLine({
-  recipe,
-  dish,
-  search,
-  disabled,
-  onFind,
-  onStop,
-}: {
-  recipe: MealDayDto["recipe"];
-  dish: string;
-  search: RecipeSearch | null;
-  disabled: boolean;
-  onFind: () => void;
-  onStop: () => void;
-}) {
+function RecipeLine({ recipe }: { recipe: NonNullable<MealDayDto["recipe"]> }) {
   const t = strings.meals;
-  if (recipe && isOwnRecipe(recipe.url)) {
+  if (isOwnRecipe(recipe.url)) {
     return (
       <Link
         href={recipe.url}
@@ -704,7 +718,7 @@ function RecipeLine({
       </Link>
     );
   }
-  if (recipe) {
+  {
     const site = siteName(recipe.url);
     return (
       <a
@@ -720,52 +734,45 @@ function RecipeLine({
       </a>
     );
   }
-  if (search === "searching") {
-    return (
-      <button
-        type="button"
-        onClick={onStop}
-        aria-label={`${t.findingRecipe}, ${strings.ai.stopHint}`}
-        className="ai-busy relative flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-stone-500"
-      >
-        <BookIcon ai />
-        {t.findingRecipeShort}
-      </button>
-    );
-  }
+}
+
+/** "Find opskrift" as a rainbow icon by the dish's other buttons; a tap while it looks stops it. */
+function FindRecipeButton({
+  search,
+  disabled,
+  onFind,
+  onStop,
+}: {
+  dish: string;
+  search: RecipeSearch | null;
+  disabled: boolean;
+  onFind: () => void;
+  onStop: () => void;
+}) {
+  const t = strings.meals;
+  const searching = search === "searching";
+  const label = searching ? t.findingRecipe : search === "notFound" ? `${t.findRecipe}: ${t.findRecipeAgain}` : t.findRecipe;
   return (
-    <div className="flex shrink-0 flex-col items-end gap-0.5">
-      <button
-        type="button"
-        onClick={onFind}
-        disabled={disabled}
-        title={search === "notFound" ? t.noRecipe : undefined}
-        className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-stone-600 hover:bg-stone-100 hover:text-stone-900 disabled:opacity-50"
-      >
-        <BookIcon ai />
-        {search === "notFound" ? t.findRecipeAgain : t.findRecipe}
-      </button>
-      {search === "notFound" && (
-        <a
-          href={`https://www.google.com/search?q=${encodeURIComponent(`opskrift ${dish}`)}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="px-1 text-[11px] text-stone-500 underline decoration-stone-300 underline-offset-2"
-        >
-          {t.searchYourself}
-        </a>
-      )}
-    </div>
+    <button
+      type="button"
+      onClick={searching ? onStop : onFind}
+      disabled={disabled && !searching}
+      aria-label={searching ? `${label}, ${strings.ai.stopHint}` : label}
+      title={label}
+      className={`relative flex size-11 items-center justify-center rounded-lg hover:bg-stone-100 disabled:opacity-50 ${searching ? "ai-busy" : ""}`}
+    >
+      <BookIcon ai large />
+    </button>
   );
 }
 
 /** `ai`: in the rainbow, on a button that asks Claude. */
-function BookIcon({ ai = false }: { ai?: boolean }) {
+function BookIcon({ ai = false, large = false }: { ai?: boolean; large?: boolean }) {
   return (
     <svg
       aria-hidden
       viewBox="0 0 20 20"
-      className={`size-4 shrink-0 fill-none stroke-current stroke-[1.6] ${ai ? "ai-icon" : "opacity-70"}`}
+      className={`${large ? "size-6" : "size-4"} shrink-0 fill-none stroke-current stroke-[1.6] ${ai ? "ai-icon" : "opacity-70"}`}
     >
       <path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H16v12H5.5A1.5 1.5 0 0 0 4 16.5v-12ZM4 16.5A1.5 1.5 0 0 0 5.5 18H16" />
     </svg>
@@ -1068,6 +1075,15 @@ function DishInput({
       aria-label={label}
       className="block field-sizing-content w-full resize-none rounded-2xl bg-transparent px-3 py-2 text-lg leading-snug font-semibold outline-none placeholder:font-normal placeholder:text-stone-400 disabled:opacity-60"
     />
+  );
+}
+
+/** "Nyt forslag": round arrows in the rainbow, for asking Claude for another dish. */
+function RenewIcon() {
+  return (
+    <svg aria-hidden viewBox="0 0 20 20" className="ai-icon size-6 fill-none stroke-current stroke-[1.6]">
+      <path d="M16 10a6 6 0 1 1-1.76-4.24M16 3.5v2.8h-2.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
 

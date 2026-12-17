@@ -12,6 +12,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-17",
     items: [
+      "Madplan: knapperne er ryddet op. Opskrifter og Madpræferencer er ikoner ved titlen. I hver dag er Lav mad den store knap med Nyt forslag, Find opskrift (i regnbuefarver) og Gem opskrift som ikoner ved siden af. Tiden og Slet sidder ved rettens navn.",
       "Madplan: “Gem opskrift” (bogmærket) åbner opskriften, når den er gemt.",
       "Opskrifter: opret og rediger opskrifter i appen. Med mikrofonen ved opskriftens titel eller “Ret med tale” under Rediger siger du, hvad der skal ændres (fx “brug 500 g oksekød og drop baconen”), og Claude retter opskriften. Mikrofonen er også i Lav mad, øverst til højre, så du kan rette undervejs. Beskeden om, hvad der er rettet, har Gem og Annuller. Nye ingredienser får en emoji. Egne opskrifter kan bruges i madplanen som dem fra nettet.",
       "Lav mad: når en timer er gået, kommer der en besked på telefonen, også med skærmen slukket.",

@@ -44,15 +44,29 @@ async function MealsContent() {
       <Fresh />
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">{strings.meals.title}</h1>
+        {/* Places to go, not actions: two small icons. */}
         <div className="flex shrink-0 gap-2">
-          <Link href="/recipes" className="sky-chip flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm">
-            <svg aria-hidden viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-2">
+          <Link
+            href="/recipes"
+            aria-label={strings.recipes.link}
+            title={strings.recipes.link}
+            className="sky-chip flex size-10 items-center justify-center rounded-lg"
+          >
+            <svg aria-hidden viewBox="0 0 20 20" className="size-5 fill-none stroke-current stroke-[1.8]">
               <path d="M5.5 3.5h9a1 1 0 0 1 1 1v12l-5.5-3.5-5.5 3.5v-12a1 1 0 0 1 1-1Z" strokeLinejoin="round" />
             </svg>
-            {strings.recipes.link}
           </Link>
-          <Link href="/family" className="sky-chip rounded-lg px-3 py-2 text-sm">
-            {strings.meals.preferencesLink}
+          <Link
+            href="/family"
+            aria-label={strings.meals.preferencesLink}
+            title={strings.meals.preferencesLink}
+            className="sky-chip flex size-10 items-center justify-center rounded-lg"
+          >
+            <svg aria-hidden viewBox="0 0 20 20" className="size-5 fill-none stroke-current stroke-[1.8]" strokeLinecap="round">
+              <path d="M3 6h7M14 6h3M3 14h3M10 14h7" />
+              <circle cx="12" cy="6" r="2" />
+              <circle cx="8" cy="14" r="2" />
+            </svg>
           </Link>
         </div>
       </div>
