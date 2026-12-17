@@ -345,7 +345,7 @@ function StepText({ step }: { step: string }) {
       return (
         <span
           key={index}
-          className="mx-0.5 inline-flex items-baseline gap-1 rounded-xl bg-amber-100 px-2 font-semibold whitespace-nowrap text-amber-900 ring-1 ring-amber-200"
+          className="inline-flex items-baseline gap-0.5 font-semibold whitespace-nowrap text-amber-900"
         >
           <ThermometerIcon />
           {degrees}
