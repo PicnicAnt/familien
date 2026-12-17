@@ -505,6 +505,11 @@ function DayCard({
                 )}
               </div>
             </div>
+            {day.description && (
+              <p className="mx-3 -mt-0.5 border-l-2 border-lilac/40 pt-0.5 pb-3 pl-3.5 text-[0.9rem] leading-relaxed text-stone-500 italic">
+                {day.description}
+              </p>
+            )}
               {/* Under the dish: its recipe, or to the recipes, where "Vælg" puts a saved one on this day, or Find opskrift searches the web. */}
               <div className="mx-3 flex flex-wrap items-center gap-x-1 pb-2">
                 {recipeSearch === "searching" ? (
@@ -540,6 +545,7 @@ function DayCard({
               ingredients={day.ingredients}
               dish={day.dish}
               servings={day.recipe?.servings ?? null}
+              open={!!day.recipe}
               showOffers={showOffers}
               disabled={isBusy}
               onAdd={onAddToList}
@@ -688,6 +694,7 @@ function IngredientList({
   ingredients,
   dish,
   servings,
+  open,
   showOffers,
   disabled,
   onAdd,
@@ -696,6 +703,8 @@ function IngredientList({
   dish: string;
   /** "4 personer" from the recipe: amounts follow the number chosen (shared with Lav mad). */
   servings: string | null;
+  /** Folded open from the start: when a recipe is chosen. */
+  open: boolean;
   showOffers: boolean;
   disabled: boolean;
   onAdd: (names: string[]) => void;
@@ -722,7 +731,7 @@ function IngredientList({
   }
 
   return (
-    <Foldable title={strings.meals.ingredientsTitle} note={String(ingredients.length)}>
+    <Foldable title={strings.meals.ingredientsTitle} note={String(ingredients.length)} defaultOpen={open}>
     <fieldset>
       <legend className="sr-only">{strings.meals.ingredientsLegend}</legend>
       <div className="mb-2 flex items-center justify-between gap-3">

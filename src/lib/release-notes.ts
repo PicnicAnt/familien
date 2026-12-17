@@ -12,6 +12,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-17",
     items: [
+      "Madplan: beskrivelsen af retten vises igen, og når en opskrift er valgt, er ingredienserne foldet ud.",
       "Madplan: når en dag har en opskrift, er der to knapper i bunden: “Vælg opskrift” (vælg en anden blandt opskrifterne) og “Automatisk” (Claude foreslår en ny ret).",
       "Opskrifter: alle opskrifter, der findes til madplanen, gemmes nu selv under Opskrifter, og dagen linker til dem (så Lav mad altid kan åbnes). “Gem opskrift”-bogmærket er væk. Find opskrift og Foreslå retter bruger kun opskrifter med stjerner.",
       "Madplan: hver dag er enklere. Rettens navn fylder hele bredden. Når der er en opskrift, er navnet (med et bog-ikon) selv linket til den, med “Vælg ny” under. Beskrivelsen, opskriftens trin og Lav mad vises ikke længere på madplanen; de findes på opskriften. Ingredienserne foldes ud med et tryk.",
