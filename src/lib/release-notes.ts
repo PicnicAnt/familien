@@ -14,7 +14,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     items: [
       "Indstillinger i toppen samler Forbrug, Release notes og Dokumentation. I Dokumentation kan hver del foldes ud, og AI-funktionerne har regnbuestjernen.",
       "Forbrug: træk hen over grafen for at se, hvad en periode kostede i alt, pr. dag og pr. funktion.",
-      "Himlen får en svag farve efter temperaturen: varmere over 0 grader, koldere under.",
+      "Himlen får en svag farve efter temperaturen: varmere over 0 grader, koldere under. Temperaturen kan simuleres fra vejret, fra -20 til 35 grader.",
       "Delte ønskesedler viser ikke længere cirkler foran ønskerne.",
     ],
   },

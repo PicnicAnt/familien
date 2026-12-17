@@ -299,6 +299,7 @@ export const strings = {
     simulated: "Simuleret",
     simulateTime: "Tidspunkt",
     simulateWeather: "Vejr",
+    simulateTemperature: "Temperatur",
     real: "Rigtig",
   },
 

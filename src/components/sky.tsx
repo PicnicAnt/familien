@@ -17,7 +17,10 @@ const CACHE_KEY = "familien.weather";
 const CACHE_MS = 30 * 60 * 1000;
 
 /** A pretend time of day and/or weather, to see how the app looks then (kept on this device). */
-export type SkySimulation = { phase?: SkyPhase; weather?: WeatherKind };
+export type SkySimulation = { phase?: SkyPhase; weather?: WeatherKind; temperature?: number };
+/** The range of the pretend temperature, in °C. */
+const SIMULATED_MIN = -20;
+const SIMULATED_MAX = 35;
 const SIMULATION_KEY = "familien.skySimulation";
 
 type SkyState = {
@@ -37,7 +40,9 @@ const SkyContext = createContext<SkyState>({
 function readSimulation(): SkySimulation {
   try {
     const value = JSON.parse(localStorage.getItem(SIMULATION_KEY) ?? "{}") as SkySimulation;
-    return value && typeof value === "object" ? value : {};
+    if (!value || typeof value !== "object") return {};
+    if (typeof value.temperature !== "number") delete value.temperature;
+    return value;
   } catch {
     return {};
   }
@@ -99,7 +104,7 @@ export function SkyProvider({ initialPhase, children }: { initialPhase: SkyPhase
     setSimulationState((current) => {
       const value = { ...current, ...change };
       try {
-        if (value.phase || value.weather) localStorage.setItem(SIMULATION_KEY, JSON.stringify(value));
+        if (value.phase || value.weather || value.temperature !== undefined) localStorage.setItem(SIMULATION_KEY, JSON.stringify(value));
         else localStorage.removeItem(SIMULATION_KEY);
       } catch {
         // Private mode: the simulation lasts until the page is reloaded.
@@ -136,7 +141,7 @@ export function SkyProvider({ initialPhase, children }: { initialPhase: SkyPhase
     };
   }, []);
 
-  const shownWeather: Weather | null = simulation.weather
+  const simulatedWeather: Weather | null = simulation.weather
     ? {
         kind: simulation.weather,
         // Snow on a mild day would look odd in the grass.
@@ -145,6 +150,11 @@ export function SkyProvider({ initialPhase, children }: { initialPhase: SkyPhase
         place: weather?.place ?? HOME.name,
       }
     : weather;
+  // A pretend temperature wins over both (also snow at 20°, if that is what you want to see).
+  const shownWeather: Weather | null =
+    simulation.temperature !== undefined
+      ? { kind: simulatedWeather?.kind ?? "clear", place: simulatedWeather?.place ?? HOME.name, temperature: simulation.temperature }
+      : simulatedWeather;
 
   return (
     <SkyContext.Provider
@@ -427,7 +437,7 @@ export function WeatherPill() {
   const { weather, simulation, setSimulation } = useSky();
   const [open, setOpen] = useState(false);
   if (!weather) return null;
-  const simulated = Boolean(simulation.phase || simulation.weather);
+  const simulated = Boolean(simulation.phase || simulation.weather || simulation.temperature !== undefined);
   const text = `${WEATHER_TEXT[weather.kind]}, ${weather.temperature}°${weather.place ? ` · ${weather.place}` : ""}`;
   return (
     <div className="mt-2">
@@ -456,6 +466,7 @@ export function WeatherPill() {
             value={simulation.weather}
             onChange={(kind) => setSimulation({ weather: kind })}
           />
+          <TemperatureRow value={simulation.temperature} shown={weather.temperature} onChange={(temperature) => setSimulation({ temperature })} />
         </div>
       )}
     </div>
@@ -492,6 +503,48 @@ function SimulationRow<T extends string>({
             {text}
           </button>
         ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** "Rigtig" or a pretend temperature on a slider. */
+function TemperatureRow({
+  value,
+  shown,
+  onChange,
+}: {
+  value: number | undefined;
+  shown: number;
+  onChange: (value: number | undefined) => void;
+}) {
+  const real = value === undefined;
+  return (
+    <fieldset>
+      <legend className="mb-1.5 text-xs font-medium text-stone-700">{strings.sky.simulateTemperature}</legend>
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() => onChange(undefined)}
+          aria-pressed={real}
+          className={`shrink-0 rounded-full px-3 py-1 text-sm font-medium ring-1 ${
+            real ? "bg-lilac text-night ring-lilac" : "text-stone-800 ring-[rgba(255,255,255,0.14)] hover:bg-night/60"
+          }`}
+        >
+          {strings.sky.real}
+        </button>
+        <input
+          type="range"
+          min={SIMULATED_MIN}
+          max={SIMULATED_MAX}
+          step={1}
+          value={Math.min(Math.max(shown, SIMULATED_MIN), SIMULATED_MAX)}
+          onChange={(event) => onChange(Number(event.target.value))}
+          aria-label={strings.sky.simulateTemperature}
+          aria-valuetext={`${shown}°`}
+          className={`min-w-0 flex-1 accent-lilac ${real ? "opacity-60" : ""}`}
+        />
+        <span className="w-10 shrink-0 text-right text-sm font-semibold text-stone-800 tabular-nums">{shown}°</span>
       </div>
     </fieldset>
   );

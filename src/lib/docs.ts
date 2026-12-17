@@ -203,7 +203,7 @@ export const OTHER_FLOWS: FlowDoc[] = [
     title: "Himmel og vejr",
     text: [
       "Himlen følger tiden på dagen og vejret i Aabybro fra Open-Meteo, med en svag farve efter temperaturen.",
-      "Tryk på vejret for at prøve andre tider og andet vejr.",
+      "Tryk på vejret for at prøve andre tider, andet vejr og en anden temperatur.",
     ],
     code: "src/components/sky.tsx, src/lib/sky.ts",
   },
