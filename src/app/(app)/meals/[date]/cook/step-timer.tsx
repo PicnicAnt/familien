@@ -159,7 +159,6 @@ export function StepTimer({ seconds, label, dish }: { seconds: number; label: st
   );
 }
 
- from the top as the time runs, with an icon in the middle. */
 /** A circle that fills clockwise from the top as the time runs, with an icon in the middle. */
 function Ring({ progress, done, active, children }: { progress: number; done: boolean; active: boolean; children: ReactNode }) {
   const radius = 32;
