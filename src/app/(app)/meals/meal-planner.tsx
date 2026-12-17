@@ -611,20 +611,6 @@ function DayCard({
                 </button>
               </div>
             )}
-            {day.dish && !day.recipe && (
-              <button
-                type="button"
-                onClick={isSuggesting ? onStopSuggest : onSuggest}
-                disabled={(anyBusy && !isSuggesting) || homeCount === 0}
-                aria-label={isSuggesting ? `${strings.meals.newSuggestion}, ${strings.ai.stopHint}` : strings.meals.newSuggestion}
-                title={strings.meals.newSuggestion}
-                className={`relative ml-auto flex size-11 items-center justify-center rounded-lg hover:bg-stone-100 disabled:opacity-50 ${
-                  isSuggesting ? "ai-busy" : ""
-                }`}
-              >
-                <RenewIcon />
-              </button>
-            )}
           </div>
           {day.dish && !day.recipe && recipeSearch === "notFound" && (
             <p className="-mt-2 text-right text-xs text-stone-500">
@@ -961,14 +947,6 @@ function DishInput({
   );
 }
 
-/** "Nyt forslag": round arrows in the rainbow, for asking Claude for another dish. */
-function RenewIcon() {
-  return (
-    <svg aria-hidden viewBox="0 0 20 20" className="ai-icon size-6 fill-none stroke-current stroke-[1.6]">
-      <path d="M16 10a6 6 0 1 1-1.76-4.24M16 3.5v2.8h-2.8" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
 
 function SparkleIcon({ className = "" }: { className?: string }) {
   return (

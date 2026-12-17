@@ -27,7 +27,7 @@ export const AI_FLOWS: AiFlowDoc[] = [
     feature: "suggest-meals",
     title: "Foreslå retter",
     where: "Madplan",
-    trigger: "du trykker “Foreslå retter” for ugen eller “Nyt forslag” på en dag.",
+    trigger: "du trykker “Foreslå retter” for ugen, “Foreslå ret” på en tom dag eller “Automatisk” ved en valgt opskrift.",
     model: "Sonnet 5.5",
     steps: [
       "Serveren samler ugens tilbud, der kan bruges til aftensmad (se “Tilbud til aftensmad”), familiens madpræferencer, hvem der er hjemme hver dag, og hvor lang tid der er til at lave mad.",

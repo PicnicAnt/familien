@@ -12,6 +12,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-17",
     items: [
+      "Madplan: knappen “Nyt forslag” (pilene) er fjernet. Ryd retten med krydset og tryk “Foreslå ret”, eller vælg “Automatisk” ved en opskrift.",
       "Madplan: uden opskrift er der i bunden “Find opskrift | Automatisk”: vælg selv blandt opskrifterne, eller lad Claude finde en til retten. Er der ingen ret endnu, står “Foreslå ret” også der.",
       "Madplan: beskrivelsen af retten vises igen, og når en opskrift er valgt, er ingredienserne foldet ud.",
       "Madplan: når en dag har en opskrift, er der to knapper i bunden: “Vælg opskrift” (vælg en anden blandt opskrifterne) og “Automatisk” (Claude foreslår en ny ret).",
