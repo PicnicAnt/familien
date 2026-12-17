@@ -1,23 +1,30 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { formatWeekday } from "@/lib/dates";
 import { getRecipes } from "@/lib/recipes";
 import { requireUser } from "@/lib/session";
 import { strings } from "@/lib/strings";
 import RecipesLoading from "./loading";
+import { PickRecipe } from "./pick-recipe";
 
 const t = strings.recipes;
 
-/** "Opskrifter": the dishes saved from the meal plan. */
-export default function RecipesPage() {
+/**
+ * "Opskrifter": the dishes saved from the meal plan. With ?til=<date> (from "Vælg opskrift" on
+ * a day in the meal plan), each recipe has a "Vælg" button that puts it on that day.
+ */
+export default function RecipesPage({ searchParams }: PageProps<"/recipes">) {
   return (
     <Suspense fallback={<RecipesLoading />}>
-      <RecipesContent />
+      <RecipesContent searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function RecipesContent() {
+async function RecipesContent({ searchParams }: Pick<PageProps<"/recipes">, "searchParams">) {
   await requireUser();
+  const { til } = await searchParams;
+  const pickFor = typeof til === "string" && /^\d{4}-\d{2}-\d{2}$/.test(til) ? til : null;
   const recipes = await getRecipes();
 
   return (
@@ -37,15 +44,21 @@ async function RecipesContent() {
         </div>
       </div>
 
+      {pickFor && (
+        <p className="rounded-xl bg-lilac/15 px-4 py-3 text-sm text-stone-800 ring-1 ring-lilac/40 first-letter:uppercase">
+          {t.pickFor(formatWeekday(pickFor))}
+        </p>
+      )}
+
       {recipes.length === 0 ? (
         <p className="rounded-2xl bg-white p-5 text-stone-600 shadow-sm ring-1 ring-stone-200">{t.empty}</p>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
           {recipes.map((recipe) => (
-            <li key={recipe.id}>
+            <li key={recipe.id} className="relative">
               <Link
                 href={`/recipes/${recipe.id}`}
-                className="flex h-full flex-col gap-1.5 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-stone-200 transition hover:ring-lilac/60"
+                className={`flex h-full flex-col gap-1.5 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-stone-200 transition hover:ring-lilac/60 ${pickFor ? "pb-16" : ""}`}
               >
                 <span className="flex items-start justify-between gap-2">
                   <span className="font-semibold text-stone-900">{recipe.dish}</span>
@@ -68,6 +81,7 @@ async function RecipesContent() {
                   {recipe.recipe?.servings && <span>{recipe.recipe.servings}</span>}
                 </span>
               </Link>
+              {pickFor && <PickRecipe date={pickFor} id={recipe.id} dish={recipe.dish} />}
             </li>
           ))}
         </ul>

@@ -14,7 +14,7 @@ import { COOKING_TIMES, PLAN_DAYS, type MealDayDto, type MealIngredient } from "
 import { getMealDay, getMealPlan, getRecentDishes, toDto } from "@/lib/meals";
 import { getOffers, refreshOffers } from "@/lib/offers";
 import { getDinnerOffers } from "@/lib/dinner-offers";
-import { getRecipes, matchSavedRecipe, sameDish } from "@/lib/recipes";
+import { getRecipe, getRecipes, matchSavedRecipe, sameDish } from "@/lib/recipes";
 import { requireUser } from "@/lib/session";
 import { CookingChangeSchema, servingsText, type CookingChange } from "@/lib/recipe-draft";
 import { aiToken, wasCancelled } from "@/lib/ai-work";
@@ -239,6 +239,38 @@ export async function findMealRecipe(date: string, another = false, token?: stri
     };
   } catch (error) {
     console.error("Finding a recipe failed:", error);
+    return { ok: false };
+  }
+}
+
+/**
+ * "Vælg opskrift": a saved recipe as the day's dinner, as it is: its dish, description, time,
+ * ingredients and steps. No Claude, so it is instant.
+ */
+export async function chooseSavedRecipe(date: string, recipeId: string): Promise<SuggestResult> {
+  try {
+    await requireUser();
+    const day = await readDay(isoDate.parse(date));
+    const recipe = await getRecipe(z.uuid().parse(recipeId));
+    if (!recipe) return { ok: false };
+    return {
+      ok: true,
+      days: [
+        await writeDay({
+          ...day,
+          dish: recipe.dish,
+          description: recipe.description,
+          cookingTime: recipe.cookingTime === "none" ? day.cookingTime : recipe.cookingTime,
+          ingredients: mergeIngredients(
+            day.ingredients,
+            recipe.ingredients.map((item) => ({ ...item, offer: null, onList: false })),
+          ),
+          recipe: recipe.recipe ?? { url: `/recipes/${recipe.id}`, title: recipe.dish, steps: [], servings: null },
+        }),
+      ],
+    };
+  } catch (error) {
+    console.error("Choosing a recipe failed:", error);
     return { ok: false };
   }
 }

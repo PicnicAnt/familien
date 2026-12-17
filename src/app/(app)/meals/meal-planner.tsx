@@ -488,7 +488,7 @@ function DayCard({
       ) : (
         <>
           {/* The dish and its description, as one. */}
-          <div className="-mx-3 rounded-2xl ring-1 ring-transparent transition hover:bg-stone-50/60 focus-within:bg-stone-50 focus-within:ring-lilac/60">
+          <div className="-mx-3">
             <div className="flex items-start gap-2 pr-3">
               <div className="min-w-0 flex-1">
                 <DishInput
@@ -497,25 +497,12 @@ function DayCard({
                   label={strings.meals.dishLabel(label)}
                   disabled={isBusy}
                   onSave={(dish) => onChange({ dish })}
+                  // With a recipe found there is more to lose, so it asks first.
+                  onClear={() => {
+                    if (!day.recipe || window.confirm(strings.meals.confirmClear(day.dish))) onClear();
+                  }}
                 />
               </div>
-              {/* Clearing the day sits by the dish's name, away from the buttons below. */}
-              {day.dish && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (window.confirm(strings.meals.confirmClear(day.dish))) onClear();
-                  }}
-                  disabled={isBusy}
-                  aria-label={strings.meals.clear}
-                  title={strings.meals.clear}
-                  className="flex mt-1.5 size-10 shrink-0 items-center justify-center rounded-lg text-stone-500 hover:bg-stone-100 hover:text-red-700 disabled:opacity-50"
-                >
-                  <svg aria-hidden viewBox="0 0 20 20" className="size-5 fill-none stroke-current stroke-[1.5]">
-                    <path d="M4 6h12M8 6V4h4v2M6 6l.7 10h6.6L14 6M8.5 9v4.5M11.5 9v4.5" />
-                  </svg>
-                </button>
-              )}
               {/* What the dish is: how long it takes, and its recipe. */}
               <div className="flex shrink-0 flex-col items-end gap-1 pt-1.5">
                 <div className="rounded-full ring-1 ring-stone-300">{timeSelect}</div>
@@ -572,6 +559,16 @@ function DayCard({
                 <SparkleIcon />
                 {strings.meals.suggestOne}
               </button>
+            )}
+            {/* To the recipes, where "Vælg" puts one on this day and comes back. */}
+            {!day.dish && (
+              <Link
+                href={`/recipes?til=${day.date}`}
+                className="flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-stone-700 ring-1 ring-stone-300 hover:bg-stone-100"
+              >
+                <BookIcon />
+                {strings.meals.chooseRecipe}
+              </Link>
             )}
             {day.dish && (day.ingredients.length > 0 || day.recipe) && (
               <Link
@@ -761,18 +758,29 @@ function FindRecipeButton({
       title={label}
       className={`relative flex size-11 items-center justify-center rounded-lg hover:bg-stone-100 disabled:opacity-50 ${searching ? "ai-busy" : ""}`}
     >
-      <BookIcon ai large />
+      <FindBookIcon />
     </button>
   );
 }
 
+/** "Find opskrift": a book with a magnifying glass, in the rainbow. */
+function FindBookIcon() {
+  return (
+    <svg aria-hidden viewBox="0 0 20 20" className="ai-icon size-6 shrink-0 fill-none stroke-current stroke-[1.6]" strokeLinecap="round">
+      <path d="M3.5 15.5v-11A1.5 1.5 0 0 1 5 3h9.5v6M3.5 15.5A1.5 1.5 0 0 0 5 17h4M3.5 15.5A1.5 1.5 0 0 1 5 14h4" strokeLinejoin="round" />
+      <circle cx="13.8" cy="13.3" r="2.8" />
+      <path d="M15.9 15.4l2.1 2.1" />
+    </svg>
+  );
+}
+
 /** `ai`: in the rainbow, on a button that asks Claude. */
-function BookIcon({ ai = false, large = false }: { ai?: boolean; large?: boolean }) {
+function BookIcon({ ai = false }: { ai?: boolean }) {
   return (
     <svg
       aria-hidden
       viewBox="0 0 20 20"
-      className={`${large ? "size-6" : "size-4"} shrink-0 fill-none stroke-current stroke-[1.6] ${ai ? "ai-icon" : "opacity-70"}`}
+      className={`size-4 shrink-0 fill-none stroke-current stroke-[1.6] ${ai ? "ai-icon" : "opacity-70"}`}
     >
       <path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H16v12H5.5A1.5 1.5 0 0 0 4 16.5v-12ZM4 16.5A1.5 1.5 0 0 0 5.5 18H16" />
     </svg>
@@ -1044,16 +1052,21 @@ function DishInput({
   label,
   disabled,
   onSave,
+  onClear,
 }: {
   value: string;
   label: string;
   disabled: boolean;
   onSave: (dish: string) => void;
+  /** The small cross in the field: clears the day. */
+  onClear: () => void;
 }) {
   const [draft, setDraft] = useState(value);
   // A textarea that grows with the text, so a long dish wraps instead of being cut off.
   // It is still one line of text: Enter saves.
   return (
+    // The field's frame holds the name and its cross only, not the description under it.
+    <div className="flex w-fit max-w-full items-start rounded-2xl ring-1 ring-transparent transition hover:bg-stone-50/60 focus-within:bg-stone-50 focus-within:ring-lilac/60">
     <textarea
       rows={1}
       value={draft}
@@ -1073,8 +1086,28 @@ function DishInput({
       enterKeyHint="done"
       placeholder={strings.meals.dishPlaceholder}
       aria-label={label}
-      className="block field-sizing-content w-full resize-none rounded-2xl bg-transparent px-3 py-2 text-lg leading-snug font-semibold outline-none placeholder:font-normal placeholder:text-stone-400 disabled:opacity-60"
+      className="block field-sizing-content min-w-0 max-w-full resize-none rounded-2xl bg-transparent px-3 py-2 text-lg leading-snug font-semibold outline-none placeholder:font-normal placeholder:text-stone-400 disabled:opacity-60"
     />
+    {draft && (
+      <button
+        type="button"
+        // Not via blur: the field would save what was typed first.
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => {
+          if (value) onClear();
+          else setDraft("");
+        }}
+        disabled={disabled}
+        aria-label={strings.meals.clear}
+        title={strings.meals.clear}
+        className="mt-1 flex size-9 shrink-0 items-center justify-center rounded-full text-stone-500 hover:bg-stone-100 hover:text-stone-800 disabled:opacity-50"
+      >
+        <svg aria-hidden viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-2">
+          <path d="M6 6l8 8M14 6l-8 8" strokeLinecap="round" />
+        </svg>
+      </button>
+    )}
+    </div>
   );
 }
 
@@ -1109,6 +1142,8 @@ function HomePicker({
   onToggle: (memberId: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  // Opens upwards when there is no room below, above the tab bar at the bottom of the screen.
+  const [up, setUp] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const menuId = useId();
   const home = family.filter((member) => !absentIds.includes(member.id));
@@ -1140,7 +1175,11 @@ function HomePicker({
     <div ref={ref} className="relative flex shrink-0 items-center">
       <button
         type="button"
-        onClick={() => setOpen((value) => !value)}
+        onClick={(event) => {
+          const below = window.innerHeight - event.currentTarget.getBoundingClientRect().bottom;
+          setUp(below < family.length * 48 + 110);
+          setOpen((value) => !value);
+        }}
         aria-expanded={open}
         aria-controls={menuId}
         aria-label={`${strings.meals.home}: ${summary}`}
@@ -1166,7 +1205,7 @@ function HomePicker({
           id={menuId}
           role="group"
           aria-label={strings.meals.home}
-          className="absolute top-full right-0 z-20 mt-1.5 min-w-48 rounded-2xl bg-night p-1.5 shadow-xl ring-1 ring-[rgba(255,255,255,0.14)]"
+          className={`absolute right-0 z-20 min-w-48 rounded-2xl bg-night p-1.5 shadow-xl ring-1 ring-[rgba(255,255,255,0.14)] ${up ? "bottom-full mb-1.5" : "top-full mt-1.5"}`}
         >
           {family.map((member) => {
             const isHome = !absentIds.includes(member.id);
