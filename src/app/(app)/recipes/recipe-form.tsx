@@ -25,6 +25,8 @@ export function RecipeForm({ id, initial }: { id: string | null; initial: Recipe
   const [error, setError] = useState("");
   const [revising, setRevising] = useState(false);
   const [summary, setSummary] = useState("");
+  // The recipe before Claude's changes, for "Annuller".
+  const [before, setBefore] = useState<RecipeDraft | null>(null);
   const [ingredientKeys, setIngredientKeys] = useState(() => initial.ingredients.map(newKey));
   const [stepKeys, setStepKeys] = useState(() => initial.steps.map(newKey));
 
@@ -70,10 +72,22 @@ export function RecipeForm({ id, initial }: { id: string | null; initial: Recipe
       setError(t.voiceFailed);
       return;
     }
-    setDraft(result.draft);
-    setIngredientKeys(result.draft.ingredients.map(newKey));
-    setStepKeys(result.draft.steps.map(newKey));
+    setBefore((current) => current ?? draft);
+    show(result.draft);
     setSummary(result.summary);
+  }
+
+  function show(next: RecipeDraft) {
+    setDraft(next);
+    setIngredientKeys(next.ingredients.map(newKey));
+    setStepKeys(next.steps.map(newKey));
+  }
+
+  /** Back to the recipe as it was before "Ret med tale". */
+  function discard() {
+    if (before) show(before);
+    setBefore(null);
+    setSummary("");
   }
 
   function save() {
@@ -99,9 +113,28 @@ export function RecipeForm({ id, initial }: { id: string | null; initial: Recipe
     >
       <VoiceButton busy={revising} onMessage={revise} />
       {summary && (
-        <p role="status" className="rounded-xl bg-mint/15 px-3.5 py-2.5 text-sm text-stone-800 ring-1 ring-mint/50">
-          {summary} {t.checkAndSave}
-        </p>
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-mint/15 px-3.5 py-2.5 text-sm text-stone-800 ring-1 ring-mint/50"
+        >
+          <span className="basis-full">
+            {summary} {t.checkAndSave}
+          </span>
+          <button
+            type="submit"
+            disabled={saving}
+            className="min-h-10 rounded-lg bg-lilac px-4 font-semibold text-night hover:bg-lilac/90 disabled:opacity-50"
+          >
+            {saving ? t.saving : t.save}
+          </button>
+          <button
+            type="button"
+            onClick={discard}
+            className="min-h-10 rounded-lg px-3 font-medium text-stone-700 ring-1 ring-stone-300 hover:bg-stone-100"
+          >
+            {t.discard}
+          </button>
+        </div>
       )}
 
       <label className="block space-y-1.5">
@@ -174,7 +207,7 @@ export function RecipeForm({ id, initial }: { id: string | null; initial: Recipe
               />
               <input
                 value={item.name}
-                onChange={(event) => setIngredient(index, { name: event.target.value })}
+                onChange={(event) => setIngredient(index, { name: event.target.value, emoji: null })}
                 aria-label={t.ingredientNumber(index + 1)}
                 placeholder={t.ingredientPlaceholder}
                 maxLength={120}

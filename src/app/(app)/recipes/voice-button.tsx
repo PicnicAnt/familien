@@ -1,44 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { strings } from "@/lib/strings";
+import { useListen } from "./use-listen";
 
 const t = strings.recipes.form;
-
-/** The browser's speech recognition (Chrome has it as webkitSpeechRecognition). */
-type Recognition = {
-  lang: string;
-  interimResults: boolean;
-  continuous: boolean;
-  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
-  onerror: ((event: { error: string }) => void) | null;
-  onend: (() => void) | null;
-  start(): void;
-  stop(): void;
-  abort(): void;
-};
-type RecognitionClass = new () => Recognition;
-
-function recognitionClass(): RecognitionClass | null {
-  const scope = window as unknown as { SpeechRecognition?: RecognitionClass; webkitSpeechRecognition?: RecognitionClass };
-  return scope.SpeechRecognition ?? scope.webkitSpeechRecognition ?? null;
-}
-
-const noChange = () => () => {};
 
 /**
  * "Ret med tale": listens in Danish and hands what was said to `onMessage` (Claude changes the
  * recipe). Where the browser can't listen, or the kitchen is loud, the message can be typed.
  */
 export function VoiceButton({ busy, onMessage }: { busy: boolean; onMessage: (text: string) => void }) {
-  const canListen = useSyncExternalStore(noChange, () => recognitionClass() !== null, () => false);
-  const [listening, setListening] = useState(false);
-  const [heard, setHeard] = useState("");
-  const [problem, setProblem] = useState("");
+  const { canListen, listening, heard, problem, toggle } = useListen(onMessage);
   const [typed, setTyped] = useState("");
-  const recognition = useRef<Recognition | null>(null);
-
-  useEffect(() => () => recognition.current?.abort(), []);
 
   function send() {
     if (typed.trim().length < 2 || busy) return;
@@ -46,43 +20,12 @@ export function VoiceButton({ busy, onMessage }: { busy: boolean; onMessage: (te
     setTyped("");
   }
 
-  function listen() {
-    const Recognition = recognitionClass();
-    if (!Recognition) return;
-    if (listening) {
-      recognition.current?.stop();
-      return;
-    }
-    const listener = new Recognition();
-    listener.lang = "da-DK";
-    listener.interimResults = true;
-    listener.continuous = false;
-    let text = "";
-    listener.onresult = (event) => {
-      text = Array.from(event.results, (result) => result[0].transcript).join(" ");
-      setHeard(text);
-    };
-    listener.onerror = (event) => {
-      setProblem(event.error === "not-allowed" || event.error === "service-not-allowed" ? t.voiceNotAllowed : t.voiceNotHeard);
-    };
-    listener.onend = () => {
-      setListening(false);
-      recognition.current = null;
-      if (text.trim().length > 1) onMessage(text.trim());
-    };
-    recognition.current = listener;
-    setHeard("");
-    setProblem("");
-    setListening(true);
-    listener.start();
-  }
-
   return (
     <div className="space-y-2 rounded-2xl bg-stone-100/60 p-3.5 ring-1 ring-stone-200">
       {canListen && (
         <button
           type="button"
-          onClick={listen}
+          onClick={toggle}
           disabled={busy}
           aria-pressed={listening}
           className={`relative flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 font-semibold transition disabled:opacity-60 ${

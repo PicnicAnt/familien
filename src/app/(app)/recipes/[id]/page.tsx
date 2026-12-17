@@ -10,6 +10,8 @@ import RecipesLoading from "../loading";
 import { DeleteRecipe } from "./delete-recipe";
 import { RecipeIngredients } from "./recipe-ingredients";
 import { RecipeRating } from "./recipe-rating";
+import { RecipeVoice } from "./recipe-voice";
+import { parseServings } from "@/lib/servings";
 
 const t = strings.recipes;
 
@@ -41,7 +43,22 @@ async function RecipeContent({ params }: Pick<PageProps<"/recipes/[id]">, "param
 
       <article className="space-y-5 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-stone-200">
         <header className="space-y-2">
-          <h1 className="font-display text-3xl leading-tight font-bold tracking-tight text-balance">{recipe.dish}</h1>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <h1 className="min-w-0 flex-1 font-display text-3xl leading-tight font-bold tracking-tight text-balance">
+              {recipe.dish}
+            </h1>
+            <RecipeVoice
+              id={recipe.id}
+              draft={{
+                dish: recipe.dish,
+                description: recipe.description,
+                cookingTime: recipe.cookingTime === "none" ? "normal" : recipe.cookingTime,
+                servings: parseServings(recipe.recipe?.servings),
+                ingredients: recipe.ingredients,
+                steps: recipe.recipe?.steps ?? [],
+              }}
+            />
+          </div>
           {recipe.description && (
             <p className="border-l-2 border-lilac/40 pl-3.5 leading-relaxed text-stone-500 italic">{recipe.description}</p>
           )}

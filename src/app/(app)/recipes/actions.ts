@@ -3,6 +3,8 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { changed } from "@/lib/cache-tags";
+import { getItemInfo } from "@/lib/categorize";
+import { categoryKey } from "@/lib/grocery-sections";
 import { db, schema } from "@/lib/db";
 import { getMealDay } from "@/lib/meals";
 import { RecipeDraftSchema, type RecipeDraft } from "@/lib/recipe-draft";
@@ -69,13 +71,12 @@ export async function saveRecipe(id: string | null, input: RecipeDraft): Promise
     await requireUser();
     const draft = RecipeDraftSchema.parse(input);
     if (!draft.dish) return { error: true };
+    const ingredients = await withEmojis(draft.ingredients.filter((item) => item.name));
     const values = {
       dish: draft.dish,
       description: draft.description,
       cookingTime: draft.cookingTime,
-      ingredients: draft.ingredients
-        .filter((item) => item.name)
-        .map((item) => ({ name: item.name, amount: item.amount || null, emoji: item.emoji })),
+      ingredients: ingredients.map((item) => ({ name: item.name, amount: item.amount || null, emoji: item.emoji })),
       recipeSteps: draft.steps.filter(Boolean),
       recipeServings: draft.servings ? (draft.servings === 1 ? "1 person" : `${draft.servings} personer`) : null,
     };
@@ -101,6 +102,24 @@ export async function saveRecipe(id: string | null, input: RecipeDraft): Promise
   } catch (error) {
     console.error("Saving the recipe failed:", error);
     return { error: true };
+  }
+}
+
+/**
+ * New or renamed ingredients get their emoji like items on the shopping list: known names from
+ * the database, new ones from Claude (the "Sortér efter butik" call). Without it they go without.
+ */
+async function withEmojis(ingredients: RecipeDraft["ingredients"]): Promise<RecipeDraft["ingredients"]> {
+  const missing = ingredients.filter((item) => !item.emoji).map((item) => item.name);
+  if (missing.length === 0) return ingredients;
+  try {
+    const info = await getItemInfo(missing);
+    return ingredients.map((item) =>
+      item.emoji ? item : { ...item, emoji: info.get(categoryKey(item.name))?.emoji || null },
+    );
+  } catch (error) {
+    console.error("Emojis for the recipe failed:", error);
+    return ingredients;
   }
 }
 

@@ -12,7 +12,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-17",
     items: [
-      "Opskrifter: opret og rediger opskrifter i appen. Med “Ret med tale” siger du, hvad der skal ændres (fx “brug 500 g oksekød og drop baconen”), og Claude retter opskriften, så du kan tjekke den, før den gemmes. Egne opskrifter kan bruges i madplanen som dem fra nettet.",
+      "Opskrifter: opret og rediger opskrifter i appen. Med mikrofonen ved opskriftens titel eller “Ret med tale” under Rediger siger du, hvad der skal ændres (fx “brug 500 g oksekød og drop baconen”), og Claude retter opskriften. Beskeden om, hvad der er rettet, har Gem og Annuller. Nye ingredienser får en emoji. Egne opskrifter kan bruges i madplanen som dem fra nettet.",
       "Lav mad: når en timer er gået, kommer der en besked på telefonen, også med skærmen slukket.",
       "Opskrifter: se hvor mange personer en opskrift er til, og vælg flere eller færre med − og +. Mængderne af ingredienser regnes om, også i Madplan og Lav mad.",
       "Madplan: dagene står samlet i ét kort og kan foldes sammen. Kun i dag er foldet ud fra start, og de andre dage viser retten under datoen.",

@@ -299,7 +299,8 @@ export const strings = {
       voiceNotAllowed: "Appen må ikke bruge mikrofonen. Tillad det i browserens indstillinger, eller skriv i stedet.",
       voiceNotHeard: "Jeg hørte ikke noget. Prøv igen, eller skriv i stedet.",
       voiceFailed: "Kunne ikke rette opskriften lige nu. Prøv igen.",
-      checkAndSave: "Tjek den, og tryk Gem opskrift.",
+      checkAndSave: "Tjek den nedenfor, og gem den.",
+      discard: "Annuller",
     },
   },
 
