@@ -262,7 +262,7 @@ export function CookingMode({
                         <li
                           key={index}
                           id={`cook-step-${index}`}
-                          className={`rounded-2xl transition ${
+                          className={`flex items-start rounded-2xl transition ${
                             current ? "bg-white ring-2 ring-lilac" : done ? "" : "ring-1 ring-stone-200"
                           }`}
                         >
@@ -272,7 +272,7 @@ export function CookingMode({
                             aria-checked={done}
                             aria-current={current ? "step" : undefined}
                             onClick={() => toggleStep(index)}
-                            className={`flex w-full gap-4 rounded-2xl p-4 text-left transition ${done ? "opacity-40" : ""}`}
+                            className={`flex min-w-0 flex-1 gap-4 rounded-2xl p-4 text-left transition ${done ? "opacity-40" : ""}`}
                           >
                             <span
                               aria-hidden
@@ -357,8 +357,8 @@ function StepTimers({ step }: { step: string }) {
   const times = stepParts(step).filter((part) => part.kind === "time");
   if (times.length === 0) return null;
   return (
-    // In the step's card, under its text (past the number circle).
-    <div className="-mt-1 space-y-2 pr-4 pb-4 pl-[4.75rem]">
+    // In the step's card, on the right of its text.
+    <div className="shrink-0 space-y-2 py-3 pr-2">
       {times.map((part, index) => (
         <StepTimer key={index} seconds={part.seconds} label={part.text} />
       ))}

@@ -97,28 +97,21 @@ export function StepTimer({ seconds, label }: { seconds: number; label: string }
     state.kind === "done" ? t.timerDoneFor(label) : state.kind === "running" ? t.timerPause(label) : t.timerStart(label);
 
   return (
-    <div
-      className={`flex w-full items-center gap-3 rounded-2xl p-2 pr-3 transition ${
-        done ? "animate-pulse bg-mint/20 ring-2 ring-mint" : state.kind === "idle" ? "bg-stone-100/60" : "bg-lilac/15 ring-1 ring-lilac/50"
-      }`}
-    >
-      <button type="button" onClick={tap} aria-label={action} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-        <Ring progress={progress} done={done}>
+    // A column on the right of the step: a big ring with the icon, the time under it.
+    <div className="flex w-[5.5rem] flex-col items-center gap-1">
+      <button
+        type="button"
+        onClick={tap}
+        aria-label={action}
+        className={`flex flex-col items-center gap-1 rounded-2xl p-1.5 ${done ? "animate-pulse" : ""}`}
+      >
+        <Ring progress={progress} done={done} active={state.kind !== "idle"}>
           {done ? <BellIcon /> : state.kind === "running" ? <PauseIcon /> : state.kind === "paused" ? <PlayIcon /> : <StopwatchIcon />}
         </Ring>
-        <span className="min-w-0">
-          <span className="block text-2xl leading-tight font-bold text-stone-950 tabular-nums">
-            {done ? t.timerDone : state.kind === "idle" ? formatDuration(seconds) : formatClock(left)}
-          </span>
-          <span className="block text-sm text-stone-600">
-            {done
-              ? t.timerTapToStop
-              : state.kind === "running"
-                ? t.timerLeftOf(formatDuration(seconds))
-                : state.kind === "paused"
-                  ? t.timerPaused
-                  : t.timerTapToStart}
-          </span>
+        <span
+          className={`text-xl leading-tight font-bold whitespace-nowrap tabular-nums ${done ? "text-mint" : "text-stone-950"}`}
+        >
+          {done ? t.timerDoneShort : state.kind === "idle" ? formatDuration(seconds) : formatClock(left)}
         </span>
       </button>
       {state.kind !== "idle" && !done && (
@@ -126,7 +119,7 @@ export function StepTimer({ seconds, label }: { seconds: number; label: string }
           type="button"
           onClick={() => setState({ kind: "idle" })}
           aria-label={t.timerReset(label)}
-          className="flex size-11 shrink-0 items-center justify-center rounded-full text-stone-500 hover:bg-stone-100 hover:text-stone-900"
+          className="flex size-9 items-center justify-center rounded-full text-stone-500 hover:bg-stone-100 hover:text-stone-900"
         >
           <ResetIcon />
         </button>
@@ -136,26 +129,30 @@ export function StepTimer({ seconds, label }: { seconds: number; label: string }
 }
 
 /** A circle that fills clockwise from the top as the time runs, with an icon in the middle. */
-function Ring({ progress, done, children }: { progress: number; done: boolean; children: ReactNode }) {
-  const radius = 21;
+function Ring({ progress, done, active, children }: { progress: number; done: boolean; active: boolean; children: ReactNode }) {
+  const radius = 32;
   const length = 2 * Math.PI * radius;
   return (
-    <span className="relative flex size-12 shrink-0 items-center justify-center">
-      <svg aria-hidden viewBox="0 0 48 48" className="absolute inset-0 size-12 -rotate-90">
-        <circle cx="24" cy="24" r={radius} fill="none" strokeWidth="4" className="stroke-stone-300" />
+    <span
+      className={`relative flex size-[4.5rem] shrink-0 items-center justify-center rounded-full ${
+        done ? "bg-mint/20" : active ? "bg-lilac/15" : "bg-stone-100/70"
+      }`}
+    >
+      <svg aria-hidden viewBox="0 0 72 72" className="absolute inset-0 size-full -rotate-90">
+        <circle cx="36" cy="36" r={radius} fill="none" strokeWidth="5" className="stroke-stone-300" />
         <circle
-          cx="24"
-          cy="24"
+          cx="36"
+          cy="36"
           r={radius}
           fill="none"
-          strokeWidth="4"
+          strokeWidth="5"
           strokeLinecap="round"
           strokeDasharray={length}
           strokeDashoffset={length * (1 - progress)}
           className={`transition-[stroke-dashoffset] duration-300 ease-linear ${done ? "stroke-mint" : "stroke-lilac"}`}
         />
       </svg>
-      <span className={`relative ${done ? "text-mint" : "text-stone-900"}`}>{children}</span>
+      <span className={`relative [&_svg]:size-8 ${done ? "text-mint" : "text-stone-900"}`}>{children}</span>
     </span>
   );
 }
