@@ -52,6 +52,13 @@ export const strings = {
     runsOutNow: "Saldoen er brugt op.",
     updateBalance: "Opdater saldo",
     share: (percent: string) => `${percent} af forbruget`,
+    periodHint: "Træk hen over grafen for at se forbruget i en periode.",
+    periodTitle: (from: string, to: string) => (from === to ? from : `${from} – ${to}`),
+    periodTotal: "I perioden",
+    periodPerDay: (amount: string, days: number) => `${amount} pr. dag over ${days === 1 ? "1 dag" : `${days} dage`}`,
+    periodNone: "Intet forbrug i perioden.",
+    periodClear: "Fjern markering",
+    periodLabel: "Markeret periode",
   },
   stores: {
     title: "Tilbud",

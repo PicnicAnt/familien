@@ -139,6 +139,21 @@ export async function setAiBalance(balanceUsd: number): Promise<void> {
 }
 
 /** What was spent per day (Copenhagen dates, "2026-12-16"), for the last `days` days. */
+/** Calls and cost per day and feature for the last `days` days, for a period marked on the chart. */
+export async function getDailyFeatureUsage(days = 62): Promise<{ day: string; feature: string; calls: number; usd: number }[]> {
+  const day = sql<string>`to_char((${schema.aiUsage.createdAt} at time zone 'Europe/Copenhagen')::date, 'YYYY-MM-DD')`;
+  return db
+    .select({
+      day,
+      feature: schema.aiUsage.feature,
+      calls: sql<number>`count(*)::int`,
+      usd: sql<number>`sum(${schema.aiUsage.costUsd})::float8`,
+    })
+    .from(schema.aiUsage)
+    .where(gte(schema.aiUsage.createdAt, sql`now() - make_interval(days => ${days})`))
+    .groupBy(day, schema.aiUsage.feature);
+}
+
 export async function getDailyUsage(days = 62): Promise<{ today: string; daily: { day: string; usd: number }[] }> {
   const day = sql<string>`to_char((${schema.aiUsage.createdAt} at time zone 'Europe/Copenhagen')::date, 'YYYY-MM-DD')`;
   const rows = await db

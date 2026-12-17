@@ -1,12 +1,12 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Bone, PageSkeleton } from "@/components/skeleton";
-import { getDailyUsage, getUsageOverview } from "@/lib/ai-usage";
+import { AI_FEATURES, getDailyFeatureUsage, getDailyUsage, getUsageOverview, type AiFeature } from "@/lib/ai-usage";
 import { requireUser } from "@/lib/session";
 import { strings } from "@/lib/strings";
 import { forecastMonth, runsOutOn } from "@/lib/usage-forecast";
 import { saveAiBalance } from "./actions";
-import { UsageChart } from "./usage-chart";
+import { UsagePeriod } from "./usage-period";
 
 const usd = new Intl.NumberFormat("da-DK", {
   style: "currency",
@@ -53,7 +53,12 @@ async function UsageContent() {
   await requireUser();
   // Today's date and the forecast are worked out per request.
   await connection();
-  const [{ features, totalUsd, balance }, { today, daily }] = await Promise.all([getUsageOverview(), getDailyUsage()]);
+  const [{ features, totalUsd, balance }, { today, daily }, perDayFeature] = await Promise.all([
+    getUsageOverview(),
+    getDailyUsage(),
+    getDailyFeatureUsage(),
+  ]);
+  const byDay = perDayFeature.map((row) => ({ ...row, label: AI_FEATURES[row.feature as AiFeature] ?? row.feature }));
   const forecast = forecastMonth(daily, today);
   const todayOfMonth = Number(today.slice(8, 10));
 
@@ -158,7 +163,7 @@ async function UsageContent() {
           </span>
         </div>
         <div className="mt-2">
-          <UsageChart month={forecast.month} todayOfMonth={todayOfMonth} />
+          <UsagePeriod month={forecast.month} todayOfMonth={todayOfMonth} byDay={byDay} />
         </div>
       </section>
 

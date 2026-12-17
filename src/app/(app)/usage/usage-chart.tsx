@@ -32,14 +32,30 @@ function ticks(max: number): number[] {
   return result;
 }
 
+/** A marked period: the first and last day's index in the month, first <= last. */
+export type Period = [number, number];
+
 /**
  * The month's spend added up day by day: a line up to today, a dashed forecast to the end of
- * the month. Hover, touch or the arrow keys show each day.
+ * the month. Hover, touch or the arrow keys show each day; dragging across it (or Shift with
+ * the arrow keys) marks a period of days up to today.
  */
-export function UsageChart({ month, todayOfMonth }: { month: MonthPoint[]; todayOfMonth: number }) {
+export function UsageChart({
+  month,
+  todayOfMonth,
+  period,
+  onPeriod,
+}: {
+  month: MonthPoint[];
+  todayOfMonth: number;
+  period: Period | null;
+  onPeriod: (period: Period | null) => void;
+}) {
   const frame = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [active, setActive] = useState<number | null>(null);
+  /** The day a drag started on, while the pointer is down. */
+  const dragFrom = useRef<number | null>(null);
 
   useEffect(() => {
     const element = frame.current;
@@ -67,16 +83,43 @@ export function UsageChart({ month, todayOfMonth }: { month: MonthPoint[]; today
   const last = month[month.length - 1];
   const xTicks = [1, 8, 15, 22, month.length].map((day) => day - 1);
 
-  function pick(event: PointerEvent<SVGSVGElement>) {
+  function dayAt(event: PointerEvent<SVGSVGElement>) {
     const box = event.currentTarget.getBoundingClientRect();
     const index = Math.round(((event.clientX - box.left - PAD.left) / plotWidth) * (month.length - 1));
-    setActive(Math.min(Math.max(index, 0), month.length - 1));
+    return Math.min(Math.max(index, 0), month.length - 1);
+  }
+  const span = (a: number, b: number): Period => [Math.min(a, b, today), Math.min(Math.max(a, b), today)];
+  function down(event: PointerEvent<SVGSVGElement>) {
+    const index = dayAt(event);
+    setActive(index);
+    dragFrom.current = index;
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+  function move(event: PointerEvent<SVGSVGElement>) {
+    const index = dayAt(event);
+    setActive(index);
+    // A drag over two or more days marks them.
+    if (dragFrom.current !== null && index !== dragFrom.current) onPeriod(span(dragFrom.current, index));
+  }
+  function up() {
+    dragFrom.current = null;
   }
   function step(event: KeyboardEvent<SVGSVGElement>) {
-    const move = { ArrowLeft: -1, ArrowRight: 1, Home: -month.length, End: month.length }[event.key];
-    if (move === undefined) return;
+    const moveBy = { ArrowLeft: -1, ArrowRight: 1, Home: -month.length, End: month.length }[event.key];
+    if (event.key === "Escape" && period) {
+      onPeriod(null);
+      return;
+    }
+    if (moveBy === undefined) return;
     event.preventDefault();
-    setActive((current) => Math.min(Math.max((current ?? today) + move, 0), month.length - 1));
+    const from = active ?? today;
+    const next = Math.min(Math.max(from + moveBy, 0), month.length - 1);
+    // Shift with the arrows marks from where the period (or the shown day) began.
+    if (event.shiftKey) {
+      const anchor = period ? (from === period[0] ? period[1] : period[0]) : from;
+      onPeriod(span(anchor, next));
+    }
+    setActive(next);
   }
 
   const point = active !== null ? month[active] : null;
@@ -91,9 +134,11 @@ export function UsageChart({ month, todayOfMonth }: { month: MonthPoint[]; today
           role="img"
           aria-label={strings.usage.chartLabel(usd(month[today].cumulative), usd(last.cumulative))}
           tabIndex={0}
-          onPointerMove={pick}
-          onPointerDown={pick}
-          onPointerLeave={() => setActive(null)}
+          onPointerMove={move}
+          onPointerDown={down}
+          onPointerUp={up}
+          onPointerCancel={up}
+          onPointerLeave={() => dragFrom.current === null && setActive(null)}
           onKeyDown={step}
           onBlur={() => setActive(null)}
           className="block touch-pan-y rounded-lg outline-offset-4 focus:outline-none focus-visible:outline-2"
@@ -119,6 +164,22 @@ export function UsageChart({ month, todayOfMonth }: { month: MonthPoint[]; today
               {month[index].dayOfMonth}.
             </text>
           ))}
+
+          {/* The marked period: a band behind the line, from half a day before to half a day after. */}
+          {period && (
+            <rect
+              x={x(period[0]) - plotWidth / Math.max(month.length - 1, 1) / 2}
+              y={PAD.top}
+              width={x(period[1]) - x(period[0]) + plotWidth / Math.max(month.length - 1, 1)}
+              height={plotHeight}
+              rx="4"
+              fill={SERIES}
+              fillOpacity="0.14"
+              stroke={SERIES}
+              strokeOpacity="0.45"
+              strokeWidth="1"
+            />
+          )}
 
           <path d={areaPath} fill="url(#usage-wash)" />
           {today < month.length - 1 && (
