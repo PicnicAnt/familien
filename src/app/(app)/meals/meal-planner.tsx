@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ServingsStepper, useServings } from "@/components/servings-stepper";
 import { parseServings, scaleAmount } from "@/lib/servings";
@@ -629,6 +630,7 @@ function SaveRecipeButton({
 }) {
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState("");
+  const router = useRouter();
   const t = strings.recipes;
 
   async function save() {
@@ -639,6 +641,8 @@ function SaveRecipeButton({
     if ("id" in result) {
       onSaved(result.id);
       setStatus(t.saved);
+      // Straight to the recipe, to see it and change it.
+      router.push(`/recipes/${result.id}`);
     } else {
       setStatus(t.saveFailed);
       window.alert(t.saveFailed);
