@@ -59,13 +59,14 @@ export const AI_FLOWS: AiFlowDoc[] = [
   {
     feature: "voice-recipe",
     title: "Ret opskrift med tale",
-    where: "Opskrifter: mikrofonen ved opskriftens titel, og “Ret med tale”, når du opretter eller redigerer",
+    where: "Opskrifter og Lav mad: mikrofonen ved rettens navn, og “Ret med tale”, når du opretter eller redigerer",
     trigger: "du trykker “Ret med tale” og siger, hvad der skal ændres (eller skriver det).",
     model: "Haiku 5.5",
     steps: [
       "Telefonens browser laver talen om til tekst (Chromes talegenkendelse på dansk). Det sker ikke hos Claude.",
       "Haiku får opskriften, som den står i formularen, og beskeden, fx “brug 500 g oksekød og drop baconen”. Den ændrer kun det, der bedes om, og svarer med hele opskriften og én sætning om, hvad den har ændret.",
       "En tom opskrift kan dikteres helt: ret, antal personer, ingredienser og trin.",
+      "I Lav mad ændres kun ingredienser, trin og antal personer: på madplanens dag (tilbud og “på listen” bliver ved ingredienserne) eller i den gemte opskrift.",
       "Beskeden om, hvad der er rettet, har “Gem opskrift” og “Annuller”. Intet gemmes før “Gem opskrift”. Det koster ca. 0,01 cent pr. rettelse.",
       "Nye eller omdøbte ingredienser får en emoji, når opskriften gemmes, på samme måde som varer på indkøbslisten (kendte navne fra databasen, nye fra “Sortér efter butik og emojis”).",
     ],

@@ -48,7 +48,7 @@ async function RecipeContent({ params }: Pick<PageProps<"/recipes/[id]">, "param
               {recipe.dish}
             </h1>
             <RecipeVoice
-              id={recipe.id}
+              target={{ recipe: recipe.id }}
               draft={{
                 dish: recipe.dish,
                 description: recipe.description,

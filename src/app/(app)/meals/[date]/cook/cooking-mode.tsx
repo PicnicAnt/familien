@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { RecipeVoice } from "@/app/(app)/recipes/[id]/recipe-voice";
 import { ServingsStepper, useServings } from "@/components/servings-stepper";
 import { formatWeekday } from "@/lib/dates";
 import { isOwnRecipe, type MealRecipe } from "@/lib/meal-types";
@@ -220,9 +221,24 @@ export function CookingMode({
           <p className="text-xl leading-relaxed text-stone-600">{t.nothing}</p>
         ) : (
           <>
-            <h1 className="font-display text-4xl leading-tight font-bold tracking-tight text-balance">
-              {dish}
-            </h1>
+            {/* The microphone: change the recipe by voice while cooking ("brug 2 løg i stedet"). */}
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <h1 className="min-w-0 flex-1 font-display text-4xl leading-tight font-bold tracking-tight text-balance">
+                {dish}
+              </h1>
+              <RecipeVoice
+                large
+                target={date ? { cookDay: date } : { cookRecipe: recipeId! }}
+                draft={{
+                  dish,
+                  description: "",
+                  cookingTime: "normal",
+                  servings: baseServings,
+                  ingredients,
+                  steps,
+                }}
+              />
+            </div>
             {baseServings && servings ? (
               <div className="mt-4">
                 <ServingsStepper count={servings} base={baseServings} onChange={setServings} large />

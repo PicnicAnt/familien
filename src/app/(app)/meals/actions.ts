@@ -16,6 +16,7 @@ import { getOffers, refreshOffers } from "@/lib/offers";
 import { getDinnerOffers } from "@/lib/dinner-offers";
 import { getRecipes, matchSavedRecipe, sameDish } from "@/lib/recipes";
 import { requireUser } from "@/lib/session";
+import { CookingChangeSchema, servingsText, type CookingChange } from "@/lib/recipe-draft";
 import { aiToken, wasCancelled } from "@/lib/ai-work";
 
 const { familyMembers, mealPlanDays } = schema;
@@ -74,6 +75,46 @@ async function writeDay(day: MealDayDto): Promise<MealDayDto> {
     .returning();
   changed("meals");
   return toDto(row);
+}
+
+/**
+ * A change by voice in Lav mad for a day: its ingredients (keeping offers and what is on the
+ * list), steps and servings. A day without a recipe gets one that points to its cooking page.
+ */
+export async function saveDayCookingChange(date: string, input: CookingChange): Promise<{ ok: true } | { error: true }> {
+  try {
+    await requireUser();
+    const day = await readDay(isoDate.parse(date));
+    const change = CookingChangeSchema.parse(input);
+    const before = new Map(day.ingredients.map((item) => [item.name.toLocaleLowerCase("da-DK"), item]));
+    const ingredients: MealIngredient[] = change.ingredients
+      .filter((item) => item.name)
+      .map((item) => {
+        const old = before.get(item.name.toLocaleLowerCase("da-DK"));
+        return {
+          name: item.name,
+          amount: item.amount || null,
+          emoji: old?.emoji ?? item.emoji ?? null,
+          offer: old?.offer ?? null,
+          onList: old?.onList ?? false,
+        };
+      });
+    const steps = change.steps.filter(Boolean);
+    const recipe =
+      day.recipe || steps.length > 0
+        ? {
+            url: day.recipe?.url ?? `/meals/${day.date}/cook`,
+            title: day.recipe?.title ?? day.dish,
+            steps,
+            servings: servingsText(change.servings),
+          }
+        : null;
+    await writeDay({ ...day, ingredients, recipe });
+    return { ok: true };
+  } catch (error) {
+    console.error("Saving the day's change failed:", error);
+    return { error: true };
+  }
 }
 
 /**

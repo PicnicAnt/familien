@@ -1,13 +1,13 @@
 "use server";
 
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { changed } from "@/lib/cache-tags";
 import { getItemInfo } from "@/lib/categorize";
 import { categoryKey } from "@/lib/grocery-sections";
 import { db, schema } from "@/lib/db";
 import { getMealDay } from "@/lib/meals";
-import { RecipeDraftSchema, type RecipeDraft } from "@/lib/recipe-draft";
+import { CookingChangeSchema, RecipeDraftSchema, servingsText, type CookingChange, type RecipeDraft } from "@/lib/recipe-draft";
 import { reviseRecipe } from "@/lib/recipe-voice";
 import { dishKey, getRecipes } from "@/lib/recipes";
 import { requireUser } from "@/lib/session";
@@ -78,7 +78,7 @@ export async function saveRecipe(id: string | null, input: RecipeDraft): Promise
       cookingTime: draft.cookingTime,
       ingredients: ingredients.map((item) => ({ name: item.name, amount: item.amount || null, emoji: item.emoji })),
       recipeSteps: draft.steps.filter(Boolean),
-      recipeServings: draft.servings ? (draft.servings === 1 ? "1 person" : `${draft.servings} personer`) : null,
+      recipeServings: servingsText(draft.servings),
     };
     let recipeId: string;
     if (id) {
@@ -120,6 +120,33 @@ async function withEmojis(ingredients: RecipeDraft["ingredients"]): Promise<Reci
   } catch (error) {
     console.error("Emojis for the recipe failed:", error);
     return ingredients;
+  }
+}
+
+/** A change by voice in Lav mad for a saved recipe: ingredients, steps and servings only. */
+export async function saveRecipeCookingChange(id: string, input: CookingChange): Promise<{ ok: true } | { error: true }> {
+  try {
+    await requireUser();
+    const recipeId = z.uuid().parse(id);
+    const change = CookingChangeSchema.parse(input);
+    const ingredients = await withEmojis(change.ingredients.filter((item) => item.name));
+    await db
+      .update(recipes)
+      .set({
+        ingredients: ingredients.map((item) => ({ name: item.name, amount: item.amount || null, emoji: item.emoji })),
+        recipeSteps: change.steps.filter(Boolean),
+        recipeServings: servingsText(change.servings),
+      })
+      .where(eq(recipes.id, recipeId));
+    await db
+      .update(recipes)
+      .set({ recipeUrl: `/recipes/${recipeId}`, recipeTitle: sql`coalesce(${recipes.recipeTitle}, ${recipes.dish})` })
+      .where(and(eq(recipes.id, recipeId), isNull(recipes.recipeUrl)));
+    changed("recipes");
+    return { ok: true };
+  } catch (error) {
+    console.error("Saving the recipe's change failed:", error);
+    return { error: true };
   }
 }
 

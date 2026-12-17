@@ -21,3 +21,11 @@ export const RecipeDraftSchema = z.object({
 });
 
 export type RecipeDraft = z.infer<typeof RecipeDraftSchema>;
+
+/** What a change by voice in Lav mad may touch: the dish's name and description stay. */
+export const CookingChangeSchema = RecipeDraftSchema.pick({ servings: true, ingredients: true, steps: true });
+export type CookingChange = z.infer<typeof CookingChangeSchema>;
+
+export function servingsText(servings: number | null): string | null {
+  return servings ? (servings === 1 ? "1 person" : `${servings} personer`) : null;
+}
