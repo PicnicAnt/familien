@@ -290,6 +290,7 @@ export function MealPlanner({
             <DayCard
               day={day}
               label={dayLabel(day.date, today)}
+              defaultOpen={day.date === today}
               events={events[day.date] ?? []}
               family={family}
               isBusy={busy.has(day.date)}
@@ -359,6 +360,7 @@ function dayLabel(date: string, today: string): string {
 function DayCard({
   day,
   label,
+  defaultOpen,
   events,
   family,
   isBusy,
@@ -380,6 +382,8 @@ function DayCard({
 }: {
   day: MealDayDto;
   label: string;
+  /** Today opens; the other days show only their dish until tapped. */
+  defaultOpen: boolean;
   events: DayEvent[];
   family: Member[];
   isBusy: boolean;
@@ -400,6 +404,7 @@ function DayCard({
   onAddToList: (names: string[]) => void;
 }) {
   const id = useId();
+  const [open, setOpen] = useState(defaultOpen);
   const noCooking = day.cookingTime === "none";
   const homeCount = family.filter((member) => !day.absentMemberIds.includes(member.id)).length;
 
@@ -436,12 +441,41 @@ function DayCard({
       }`}
     >
       <div className="flex items-center justify-between gap-2">
-        <h2 id={`${id}-title`} className="font-semibold">
-          {label}
+        <h2 id={`${id}-title`} className="min-w-0 flex-1 font-semibold">
+          <button
+            type="button"
+            onClick={() => setOpen((value) => !value)}
+            aria-expanded={open}
+            aria-controls={`${id}-body`}
+            className="-my-2 -ml-1 flex w-full min-w-0 items-center gap-2 rounded-lg py-2 pl-1 text-left hover:text-stone-900"
+          >
+            <svg
+              aria-hidden
+              viewBox="0 0 20 20"
+              className={`size-4 shrink-0 fill-none stroke-stone-500 stroke-2 transition ${open ? "" : "-rotate-90"}`}
+            >
+              <path d="M6 8l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span className="min-w-0">
+              <span className="block">{label}</span>
+              {/* Folded: the dish (or that there is none) under the day. */}
+              {!open && (
+                <span className={`block truncate text-sm font-normal ${day.dish ? "text-stone-700" : "text-stone-500"} ${isBusy ? "animate-pulse" : ""}`}>
+                  {isBusy && !day.dish
+                    ? strings.meals.suggesting
+                    : noCooking
+                      ? strings.meals.cookingTimes.none
+                      : day.dish || strings.overview.noDish}
+                </span>
+              )}
+            </span>
+          </button>
         </h2>
         <HomePicker family={family} absentIds={day.absentMemberIds} onToggle={toggleMember} />
       </div>
 
+      {open && (
+      <div id={`${id}-body`} className="space-y-3">
       {events.length > 0 && <DayEvents events={events} />}
 
 
@@ -565,6 +599,8 @@ function DayCard({
             )}
           </div>
         </>
+      )}
+      </div>
       )}
     </section>
   );
