@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { formatWeekday } from "@/lib/dates";
 import type { MealRecipe } from "@/lib/meal-types";
 import { stepParts } from "@/lib/step-parts";
@@ -132,6 +132,17 @@ export function CookingMode({
   const steps = recipe?.steps ?? [];
   const nextStep = steps.findIndex((_, index) => !doneSteps.has(index));
   const anyTicked = ticks.steps.length > 0 || ticks.ingredients.length > 0;
+
+  // Opened again on a dish already under way: straight to the step that is next, once.
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (resumed.current || raw === null) return;
+    resumed.current = true;
+    if (ticks.steps.length === 0 || nextStep === -1) return;
+    const item = document.getElementById(`cook-step-${nextStep}`);
+    item?.scrollIntoView({ block: "center" });
+    item?.querySelector("button")?.focus({ preventScroll: true });
+  }, [raw, ticks.steps.length, nextStep]);
 
   // Each tap starts from what is saved, so quick taps don't undo each other.
   function toggleStep(index: number) {
