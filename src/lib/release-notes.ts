@@ -12,6 +12,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-17",
     items: [
+      "Sider, du lige har set, åbner med det samme igen: før blev de hentet forfra efter hvert sideskift. Er appen væk fra skærmen i over et halvt minut, hentes siden frisk, når du kommer tilbage.",
       "Indstillinger i toppen samler Forbrug, Release notes og Dokumentation. I Dokumentation kan hver del foldes ud, og AI-funktionerne har regnbuestjernen.",
       "Forbrug: træk hen over grafen for at se, hvad en periode kostede i alt, pr. dag og pr. funktion.",
       "Himlen får en svag farve efter temperaturen: varmere over 0 grader, koldere under. Temperaturen kan simuleres fra vejret, fra -20 til 35 grader.",
