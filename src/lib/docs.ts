@@ -219,7 +219,6 @@ export const OTHER_FLOWS: FlowDoc[] = [
     text: [
       "En tid i et trin får en timer. Når den startes, gemmes sluttidspunktet på serveren, og telefonen bliver bedt om lov til notifikationer.",
       "En ekstern tjeneste kalder appen hvert minut. Den sender en push-besked præcis, når en timer er gået, så telefonen ringer, selvom skærmen er slukket. Pause og nulstil fjerner beskeden igen.",
-      "På Android prøver knappen “Telefonens timer” at starte Ur-appens timer i stedet.",
     ],
     code: "src/app/(app)/meals/[date]/cook/step-timer.tsx, src/lib/push.ts, public/sw.js",
   },

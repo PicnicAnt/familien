@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cancelCookTimer, scheduleCookTimer } from "@/app/(app)/push-actions";
 import { ensurePush } from "@/lib/push-client";
 import { formatClock, formatDuration } from "@/lib/step-parts";
@@ -47,7 +47,6 @@ export function StepTimer({ seconds, label, dish }: { seconds: number; label: st
   // The server's copy of the running timer, which sends a push message when it ends: the page
   // may be asleep by then (screen off, another app).
   const pushed = useRef<Promise<string | null> | null>(null);
-  const android = useSyncExternalStore(noChange, isAndroid, () => false);
 
   function unschedule() {
     const id = pushed.current;
@@ -156,43 +155,11 @@ export function StepTimer({ seconds, label, dish }: { seconds: number; label: st
           <ResetIcon />
         </button>
       )}
-      {android && state.kind === "idle" && (
-        // The phone's own Clock app, through an Android intent link. Chrome may refuse to open it.
-        <a
-          href={phoneTimerLink(seconds, `${dish}: ${label}`)}
-          aria-label={t.timerPhoneFor(label)}
-          className="flex min-h-11 flex-col items-center gap-0.5 rounded-lg px-1.5 py-1 text-center text-xs leading-tight font-medium text-stone-500 hover:bg-stone-100 hover:text-stone-900"
-        >
-          <PhoneIcon />
-          {t.timerPhone}
-        </a>
-      )}
     </div>
   );
 }
 
-const noChange = () => () => {};
-const isAndroid = () => /Android/i.test(navigator.userAgent);
-
-/** An Android intent link that asks the Clock app to start a timer. */
-function phoneTimerLink(seconds: number, message: string): string {
-  return (
-    "intent:#Intent;action=android.intent.action.SET_TIMER;" +
-    `i.android.intent.extra.alarm.LENGTH=${Math.round(seconds)};` +
-    `S.android.intent.extra.alarm.MESSAGE=${encodeURIComponent(message)};` +
-    "B.android.intent.extra.alarm.SKIP_UI=false;end"
-  );
-}
-
-function PhoneIcon() {
-  return (
-    <svg aria-hidden viewBox="0 0 20 20" className="size-5 fill-none stroke-current stroke-[1.6]">
-      <rect x="6" y="2.5" width="8" height="15" rx="1.8" />
-      <path d="M9 15h2" strokeLinecap="round" />
-    </svg>
-  );
-}
-
+ from the top as the time runs, with an icon in the middle. */
 /** A circle that fills clockwise from the top as the time runs, with an icon in the middle. */
 function Ring({ progress, done, active, children }: { progress: number; done: boolean; active: boolean; children: ReactNode }) {
   const radius = 32;

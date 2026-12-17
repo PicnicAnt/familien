@@ -229,8 +229,6 @@ export const strings = {
       timerReset: (time: string) => `Nulstil timeren på ${time}`,
       timerDone: "Tiden er gået",
       timerDoneShort: "Færdig",
-      timerPhone: "Telefonens timer",
-      timerPhoneFor: (time: string) => `Start telefonens timer på ${time}`,
       pushTitle: "Tiden er gået ⏰",
       pushBody: (time: string, dish: string) => `${time}: ${dish}`,
       timerDoneFor: (time: string) => `Tiden er gået (${time}). Tryk for at stoppe lyden`,
