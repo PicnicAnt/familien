@@ -285,6 +285,15 @@ function NightSky({ clear, wet, known }: { clear: boolean; wet: boolean; known: 
   );
 }
 
+/**
+ * A faint tint for the temperature: none at 0°, warmer (orange) above and colder (icy blue)
+ * below, strongest from 25° (or -15°) on.
+ */
+function temperatureTint(temperature: number): { color: string; opacity: number } {
+  if (temperature >= 0) return { color: "#ff8a3d", opacity: Math.min(temperature / 25, 1) * 0.16 };
+  return { color: "#7fc8ff", opacity: Math.min(-temperature / 15, 1) * 0.16 };
+}
+
 /** The animated sky behind every page: gradient, sun or moon, stars, clouds, rain or snow. */
 export function SkyBackground() {
   const { phase, weather } = useSky();
@@ -306,6 +315,12 @@ export function SkyBackground() {
         className="absolute inset-x-0 top-0 h-[420px] transition-colors duration-1000"
         style={{ background: `linear-gradient(180deg, ${sky.top} 0%, ${sky.mid} 50%, ${sky.base} 100%)` }}
       />
+      {weather && (
+        <div
+          className="absolute inset-0 transition-opacity duration-1000"
+          style={{ background: temperatureTint(weather.temperature).color, opacity: temperatureTint(weather.temperature).opacity }}
+        />
+      )}
       {STARS.slice(0, starCount).map(([x, y], index) => (
         <span
           key={index}
