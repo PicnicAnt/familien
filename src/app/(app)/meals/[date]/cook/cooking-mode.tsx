@@ -140,16 +140,25 @@ export function CookingMode({
   const [servings, setServings] = useServings(dish, baseServings);
   const factor = baseServings && servings ? servings / baseServings : 1;
 
-  // Opened again on a dish already under way: straight to the step that is next, once.
+  // Opened again on a dish already under way: straight to the step that is next, once. From a
+  // timer's message (#cook-step-3), to that timer's step instead.
   const resumed = useRef(false);
   useEffect(() => {
     if (resumed.current || raw === null) return;
     resumed.current = true;
+    if (goToHashStep()) return;
     if (ticks.steps.length === 0 || nextStep === -1) return;
     const item = document.getElementById(`cook-step-${nextStep}`);
     item?.scrollIntoView({ block: "center" });
     item?.querySelector("button")?.focus({ preventScroll: true });
   }, [raw, ticks.steps.length, nextStep]);
+
+  // A tap on a timer's message while the page is open changes only the #step.
+  useEffect(() => {
+    const onHash = () => goToHashStep();
+    addEventListener("hashchange", onHash);
+    return () => removeEventListener("hashchange", onHash);
+  }, []);
 
   // Each tap starts from what is saved, so quick taps don't undo each other.
   function toggleStep(index: number) {
@@ -331,7 +340,7 @@ export function CookingMode({
                           </button>
                           {/* Outside the step's button, below it: a timer for each time the step names. It
                               stays when the step is ticked off, so a running timer goes on. */}
-                          <StepTimers step={step} dish={dish} />
+                          <StepTimers step={step} index={index} dish={dish} />
                         </li>
                       );
                     })}
@@ -380,14 +389,24 @@ function StepText({ step }: { step: string }) {
   });
 }
 
-function StepTimers({ step, dish }: { step: string; dish: string }) {
+/** Brings the step named in the address (#cook-step-3) to the middle, with focus. False when none is. */
+function goToHashStep(): boolean {
+  const match = /^#cook-step-(\d+)$/.exec(location.hash);
+  const item = match && document.getElementById(`cook-step-${match[1]}`);
+  if (!item) return false;
+  item.scrollIntoView({ block: "center" });
+  item.querySelector("button")?.focus({ preventScroll: true });
+  return true;
+}
+
+function StepTimers({ step, index: stepIndex, dish }: { step: string; index: number; dish: string }) {
   const times = stepParts(step).filter((part) => part.kind === "time");
   if (times.length === 0) return null;
   return (
     // In the step's card, under its text (in line with it).
     <div className="-mt-1 flex flex-wrap gap-3 pr-4 pb-4 pl-[4.75rem]">
       {times.map((part, index) => (
-        <StepTimer key={index} seconds={part.seconds} label={part.text} dish={dish} />
+        <StepTimer key={index} seconds={part.seconds} label={part.text} dish={dish} step={stepIndex} />
       ))}
     </div>
   );

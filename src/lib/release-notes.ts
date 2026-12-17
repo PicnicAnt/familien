@@ -12,6 +12,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-17",
     items: [
+      "Lav mad: timer-beskeden på telefonen ringer og vibrerer igen hvert 12. sekund (op til 1 minut), indtil du trykker på den eller swiper den væk. Den nævner trinnet, og et tryk åbner Lav mad ved netop det trin.",
       "Lav mad: timeren står nu nederst i trinnet i stedet for til højre, så teksten får hele bredden.",
       "Madplan: en begivenhed med “ferie” i navnet (fx “Emilie juleferie”) fremhæves ikke længere, som om man ikke spiser hjemme.",
       "Madplan: opskriften åbner altid i appen; kilden (fx valdemarsro.dk) linkes kun nederst på opskriftens side, ikke i Lav mad. Knappen ved en valgt opskrift hedder nu “Vælg ny opskrift”. Dage, der linkede til en hjemmeside, er flyttet til gemte opskrifter.",

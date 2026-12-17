@@ -40,7 +40,7 @@ function chime(audio: AudioContext) {
  * runs out it chimes (and vibrates) every two seconds until tapped, at most a minute. The time
  * left is worked out from the clock, so it stays right while the screen is busy elsewhere.
  */
-export function StepTimer({ seconds, label, dish }: { seconds: number; label: string; dish: string }) {
+export function StepTimer({ seconds, label, dish, step }: { seconds: number; label: string; dish: string; step: number }) {
   const [state, setState] = useState<State>({ kind: "idle" });
   const [now, setNow] = useState(0);
   const audio = useRef<AudioContext | null>(null);
@@ -59,7 +59,13 @@ export function StepTimer({ seconds, label, dish }: { seconds: number; label: st
     pushed.current = ensurePush()
       .then((ok) =>
         ok
-          ? scheduleCookTimer({ endsAt, title: t.pushTitle, body: t.pushBody(label, dish), url: location.pathname })
+          ? scheduleCookTimer({
+              endsAt,
+              title: t.pushTitle,
+              body: t.pushBody(label, dish, step + 1),
+              // The message leads back to this step.
+              url: `${location.pathname}#cook-step-${step}`,
+            })
           : null,
       )
       .catch(() => null);

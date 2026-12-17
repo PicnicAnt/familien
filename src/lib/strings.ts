@@ -235,7 +235,7 @@ export const strings = {
       timerDone: "Tiden er gået",
       timerDoneShort: "Færdig",
       pushTitle: "Tiden er gået ⏰",
-      pushBody: (time: string, dish: string) => `${time}: ${dish}`,
+      pushBody: (time: string, dish: string, step: number) => `Trin ${step}: ${time} – ${dish}`,
       timerDoneFor: (time: string) => `Tiden er gået (${time}). Tryk for at stoppe lyden`,
       nothing: "Der er ingen ret med ingredienser eller opskrift den dag.",
     },
