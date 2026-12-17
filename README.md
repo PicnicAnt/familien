@@ -70,6 +70,20 @@ The overview and `/calendar` show events from the shared Google calendar "Famili
 
 Then delete the downloaded JSON file. If the page says the calendar isn't shared with the app, step 3 or 4 is wrong.
 
+## Timer-beskeder
+
+A timer in "Lav mad" also sends a push message to the phone when it ends, so it rings with the
+screen off or the app closed. The page saves the timer (`cook_timers`); `/api/timers/due` sends
+the ones that end within the next minute, each on its second.
+
+1. Make VAPID keys (`node -e "console.log(require('web-push').generateVAPIDKeys())"`) and set
+   `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and a long random `CRON_SECRET` in Vercel
+   (Production), then redeploy: the public key is built into the page.
+2. Vercel Hobby runs cron jobs at most once a day, so an outside scheduler calls the endpoint once
+   a minute, e.g. a free job on cron-job.org: `GET https://<app>/api/timers/due` with the header
+   `Authorization: Bearer <CRON_SECRET>`, every minute.
+3. On the phone, start a timer once and allow notifications.
+
 ## Deploying to Vercel
 
 1. Push the repository to GitHub and import it in Vercel.

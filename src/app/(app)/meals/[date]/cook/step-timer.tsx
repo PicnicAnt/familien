@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { cancelCookTimer, scheduleCookTimer } from "@/app/(app)/push-actions";
+import { ensurePush } from "@/lib/push-client";
 import { formatClock, formatDuration } from "@/lib/step-parts";
 import { strings } from "@/lib/strings";
 
@@ -38,10 +40,31 @@ function chime(audio: AudioContext) {
  * runs out it chimes (and vibrates) every two seconds until tapped, at most a minute. The time
  * left is worked out from the clock, so it stays right while the screen is busy elsewhere.
  */
-export function StepTimer({ seconds, label }: { seconds: number; label: string }) {
+export function StepTimer({ seconds, label, dish }: { seconds: number; label: string; dish: string }) {
   const [state, setState] = useState<State>({ kind: "idle" });
   const [now, setNow] = useState(0);
   const audio = useRef<AudioContext | null>(null);
+  // The server's copy of the running timer, which sends a push message when it ends: the page
+  // may be asleep by then (screen off, another app).
+  const pushed = useRef<Promise<string | null> | null>(null);
+  const android = useSyncExternalStore(noChange, isAndroid, () => false);
+
+  function unschedule() {
+    const id = pushed.current;
+    pushed.current = null;
+    void id?.then((value) => (value ? cancelCookTimer(value) : undefined)).catch(() => {});
+  }
+
+  function schedule(endsAt: number) {
+    unschedule();
+    pushed.current = ensurePush()
+      .then((ok) =>
+        ok
+          ? scheduleCookTimer({ endsAt, title: t.pushTitle, body: t.pushBody(label, dish), url: location.pathname })
+          : null,
+      )
+      .catch(() => null);
+  }
 
   // Tick while running; ring when done.
   useEffect(() => {
@@ -80,7 +103,9 @@ export function StepTimer({ seconds, label }: { seconds: number; label: string }
     void audio.current?.resume();
     const time = Date.now();
     setNow(time);
-    setState({ kind: "running", endsAt: time + left * 1000 });
+    const endsAt = time + left * 1000;
+    setState({ kind: "running", endsAt });
+    schedule(endsAt);
   }
 
   const left = state.kind === "running" ? (state.endsAt - now) / 1000 : state.kind === "paused" ? state.left : seconds;
@@ -88,9 +113,13 @@ export function StepTimer({ seconds, label }: { seconds: number; label: string }
   const progress = done ? 1 : Math.min(Math.max(1 - left / seconds, 0), 1);
 
   function tap() {
-    if (state.kind === "done") setState({ kind: "idle" });
-    else if (state.kind === "running") setState({ kind: "paused", left });
-    else start(left);
+    if (state.kind === "done") {
+      pushed.current = null;
+      setState({ kind: "idle" });
+    } else if (state.kind === "running") {
+      unschedule();
+      setState({ kind: "paused", left });
+    } else start(left);
   }
 
   const action =
@@ -117,14 +146,50 @@ export function StepTimer({ seconds, label }: { seconds: number; label: string }
       {state.kind !== "idle" && !done && (
         <button
           type="button"
-          onClick={() => setState({ kind: "idle" })}
+          onClick={() => {
+            unschedule();
+            setState({ kind: "idle" });
+          }}
           aria-label={t.timerReset(label)}
           className="flex size-11 items-center justify-center rounded-full text-stone-500 hover:bg-stone-100 hover:text-stone-900"
         >
           <ResetIcon />
         </button>
       )}
+      {android && state.kind === "idle" && (
+        // The phone's own Clock app, through an Android intent link. Chrome may refuse to open it.
+        <a
+          href={phoneTimerLink(seconds, `${dish}: ${label}`)}
+          aria-label={t.timerPhoneFor(label)}
+          className="flex min-h-11 flex-col items-center gap-0.5 rounded-lg px-1.5 py-1 text-center text-xs leading-tight font-medium text-stone-500 hover:bg-stone-100 hover:text-stone-900"
+        >
+          <PhoneIcon />
+          {t.timerPhone}
+        </a>
+      )}
     </div>
+  );
+}
+
+const noChange = () => () => {};
+const isAndroid = () => /Android/i.test(navigator.userAgent);
+
+/** An Android intent link that asks the Clock app to start a timer. */
+function phoneTimerLink(seconds: number, message: string): string {
+  return (
+    "intent:#Intent;action=android.intent.action.SET_TIMER;" +
+    `i.android.intent.extra.alarm.LENGTH=${Math.round(seconds)};` +
+    `S.android.intent.extra.alarm.MESSAGE=${encodeURIComponent(message)};` +
+    "B.android.intent.extra.alarm.SKIP_UI=false;end"
+  );
+}
+
+function PhoneIcon() {
+  return (
+    <svg aria-hidden viewBox="0 0 20 20" className="size-5 fill-none stroke-current stroke-[1.6]">
+      <rect x="6" y="2.5" width="8" height="15" rx="1.8" />
+      <path d="M9 15h2" strokeLinecap="round" />
+    </svg>
   );
 }
 

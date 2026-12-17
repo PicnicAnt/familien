@@ -93,6 +93,12 @@ function Line({ children }: { children: ReactNode }) {
 
 /** The other flows' icons: the menu's own where there is one. */
 const OTHER_ICONS: Record<string, ReactNode> = {
+  timer: (
+    <Line>
+      <circle cx="12" cy="14" r="7" />
+      <path d="M12 14v-3.5M10 3h4M19 7l-1.5 1.5" />
+    </Line>
+  ),
   tilbud: (
     <Line>
       <path d="M20 12l-8 8-9-9V3h8z" />

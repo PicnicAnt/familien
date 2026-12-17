@@ -303,6 +303,36 @@ export const recipes = pgTable(
   (table) => [index("recipes_dish_idx").on(table.dish)],
 );
 
+/** A phone or browser that accepts push messages, per user (Web Push subscription). */
+export const pushSubscriptions = pgTable("push_subscriptions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => allowedUsers.id, { onDelete: "cascade" }),
+  endpoint: text("endpoint").notNull().unique(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** A cooking timer running on someone's phone: a push message goes out when it ends. */
+export const cookTimers = pgTable(
+  "cook_timers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => allowedUsers.id, { onDelete: "cascade" }),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    /** Where the message leads back to, e.g. /meals/2026-12-21/cook. */
+    url: text("url").notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+  },
+  (table) => [index("cook_timers_ends_at_idx").on(table.endsAt)],
+);
+
 export type AllowedUser = typeof allowedUsers.$inferSelect;
 export type FamilyMember = typeof familyMembers.$inferSelect;
 export type TodoList = typeof todoLists.$inferSelect;

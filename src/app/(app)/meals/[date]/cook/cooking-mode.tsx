@@ -318,7 +318,7 @@ export function CookingMode({
                           </button>
                           {/* Outside the step's button: a timer for each time the step names. It
                               stays when the step is ticked off, so a running timer goes on. */}
-                          <StepTimers step={step} />
+                          <StepTimers step={step} dish={dish} />
                         </li>
                       );
                     })}
@@ -376,14 +376,14 @@ function StepText({ step }: { step: string }) {
   });
 }
 
-function StepTimers({ step }: { step: string }) {
+function StepTimers({ step, dish }: { step: string; dish: string }) {
   const times = stepParts(step).filter((part) => part.kind === "time");
   if (times.length === 0) return null;
   return (
     // In the step's card, on the right of its text.
     <div className="shrink-0 space-y-2 py-3 pr-2">
       {times.map((part, index) => (
-        <StepTimer key={index} seconds={part.seconds} label={part.text} />
+        <StepTimer key={index} seconds={part.seconds} label={part.text} dish={dish} />
       ))}
     </div>
   );
