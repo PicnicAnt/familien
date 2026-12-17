@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { RecipeVoice } from "@/app/(app)/recipes/[id]/recipe-voice";
 import { ServingsStepper, useServings } from "@/components/servings-stepper";
 import { formatWeekday } from "@/lib/dates";
-import { isOwnRecipe, type MealRecipe } from "@/lib/meal-types";
+import type { MealRecipe } from "@/lib/meal-types";
 import { parseServings, scaleAmount } from "@/lib/servings";
 import { stepParts } from "@/lib/step-parts";
 import { strings } from "@/lib/strings";
@@ -344,17 +344,6 @@ export function CookingMode({
                     {t.done}
                   </p>
                 )}
-                {!isOwnRecipe(recipe.url) && (
-                  <a
-                    href={recipe.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-8 inline-block text-lg text-stone-500 underline decoration-stone-400 underline-offset-4"
-                  >
-                    {t.source(siteName(recipe.url))}
-                    <span className="sr-only"> {strings.meals.opensInNewTab}</span>
-                  </a>
-                )}
               </section>
             )}
           </>
@@ -433,10 +422,3 @@ function CheckIcon() {
   );
 }
 
-function siteName(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return url;
-  }
-}

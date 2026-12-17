@@ -12,6 +12,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-17",
     items: [
+      "Madplan: opskriften åbner altid i appen; kilden (fx valdemarsro.dk) linkes kun nederst på opskriftens side, ikke i Lav mad. Knappen ved en valgt opskrift hedder nu “Vælg ny opskrift”. Dage, der linkede til en hjemmeside, er flyttet til gemte opskrifter.",
       "Madplan: knappen “Nyt forslag” (pilene) er fjernet. Ryd retten med krydset og tryk “Foreslå ret”, eller vælg “Automatisk” ved en opskrift.",
       "Madplan: uden opskrift er der i bunden “Find opskrift | Automatisk”: vælg selv blandt opskrifterne, eller lad Claude finde en til retten. Er der ingen ret endnu, står “Foreslå ret” også der.",
       "Madplan: beskrivelsen af retten vises igen, og når en opskrift er valgt, er ingredienserne foldet ud.",

@@ -117,16 +117,6 @@ async function RecipeContent({ params }: Pick<PageProps<"/recipes/[id]">, "param
               ))}
             </ol>
           )}
-          {recipe.recipe && !isOwnRecipe(recipe.recipe.url) && (
-            <a
-              href={recipe.recipe.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-block pt-1 text-sm text-lilac hover:underline"
-            >
-              {t.source(linkDomain(recipe.recipe.url))}
-            </a>
-          )}
         </section>
 
         <div className="flex items-center justify-between gap-2 border-t border-stone-200 pt-3">
@@ -142,6 +132,18 @@ async function RecipeContent({ params }: Pick<PageProps<"/recipes/[id]">, "param
           </Link>
           <DeleteRecipe id={recipe.id} dish={recipe.dish} />
         </div>
+
+        {/* The page it came from: linked only here. */}
+        {recipe.recipe && !isOwnRecipe(recipe.recipe.url) && (
+          <a
+            href={recipe.recipe.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="block text-sm text-stone-500 underline decoration-stone-300 underline-offset-2 hover:text-lilac"
+          >
+            {t.source(linkDomain(recipe.recipe.url))}
+          </a>
+        )}
       </article>
     </div>
   );

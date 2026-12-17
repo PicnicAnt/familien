@@ -565,7 +565,7 @@ function DayCard({
                   className="flex min-h-10 items-center gap-1.5 rounded-l-lg px-3 text-sm font-medium text-stone-700 hover:bg-stone-100"
                 >
                   <BookIcon />
-                  {strings.meals.chooseRecipe}
+                  {strings.meals.chooseNewRecipe}
                 </Link>
                 <span aria-hidden className="w-px bg-stone-300" />
                 <button
@@ -636,37 +636,30 @@ function DayCard({
 
 
 /**
- * The day's dish as the link to its recipe, in the dish field's size and place: a saved one
- * opens in the app, one from the web on its site.
+ * The day's dish as the link to its recipe in the app (its source is linked only from there),
+ * in the dish field's size and place.
  */
 function RecipeLink({ recipe, dish }: { recipe: MealRecipe; dish: string }) {
-  const className =
-    "flex min-w-0 items-start gap-2 rounded-2xl px-3 py-2 text-lg leading-snug font-semibold text-stone-900 hover:bg-stone-50/60 hover:text-lilac";
   const icon = (
     <svg aria-hidden viewBox="0 0 20 20" className="mt-1 size-5 shrink-0 fill-none stroke-current stroke-[1.6] opacity-80">
       <path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H16v12H5.5A1.5 1.5 0 0 0 4 16.5v-12ZM4 16.5A1.5 1.5 0 0 0 5.5 18H16" />
     </svg>
   );
-  if (isOwnRecipe(recipe.url)) {
+  const className = "flex min-w-0 items-start gap-2 rounded-2xl px-3 py-2 text-lg leading-snug font-semibold text-stone-900";
+  // Every recipe found is saved, so a web address here is only left from before: no link out.
+  if (!isOwnRecipe(recipe.url)) {
     return (
-      <Link href={recipe.url} title={recipe.title} className={className}>
+      <p className={className}>
         {icon}
         <span className="min-w-0">{dish}</span>
-      </Link>
+      </p>
     );
   }
   return (
-    <a
-      href={recipe.url}
-      target="_blank"
-      rel="noopener noreferrer"
-      title={recipe.title}
-      aria-label={`${dish}, ${siteName(recipe.url)} ${strings.meals.opensInNewTab}`}
-      className={className}
-    >
+    <Link href={recipe.url} title={recipe.title} className={`${className} hover:bg-stone-50/60 hover:text-lilac`}>
       {icon}
       <span className="min-w-0">{dish}</span>
-    </a>
+    </Link>
   );
 }
 
@@ -827,16 +820,6 @@ function IngredientList({
 }
 
 /** "valdemarsro.dk" for a recipe's address. */
-/** A recipe search under way, or how the last one ended. */
-type RecipeSearch = "searching" | "notFound" | "noOther";
-
-function siteName(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return url;
-  }
-}
 
 function CheckIcon() {
   return (
@@ -1058,3 +1041,6 @@ function HomePicker({
     </div>
   );
 }
+
+/** A recipe search under way, or how the last one ended. */
+type RecipeSearch = "searching" | "notFound" | "noOther";

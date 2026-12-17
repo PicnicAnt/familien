@@ -192,6 +192,7 @@ export const strings = {
     atDinner: "(under aftensmaden)",
     findRecipe: "Find opskrift",
     findNewRecipe: "Find ny opskrift",
+    chooseNewRecipe: "Vælg ny opskrift",
     automatic: "Automatisk",
     findRecipeAuto: "Lad Claude finde en opskrift til retten",
     findRecipeAgain: "Prøv igen",
