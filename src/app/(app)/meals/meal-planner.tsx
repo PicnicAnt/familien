@@ -284,7 +284,8 @@ export function MealPlanner({
         </p>
       )}
 
-      <ol className="space-y-3">
+      {/* One card with a line between the days, like Dokumentation. */}
+      <ol className="divide-y divide-stone-200 rounded-2xl bg-white shadow-sm ring-1 ring-stone-200">
         {days.map((day) => (
           <li key={day.date}>
             <DayCard
@@ -436,9 +437,7 @@ function DayCard({
     <section
       aria-labelledby={`${id}-title`}
       aria-busy={isBusy}
-      className={`space-y-3 rounded-2xl p-4 shadow-sm ring-1 ring-stone-200 ${
-        noCooking ? "bg-stone-50" : "bg-white"
-      }`}
+      className="space-y-3 px-4 py-3"
     >
       <div className="flex items-center justify-between gap-2">
         <h2 id={`${id}-title`} className="min-w-0 flex-1 font-semibold">
