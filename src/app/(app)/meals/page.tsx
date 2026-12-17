@@ -11,7 +11,6 @@ import MealsLoading from "./loading";
 import { requireUser } from "@/lib/session";
 import { getCalendarEvents } from "@/lib/calendar";
 import { eventsByDay } from "@/lib/day-events";
-import { getSavedDishes } from "@/lib/recipes";
 
 /** The frame shows at once (the skeleton); the content waits for the login check. */
 export default function MealsPage() {
@@ -25,11 +24,10 @@ export default function MealsPage() {
 async function MealsContent() {
   await requireUser();
   const today = await pageToday();
-  const [family, plan, calendar, savedRecipes] = await Promise.all([
+  const [family, plan, calendar] = await Promise.all([
     getFamilyMembers(),
     getCachedMealPlan(today, PLAN_DAYS),
     getCalendarEvents(),
-    getSavedDishes(),
   ]);
   // The calendar beside each day, to see who is home and how busy the day is. None if it can't be read.
   const events =
@@ -76,7 +74,6 @@ async function MealsContent() {
         initialDays={plan}
         events={events}
         family={family.map((member) => ({ id: member.id, name: member.name, color: member.color }))}
-        savedRecipes={savedRecipes}
       />
     </div>
   );

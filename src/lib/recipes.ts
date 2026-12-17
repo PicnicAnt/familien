@@ -1,5 +1,5 @@
 import "server-only";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { cacheTag } from "next/cache";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
@@ -7,7 +7,7 @@ import { recordAiUsage } from "@/lib/ai-usage";
 import { getClaude } from "@/lib/claude";
 import { TAGS } from "@/lib/cache-tags";
 import { db, schema } from "@/lib/db";
-import type { CookingTime, MealRecipe } from "@/lib/meal-types";
+import { isOwnRecipe, type CookingTime, type MealDayDto, type MealIngredient, type MealRecipe } from "@/lib/meal-types";
 
 const { recipes } = schema;
 
@@ -50,6 +50,48 @@ export async function getRecipes(): Promise<SavedRecipeDto[]> {
   cacheTag(TAGS.recipes);
   const rows = await db.select().from(recipes).orderBy(desc(recipes.createdAt));
   return rows.map(toDto);
+}
+
+/**
+ * The recipes the family has given stars: only those are used by Find opskrift and offered by
+ * Foreslå retter. Every recipe found is saved, so the rest are simply ones not tried or rated yet.
+ */
+export async function getRatedRecipes(): Promise<SavedRecipeDto[]> {
+  return (await getRecipes()).filter((recipe) => recipe.rating != null);
+}
+
+/**
+ * A day's recipe from the web, kept as a saved recipe: every one found is, so it opens in the
+ * app (with Lav mad) and can be rated. An unrated one found for the same dish before is updated;
+ * a rated or hand-made one is never overwritten. Returns its id.
+ */
+export async function keepDayAsRecipe(day: MealDayDto, ingredients: MealIngredient[]): Promise<string> {
+  const values = {
+    dish: day.dish.trim(),
+    description: day.description,
+    cookingTime: day.cookingTime === "none" ? ("normal" as const) : day.cookingTime,
+    ingredients: ingredients.map((item) => ({ name: item.name, amount: item.amount ?? null, emoji: item.emoji ?? null })),
+    recipeUrl: day.recipe?.url ?? null,
+    recipeTitle: day.recipe?.title ?? null,
+    recipeSteps: day.recipe?.steps ?? [],
+    recipeServings: day.recipe?.servings ?? null,
+  };
+  const saved = await getRecipes();
+  // The same page saved before (rated or not): that one is the day's recipe.
+  const same = day.recipe ? saved.find((recipe) => recipe.recipe?.url === day.recipe?.url) : undefined;
+  if (same) return same.id;
+  const earlier = saved.find(
+    (recipe) =>
+      dishKey(recipe.dish) === dishKey(day.dish) &&
+      recipe.rating == null &&
+      !(recipe.recipe && isOwnRecipe(recipe.recipe.url)),
+  );
+  if (earlier) {
+    await db.update(recipes).set(values).where(and(eq(recipes.id, earlier.id), isNull(recipes.rating)));
+    return earlier.id;
+  }
+  const [row] = await db.insert(recipes).values(values).returning({ id: recipes.id });
+  return row.id;
 }
 
 /** One saved recipe, or null. */
@@ -99,7 +141,7 @@ export function sameDish(a: string, b: string): boolean {
  * longer, or one word that the saved dish starts with. The best rated wins when several fit. Null when none does.
  */
 export async function findSavedRecipe(dish: string): Promise<SavedRecipeDto | null> {
-  const fits = (await getRecipes()).filter((recipe) => sameDish(dish, recipe.dish));
+  const fits = (await getRatedRecipes()).filter((recipe) => sameDish(dish, recipe.dish));
   fits.sort((a, b) => (b.rating ?? 3) - (a.rating ?? 3));
   return fits[0] ?? null;
 }
@@ -117,7 +159,7 @@ const PickSchema = z.object({
 export async function matchSavedRecipe(dish: string): Promise<SavedRecipeDto | null> {
   const byWords = await findSavedRecipe(dish);
   if (byWords) return byWords;
-  const saved = await getRecipes();
+  const saved = await getRatedRecipes();
   if (saved.length === 0 || !dish.trim()) return null;
   try {
     const model = "claude-haiku-5-5";
@@ -143,8 +185,3 @@ export async function matchSavedRecipe(dish: string): Promise<SavedRecipeDto | n
   }
 }
 
-/** Saved recipes by dishKey, so the meal plan can show which dishes are saved. */
-export async function getSavedDishes(): Promise<Record<string, string>> {
-  const all = await getRecipes();
-  return Object.fromEntries(all.map((recipe) => [dishKey(recipe.dish), recipe.id]));
-}

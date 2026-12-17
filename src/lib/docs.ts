@@ -47,13 +47,13 @@ export const AI_FLOWS: AiFlowDoc[] = [
     model: "Haiku 5.5",
     tools: "websøgning (højst 2 søgninger)",
     steps: [
-      "Først gemte opskrifter: har en gemt opskrift de samme ord (fx “spaghetti kødsovs” og “Spaghetti med kødsovs”), eller er retten ét ord, som en gemt opskrift starter med (“Flæskesteg”), bruges den. Det er gratis.",
+      "Først gemte opskrifter med stjerner (dem uden stjerner springes over): har en af dem de samme ord (fx “spaghetti kødsovs” og “Spaghetti med kødsovs”), eller er retten ét ord, som en gemt opskrift starter med (“Flæskesteg”), bruges den. Det er gratis.",
       "Ellers vurderer Haiku, om retten er en af de gemte under et andet navn (“spagetti bolognese”). Tilbehør gør ikke en ret til en anden. Det koster ca. 0,01 cent.",
       "Er der ingen gemt opskrift (eller du bad om en anden), søger Haiku på nettet efter opskriftssider. Kun adresser fra søgeresultaterne bruges.",
       "Serveren henter siden og læser opskriften selv fra sidens strukturerede data (JSON-LD eller microdata): titel, ingredienser, trin og antal personer. Det kræver ingen AI.",
       "Til sidst tilpasser Haiku opskriften: ingredienser knyttes til ugens tilbud, og retten får en kort beskrivelse, hvis den ikke har en.",
     ],
-    saved: "Opskriften (link, trin, ingredienser) på dagen. Med bogmærket kan den gemmes under Opskrifter.",
+    saved: "Opskriften (link, trin, ingredienser) gemmes altid under Opskrifter, og dagen linker til den.",
     code: "src/lib/recipe-finder.ts, src/lib/recipes.ts (matchSavedRecipe)",
   },
   {

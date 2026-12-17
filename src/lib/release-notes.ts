@@ -12,6 +12,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-17",
     items: [
+      "Opskrifter: alle opskrifter, der findes til madplanen, gemmes nu selv under Opskrifter, og dagen linker til dem (så Lav mad altid kan åbnes). “Gem opskrift”-bogmærket er væk. Find opskrift og Foreslå retter bruger kun opskrifter med stjerner.",
       "Madplan: hver dag er enklere. Rettens navn fylder hele bredden, med linket til opskriften (og “Vælg ny”) under. Beskrivelsen, opskriftens trin og Lav mad vises ikke længere på madplanen; de findes på opskriften. Ingredienserne foldes ud med et tryk.",
       "Madplan: ved retten står opskriften (et link til den) med “Vælg ny” under. Uden opskrift står “Find opskrift”. Begge åbner Opskrifter, hvor du kan vælge en gemt opskrift eller lade Claude finde en på nettet.",
       "Madplan: “Vælg opskrift” til højre for rettens navn åbner Opskrifter, hvor “Vælg” sætter opskriften på dagen og går tilbage til madplanen. Rettens navn har et lille kryds til at rydde dagen (den spørger kun først, hvis der er fundet en opskrift). Menuen med hvem der spiser med åbner opad, når der ikke er plads nedenunder.",

@@ -10,11 +10,11 @@ import { suggestDinners, type Person } from "@/lib/meal-planner";
 import { findRecipe } from "@/lib/recipe-finder";
 import { getItemInfo } from "@/lib/categorize";
 import { categoryKey } from "@/lib/grocery-sections";
-import { COOKING_TIMES, PLAN_DAYS, type MealDayDto, type MealIngredient } from "@/lib/meal-types";
+import { COOKING_TIMES, PLAN_DAYS, isOwnRecipe, type MealDayDto, type MealIngredient } from "@/lib/meal-types";
 import { getMealDay, getMealPlan, getRecentDishes, toDto } from "@/lib/meals";
 import { getOffers, refreshOffers } from "@/lib/offers";
 import { getDinnerOffers } from "@/lib/dinner-offers";
-import { getRecipe, getRecipes, matchSavedRecipe, sameDish } from "@/lib/recipes";
+import { getRatedRecipes, getRecipe, keepDayAsRecipe, matchSavedRecipe, sameDish } from "@/lib/recipes";
 import { requireUser } from "@/lib/session";
 import { CookingChangeSchema, servingsText, type CookingChange } from "@/lib/recipe-draft";
 import { aiToken, wasCancelled } from "@/lib/ai-work";
@@ -55,13 +55,25 @@ async function withEmojis(ingredients: MealIngredient[]): Promise<MealIngredient
   }
 }
 
-async function writeDay(day: MealDayDto): Promise<MealDayDto> {
+async function writeDay(input: MealDayDto): Promise<MealDayDto> {
+  const ingredients = await withEmojis(input.ingredients);
+  let day = input;
+  // A recipe from the web is always saved, and the day then links to it in the app.
+  if (day.dish.trim() && day.recipe && !isOwnRecipe(day.recipe.url)) {
+    try {
+      const id = await keepDayAsRecipe(day, ingredients);
+      day = { ...day, recipe: { ...day.recipe, url: `/recipes/${id}` } };
+      changed("recipes");
+    } catch (error) {
+      console.error("Keeping the recipe failed:", error);
+    }
+  }
   const values = {
     dish: day.dish,
     description: day.description,
     cookingTime: day.cookingTime,
     absentMemberIds: day.absentMemberIds,
-    ingredients: await withEmojis(day.ingredients),
+    ingredients,
     recipeUrl: day.recipe?.url ?? null,
     recipeTitle: day.recipe?.title ?? null,
     recipeSteps: day.recipe?.steps ?? [],
@@ -158,7 +170,7 @@ export async function suggestMeals(dates: string[], token?: string): Promise<Sug
       db.select().from(familyMembers).orderBy(asc(familyMembers.sortOrder)),
       getOffers().then(getDinnerOffers),
       getRecentDishes(today),
-      getRecipes(),
+      getRatedRecipes(),
     ]);
     const people = toPeople(members);
     const otherDishes = [
@@ -216,7 +228,9 @@ export async function findMealRecipe(date: string, another = false, token?: stri
     if (!day.dish.trim()) return { ok: true, days: [day] };
     await refreshOffers();
     // "Another" asks for a different recipe than the one shown.
-    const exclude = another && day.recipe ? [day.recipe.url] : [];
+    // A day's recipe links to its saved copy: the page it came from is what is excluded.
+    const source = day.recipe && isOwnRecipe(day.recipe.url) ? (await getRecipe(day.recipe.url.split("/").pop() ?? ""))?.recipe?.url : day.recipe?.url;
+    const exclude = another && source && !isOwnRecipe(source) ? [source] : [];
     // A recipe the family saved for this dish is used as it is, without searching the web.
     const known = another ? null : await matchSavedRecipe(day.dish);
     const found = await findRecipe(day, await getDinnerOffers(await getOffers()), exclude, known);
@@ -265,7 +279,13 @@ export async function chooseSavedRecipe(date: string, recipeId: string): Promise
             day.ingredients,
             recipe.ingredients.map((item) => ({ ...item, offer: null, onList: false })),
           ),
-          recipe: recipe.recipe ?? { url: `/recipes/${recipe.id}`, title: recipe.dish, steps: [], servings: null },
+          // Linked to the saved recipe itself, so it is not saved again.
+          recipe: {
+            url: `/recipes/${recipe.id}`,
+            title: recipe.recipe?.title ?? recipe.dish,
+            steps: recipe.recipe?.steps ?? [],
+            servings: recipe.recipe?.servings ?? null,
+          },
         }),
       ],
     };

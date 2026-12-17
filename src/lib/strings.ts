@@ -242,8 +242,8 @@ export const strings = {
   recipes: {
     title: "Opskrifter",
     link: "Opskrifter",
-    intro: "Retter fra madplanen, som I har gemt, og jeres egne. Gem en ret fra madplanen med bogmærket på dagen.",
-    empty: "Ingen opskrifter endnu. Skriv en med “Ny opskrift”, eller tryk på bogmærket ved en ret i madplanen.",
+    intro: "Alle opskrifter fundet til madplanen, og jeres egne. Giv dem stjerner: kun opskrifter med stjerner bruges, når Claude finder opskrifter og foreslår retter.",
+    empty: "Ingen opskrifter endnu. Skriv en med “Ny opskrift”, eller find en til en ret i madplanen.",
     toMealPlan: "Til madplanen",
     back: "Opskrifter",
     save: "Gem opskrift",

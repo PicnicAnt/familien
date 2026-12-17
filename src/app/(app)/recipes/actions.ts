@@ -6,53 +6,12 @@ import { changed } from "@/lib/cache-tags";
 import { getItemInfo } from "@/lib/categorize";
 import { categoryKey } from "@/lib/grocery-sections";
 import { db, schema } from "@/lib/db";
-import { getMealDay } from "@/lib/meals";
 import { CookingChangeSchema, RecipeDraftSchema, servingsText, type CookingChange, type RecipeDraft } from "@/lib/recipe-draft";
 import { reviseRecipe } from "@/lib/recipe-voice";
-import { dishKey, getRecipes } from "@/lib/recipes";
 import { requireUser } from "@/lib/session";
 
 const { recipes } = schema;
 
-/**
- * "Gem opskrift": keeps a day's dish from the meal plan as a recipe, with its ingredients and
- * the recipe found for it. A dish saved before is updated instead. Returns the recipe's id.
- */
-export async function saveRecipeFromDay(date: string): Promise<{ id: string } | { error: true }> {
-  try {
-    await requireUser();
-    const day = await getMealDay(z.string().regex(/^\d{4}-\d{2}-\d{2}$/).parse(date));
-    if (!day.dish.trim()) return { error: true };
-    const values = {
-      dish: day.dish.trim(),
-      description: day.description,
-      cookingTime: day.cookingTime === "none" ? "normal" : day.cookingTime,
-      ingredients: day.ingredients.map((item) => ({
-        name: item.name,
-        amount: item.amount ?? null,
-        emoji: item.emoji ?? null,
-      })),
-      recipeUrl: day.recipe?.url ?? null,
-      recipeTitle: day.recipe?.title ?? null,
-      recipeSteps: day.recipe?.steps ?? [],
-      recipeServings: day.recipe?.servings ?? null,
-    };
-    const existing = (await getRecipes()).find((recipe) => dishKey(recipe.dish) === dishKey(day.dish));
-    let id: string;
-    if (existing) {
-      await db.update(recipes).set(values).where(eq(recipes.id, existing.id));
-      id = existing.id;
-    } else {
-      const [row] = await db.insert(recipes).values(values).returning({ id: recipes.id });
-      id = row.id;
-    }
-    changed("recipes");
-    return { id };
-  } catch (error) {
-    console.error("Saving the recipe failed:", error);
-    return { error: true };
-  }
-}
 
 /** Gives a saved recipe 1-5 stars, or takes them away (null). */
 export async function rateRecipe(id: string, rating: number | null): Promise<void> {
