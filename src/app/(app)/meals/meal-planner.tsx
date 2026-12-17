@@ -517,17 +517,7 @@ function DayCard({
                     <BookIcon ai />
                     {strings.meals.findingRecipeShort}
                   </button>
-                ) : day.recipe ? (
-                  // A way to choose another recipe (the dish above is the link to this one).
-                  <>
-                    <Link
-                      href={`/recipes?til=${day.date}`}
-                      className="py-1 text-xs text-stone-500 underline decoration-stone-300 underline-offset-2 hover:text-stone-800"
-                    >
-                      {strings.meals.chooseNewRecipe}
-                    </Link>
-                  </>
-                ) : (
+                ) : day.recipe ? null : (
                   <Link
                     href={`/recipes?til=${day.date}`}
                     className="flex min-h-9 items-center gap-1.5 rounded-full bg-night/60 px-3 text-xs font-medium text-stone-800 hover:bg-stone-100"
@@ -579,7 +569,33 @@ function DayCard({
               </div>
             )}
 
-            {day.dish && (
+            {/* A recipe chosen: choose another yourself, or let Claude suggest a new dish. */}
+            {day.dish && day.recipe && (
+              <div className="flex items-stretch rounded-lg ring-1 ring-stone-300">
+                <Link
+                  href={`/recipes?til=${day.date}`}
+                  className="flex min-h-10 items-center gap-1.5 rounded-l-lg px-3 text-sm font-medium text-stone-700 hover:bg-stone-100"
+                >
+                  <BookIcon />
+                  {strings.meals.chooseRecipe}
+                </Link>
+                <span aria-hidden className="w-px bg-stone-300" />
+                <button
+                  type="button"
+                  onClick={isSuggesting ? onStopSuggest : onSuggest}
+                  disabled={(anyBusy && !isSuggesting) || homeCount === 0}
+                  aria-label={isSuggesting ? `${strings.meals.newSuggestion}, ${strings.ai.stopHint}` : strings.meals.newSuggestion}
+                  title={strings.meals.newSuggestion}
+                  className={`relative flex min-h-10 items-center gap-1.5 rounded-r-lg px-3 text-sm font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50 ${
+                    isSuggesting ? "ai-busy" : ""
+                  }`}
+                >
+                  <SparkleIcon />
+                  {strings.meals.automatic}
+                </button>
+              </div>
+            )}
+            {day.dish && !day.recipe && (
               <button
                 type="button"
                 onClick={isSuggesting ? onStopSuggest : onSuggest}
