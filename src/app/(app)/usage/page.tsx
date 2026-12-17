@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Bone, PageSkeleton } from "@/components/skeleton";
@@ -6,6 +7,7 @@ import { requireUser } from "@/lib/session";
 import { strings } from "@/lib/strings";
 import { forecastMonth, runsOutOn } from "@/lib/usage-forecast";
 import { saveAiBalance } from "./actions";
+import { SubpageHeader } from "../settings/subpage-header";
 import { UsagePeriod } from "./usage-period";
 
 const usd = new Intl.NumberFormat("da-DK", {
@@ -72,10 +74,7 @@ async function UsageContent() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{strings.usage.title}</h1>
-        <p className="text-sm text-stone-800">{strings.usage.intro}</p>
-      </div>
+      <SubpageHeader title={strings.usage.title} intro={strings.usage.intro} />
 
       {/* What is left: the one hero figure on the page. */}
       <section
@@ -190,7 +189,9 @@ async function UsageContent() {
                 return (
                   <tr key={row.feature} className="border-t border-stone-200">
                     <td className="py-2.5 pr-2">
-                      <span className="block">{row.label}</span>
+                      <Link href={`/settings/docs#${row.feature}`} className="block underline decoration-stone-400 underline-offset-2 hover:text-stone-900">
+                        {row.label}
+                      </Link>
                       <span
                         className="mt-1.5 block h-1 rounded-full bg-[#2a3a62]"
                         role="img"

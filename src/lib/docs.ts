@@ -1,0 +1,219 @@
+import type { AiFeature } from "@/lib/ai-usage";
+
+/**
+ * The documentation page's content: how the app's main flows work, above all the ones that ask
+ * Claude. Each AI feature has the key it is logged under in ai_usage, so Forbrug can link to
+ * it (/settings/docs#find-shop). Keep it in step with the code when a flow changes.
+ */
+export type AiFlowDoc = {
+  feature: AiFeature;
+  title: string;
+  /** Where it is in the app. */
+  where: string;
+  trigger: string;
+  model: string;
+  tools?: string;
+  steps: string[];
+  saved?: string;
+  /** Code that does the work, for whoever reads the source. */
+  code: string;
+  notInUse?: boolean;
+};
+
+export type FlowDoc = { id: string; title: string; text: string[]; code?: string };
+
+export const AI_FLOWS: AiFlowDoc[] = [
+  {
+    feature: "suggest-meals",
+    title: "Foreslå retter",
+    where: "Madplan",
+    trigger: "du trykker “Foreslå retter” for ugen eller “Nyt forslag” på en dag.",
+    model: "Sonnet 5.5",
+    steps: [
+      "Serveren samler ugens tilbud, der kan bruges til aftensmad (se “Tilbud til aftensmad”), familiens madpræferencer, hvem der er hjemme hver dag, og hvor lang tid der er til at lave mad.",
+      "Gemte opskrifter med 3 stjerner eller flere (eller ingen) må gerne foreslås, helst dem med flest stjerner. Opskrifter med 1–2 stjerner må ikke.",
+      "Retter, I har fået eller har planlagt de sidste 14 dage, må ikke foreslås. Gemte opskrifter fra de dage tages ud på forhånd.",
+      "Claude svarer med ret, kort beskrivelse og ingredienser knyttet til tilbuddene.",
+      "Gentager et forslag alligevel en ret fra de 14 dage (også skrevet lidt anderledes), spørges Claude én gang til om netop de dage.",
+    ],
+    saved: "Retterne og ingredienserne på madplanen.",
+    code: "src/lib/meal-planner.ts, src/app/(app)/meals/actions.ts",
+  },
+  {
+    feature: "find-recipe",
+    title: "Find opskrift",
+    where: "Madplan, ved retten",
+    trigger: "du trykker “Find opskrift” eller “Find en anden opskrift”.",
+    model: "Haiku 5.5",
+    tools: "websøgning (højst 2 søgninger)",
+    steps: [
+      "Først gemte opskrifter: har en gemt opskrift de samme ord (fx “spaghetti kødsovs” og “Spaghetti med kødsovs”), eller er retten ét ord, som en gemt opskrift starter med (“Flæskesteg”), bruges den. Det er gratis.",
+      "Ellers vurderer Haiku, om retten er en af de gemte under et andet navn (“spagetti bolognese”). Tilbehør gør ikke en ret til en anden. Det koster ca. 0,01 cent.",
+      "Er der ingen gemt opskrift (eller du bad om en anden), søger Haiku på nettet efter opskriftssider. Kun adresser fra søgeresultaterne bruges.",
+      "Serveren henter siden og læser opskriften selv fra sidens strukturerede data (JSON-LD eller microdata): titel, ingredienser, trin og antal personer. Det kræver ingen AI.",
+      "Til sidst tilpasser Haiku opskriften: ingredienser knyttes til ugens tilbud, og retten får en kort beskrivelse, hvis den ikke har en.",
+    ],
+    saved: "Opskriften (link, trin, ingredienser) på dagen. Med bogmærket kan den gemmes under Opskrifter.",
+    code: "src/lib/recipe-finder.ts, src/lib/recipes.ts (matchSavedRecipe)",
+  },
+  {
+    feature: "dinner-offers",
+    title: "Tilbud til aftensmad (sortering)",
+    where: "bag Foreslå retter og Find opskrift",
+    trigger: "nye tilbud skal bruges til madplanen første gang.",
+    model: "Haiku 5.5",
+    steps: [
+      "Hvert nyt tilbud sorteres én gang: kan det bruges til aftensmad eller ej? Ca. 1.000 tilbud bliver til ca. 430.",
+      "Svaret gemmes på tilbuddet, så det aldrig spørges om igen. Fejler det, bruges alle tilbud.",
+      "Det gør promptene til madplanen meget kortere og derfor billigere.",
+    ],
+    saved: "Et ja/nej på hvert tilbud.",
+    code: "src/lib/dinner-offers.ts",
+  },
+  {
+    feature: "find-shop",
+    title: "Find side",
+    where: "Ønskeseddel, knappen til venstre for ønsket",
+    trigger: "du trykker på knappen.",
+    model: "Haiku 5.5",
+    tools: "websøgning og hentning af sider (højst 6 af hver)",
+    steps: [
+      "Haiku søger ønsket på PriceRunner og læser produktsiden.",
+      "Er der ét tydeligt produkt, vælges den billigste butik med mindst 3,5 stjerner. Scoren tages fra en Trustpilot-score, vi allerede kender, ellers fra PriceRunners egen butiksscore, ellers fra Trustpilot.",
+      "Serveren tjekker svaret i stedet for at stole på det: produktsiden er faktisk hentet, butikkens adresse kom fra søgningen, siden findes stadig (ingen 404 eller omstilling til forsiden), scoren står ved butikkens navn, og prisen står på siden.",
+      "Holder det ikke, linkes til produktets side på PriceRunner. Er ønsket for uklart til ét produkt, linkes til PriceRunners søgning, og du får besked om at skrive ønsket mere præcist.",
+      "Systemteksten genbruges fra cache (prompt caching), så den kun betales fuldt én gang ad gangen.",
+    ],
+    saved: "Link, pris og Trustpilot-score på ønsket. Alle Trustpilot-scorer, der blev læst, gemmes til næste gang.",
+    code: "src/lib/wish-shop-finder.ts",
+  },
+  {
+    feature: "link-price",
+    title: "Pris på link",
+    where: "Ønskeseddel",
+    trigger: "du selv indtaster eller retter et link, eller skriver et ønske med link (“Lego https://…”).",
+    model: "Haiku 5.5",
+    tools: "hentning af siden, kun når serveren ikke selv kan",
+    steps: [
+      "Butikkens Trustpilot-score vises med det samme, hvis vi kender den. Det kræver ingen AI.",
+      "Serveren henter siden og læser prisen fra sidens strukturerede data. Det er gratis og virker hos mange butikker.",
+      "Ellers læser Haiku prisen i sidens tekst. Kan serveren slet ikke hente siden, henter Haiku den selv.",
+      "En pris fra Claude bruges kun, hvis den faktisk står på siden.",
+    ],
+    saved: "Prisen på ønsket.",
+    code: "src/lib/page-price.ts, src/app/(app)/lists/actions.ts (setItemLink, lookUpLinkPrice)",
+  },
+  {
+    feature: "scan-wishes",
+    title: "Scan",
+    where: "Ønskeseddel",
+    trigger: "du tager eller vælger et billede af en ønskeseddel.",
+    model: "Opus 5.5",
+    steps: [
+      "Billedet sendes til Claude, som først vurderer, om det overhovedet viser en ønskeseddel.",
+      "Ønskerne læses af med rettet stavning, og en webadresse skrevet ved et ønske bliver dets link. Højst 50 ønsker.",
+      "Ønskerne tilføjes listen.",
+    ],
+    saved: "Ønskerne. Billedet gemmes ikke.",
+    code: "src/lib/wish-photo-reader.ts",
+  },
+  {
+    feature: "sort-items",
+    title: "Sortér efter butik og emojis",
+    where: "Indkøbslister",
+    trigger: "du trykker “Sortér | Efter butik”.",
+    model: "Haiku 5.5",
+    steps: [
+      "Hver vare får en afdeling i butikken og en emoji.",
+      "Kun varer, appen ikke har set før, sendes til Claude. Resten kendes fra databasen.",
+      "Varerne sorteres i butikkens rækkefølge, og nye varer med samme navn får emojien med det samme.",
+    ],
+    saved: "Afdeling og emoji pr. varenavn, til alle lister.",
+    code: "src/lib/categorize.ts",
+  },
+  {
+    feature: "offer-matching",
+    title: "Tilbud til listen",
+    where: "Indkøbslister",
+    trigger: "du trykker “Vis tilbud”.",
+    model: "Haiku 5.5",
+    steps: [
+      "Hver vare på listen sammenlignes med tilbud, der gælder i dag.",
+      "Kun nye varenavne sendes til Claude. Svarene gemmes pr. varenavn.",
+      "Appen foreslår butikken med den største anslåede besparelse (på en lang liste evt. to butikker), og du kan vælge en anden i menuen.",
+    ],
+    saved: "Hvilke tilbud der passer til hvert varenavn.",
+    code: "src/lib/offer-matching.ts, src/lib/store-recommendation.ts",
+  },
+  {
+    feature: "offer-prices",
+    title: "Normalpriser på tilbud",
+    where: "Tilbud",
+    trigger: "du åbner Tilbud, og der er tilbud uden normalpris.",
+    model: "Haiku 5.5",
+    steps: [
+      "Tilbud, hvor butikken selv oplyser normalprisen, bruger den. Det kræver ingen AI.",
+      "Resten får en anslået normalpris fra Claude, 100 tilbud ad gangen. Kun én kørsel ad gangen.",
+      "Et skøn over 4 gange tilbudsprisen kasseres, fordi det oftest skyldes en forkert pakningsstørrelse.",
+      "Anslåede besparelser står med regnbuetekst: “spar ca. x kr.”.",
+    ],
+    saved: "Den anslåede normalpris på tilbuddet.",
+    code: "src/lib/offer-prices.ts",
+  },
+  {
+    feature: "find-ingredients",
+    title: "Find ingredienser",
+    where: "Madplan (tidligere)",
+    trigger: "bruges ikke længere. Find opskrift henter ingredienserne fra opskriften i stedet.",
+    model: "Sonnet 5.5",
+    steps: ["Fandt ingredienser til en ret, I selv havde skrevet, knyttet til ugens tilbud."],
+    code: "src/lib/meal-planner.ts (findIngredients)",
+    notInUse: true,
+  },
+];
+
+export const OTHER_FLOWS: FlowDoc[] = [
+  {
+    id: "tilbud",
+    title: "Tilbud",
+    text: [
+      "Ugens tilbud hentes fra Tjek, som står bag eTilbudsavis. Det er et uofficielt API, så fejler det, bruges de sidste tilbud, vi har.",
+      "Tilbuddene hentes igen, når de er over 12 timer gamle. Efter en fejl ventes en halv time.",
+    ],
+    code: "src/lib/offers.ts",
+  },
+  {
+    id: "lister",
+    title: "Lister og deling",
+    text: [
+      "Indkøbslister, huskelister og ønskesedler. En vare, der skrives igen, genbruges i stedet for at blive lagt ind to gange.",
+      "“Mangler vi?” foreslår varer ud fra, hvor ofte og hvornår I plejer at købe dem.",
+      "En liste kan deles med et link, som andre kan se uden at logge ind. På en delt ønskeseddel kan de reservere ønsker.",
+    ],
+    code: "src/lib/list-mutations.ts, src/lib/restock.ts, src/lib/shared-lists.ts",
+  },
+  {
+    id: "kalender",
+    title: "Kalender",
+    text: ["Familiens fælles Google-kalender vises i appen, og dagens aftaler står også på madplanen."],
+    code: "src/lib/calendar.ts",
+  },
+  {
+    id: "himmel",
+    title: "Himmel og vejr",
+    text: [
+      "Himlen følger tiden på dagen og vejret i Aabybro fra Open-Meteo, med en svag farve efter temperaturen.",
+      "Tryk på vejret for at prøve andre tider og andet vejr.",
+    ],
+    code: "src/components/sky.tsx, src/lib/sky.ts",
+  },
+  {
+    id: "forbrug",
+    title: "Forbrug",
+    text: [
+      "Hvert kald til Claude logges med funktion, model og tokens, og prisen regnes ud fra listepriserne. Fejlede kald er ikke med.",
+      "Anthropic giver ikke saldoen til appen, så den indtastes fra Anthropic Console. Derefter regnes det brugte fra.",
+    ],
+    code: "src/lib/ai-usage.ts",
+  },
+];

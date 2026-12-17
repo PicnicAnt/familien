@@ -1,0 +1,73 @@
+/**
+ * What is new in the app, newest first: one entry per day, written for the family (the git
+ * history has every detail). Add new changes to the top.
+ */
+export type ReleaseNote = {
+  /** "2026-12-17" */
+  date: string;
+  items: string[];
+};
+
+export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    date: "2026-12-17",
+    items: [
+      "Indstillinger i toppen samler Forbrug, Release notes og Dokumentation.",
+      "Forbrug: træk hen over grafen for at se, hvad en periode kostede i alt, pr. dag og pr. funktion.",
+      "Himlen får en svag farve efter temperaturen: varmere over 0 grader, koldere under.",
+      "Delte ønskesedler viser ikke længere cirkler foran ønskerne.",
+    ],
+  },
+  {
+    date: "2026-12-16",
+    items: [
+      "Ny side: Opskrifter. Gem en ret fra madplanen med bogmærket, læs ingredienser og fremgangsmåde, giv 1–5 stjerner og brug “Lav mad”.",
+      "Find opskrift bruger en gemt opskrift, når retten er den samme, også under et andet navn (“Flæskesteg” finder “Flæskesteg med brunede kartofler…”). En ret uden beskrivelse får en fra opskriften.",
+      "Foreslå retter foretrækker opskrifter med mange stjerner, springer dem med 1–2 stjerner over og foreslår ikke retter fra de sidste to uger.",
+      "Find opskrift og Foreslå retter er blevet meget billigere: fra ca. 45 og 31 cent til ca. 1,5 og 5 cent.",
+      "Madplan: “Lav mad” viser trin for trin i stor skrift. Feltet “Opskrift” vises kun, når opskriften har trin.",
+      "Ønskeseddel er en ny listetype: del den med et link (“Del”), og andre kan reservere ønsker uden at I ser hvem, før I trykker “Reservationer”.",
+      "Ønskeseddel: “Find side” finder den billigste butik på PriceRunner med mindst 3,5 stjerner på Trustpilot, og tjekker at siden findes. Er ønsket for uklart, linker den til PriceRunners søgning og siger det.",
+      "Ønskeseddel: “Scan” læser en ønskeseddel fra et billede.",
+      "Ønskeseddel: et link, du selv indtaster, får butikkens kendte Trustpilot-score og prisen fra siden.",
+      "Ønskeseddel: knapperne står på én linje og fylder bredden på telefonen.",
+      "Indkøb: afkrydsede varer står efter, hvor ofte de købes.",
+      "Lister: en “Lister”-knap først i rækken, “Sortér” med håndtag, og “Efter butik” på indkøbslister.",
+      "Ny side: Claude-forbrug med pris pr. funktion, månedsgraf med prognose og hvad der er tilbage af saldoen.",
+      "Familien går på en stribe græs nederst på hver side, med vejret på engen. Familiesiden styrer, hvad de laver, og hvordan de ser ud.",
+      "AI-knapper har regnbue-ikon og en roterende regnbuekant, mens de arbejder. Et tryk stopper dem.",
+      "Tryk på vejret for at prøve himlen på andre tider og i andet vejr.",
+      "Bedre kontrast på dagshimlen: knapper direkte på himlen er mørkt glas.",
+    ],
+  },
+  {
+    date: "2026-12-15",
+    items: ["En animeret nattehimmel efter kl. 22, og en lysere dagshimmel."],
+  },
+  {
+    date: "2026-12-14",
+    items: [
+      "Kalender: familiens fælles Google-kalender, og dagens aftaler på madplanen.",
+      "Nattehimmel: et mørkt tema med en himmel, der følger tiden og vejret.",
+      "Appen kan installeres på telefonen, og Indkøb er i menuen.",
+      "“Mangler vi?” foreslår det, I plejer at købe på denne tid.",
+      "Afkrydsede varer viser, hvor mange dage de er købt.",
+      "Lister kan vises i menuen med eget ikon, og redigeres under “Rediger”.",
+      "Madplan: hvem er hjemme, tilberedningstid, ingredienser som liste med emojis, og opskriften kan læses i appen.",
+      "Tilbud: alle butikker i Aabybro, filtrér på dato og avis, se rabatter og sortér efter “Ofte købt”. Hver butik har sit eget ikon.",
+      "Indkøb: “Vis tilbud” foreslår den butik, hvor I sparer mest.",
+      "Siderne åbner med det samme og henter nyt i baggrunden.",
+    ],
+  },
+  {
+    date: "2026-12-13",
+    items: [
+      "Familien er født: Google-login, indkøbslister og huskelister.",
+      "“Sortér efter butik” sætter varerne i butikkens rækkefølge og giver dem emojis.",
+      "Forslag fra tidligere varer, mens du skriver.",
+      "Tilbud: ugens tilbud fra Rema 1000, Netto, 365discount og Meny.",
+      "Familiemedlemmer med madpræferencer.",
+      "Madplan: forslag til aftensmad ud fra tilbud og præferencer, med opskrift og ingredienser.",
+    ],
+  },
+];
