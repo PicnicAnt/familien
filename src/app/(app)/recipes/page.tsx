@@ -46,7 +46,7 @@ async function RecipesContent({ searchParams }: Pick<PageProps<"/recipes">, "sea
       </div>
 
       {pickFor && (
-        <div className="space-y-3 rounded-xl bg-lilac/15 px-4 py-3 text-sm text-stone-800 ring-1 ring-lilac/40">
+        <div className="space-y-3 rounded-2xl bg-white p-4 text-sm text-stone-800 shadow-sm ring-1 ring-lilac/50">
           <p className="first-letter:uppercase">{t.pickFor(formatWeekday(pickFor))}</p>
           {/* A dish on the day: or search the web for a recipe for it. */}
           {day?.dish && <FindOnWeb date={pickFor} dish={day.dish} another={!!day.recipe} />}
