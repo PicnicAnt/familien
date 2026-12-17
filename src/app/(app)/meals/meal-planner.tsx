@@ -471,6 +471,26 @@ function DayCard({
           <div className="-mx-3">
             <div className="flex items-start gap-2 pr-3">
               <div className="min-w-0 flex-1">
+                {day.recipe ? (
+                  // A recipe found: the dish is its link, as large as the field it replaces.
+                  <div className="flex items-start">
+                    <RecipeLink recipe={day.recipe} dish={day.dish} />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (window.confirm(strings.meals.confirmClear(day.dish))) onClear();
+                      }}
+                      disabled={isBusy}
+                      aria-label={strings.meals.clear}
+                      title={strings.meals.clear}
+                      className="mt-1 ml-auto flex size-9 shrink-0 items-center justify-center rounded-full text-stone-500 hover:bg-stone-100 hover:text-stone-800 disabled:opacity-50"
+                    >
+                      <svg aria-hidden viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-2">
+                        <path d="M6 6l8 8M14 6l-8 8" strokeLinecap="round" />
+                      </svg>
+                    </button>
+                  </div>
+                ) : (
                 <DishInput
                   key={day.dish}
                   value={day.dish}
@@ -482,6 +502,7 @@ function DayCard({
                     if (!day.recipe || window.confirm(strings.meals.confirmClear(day.dish))) onClear();
                   }}
                 />
+                )}
               </div>
             </div>
               {/* Under the dish: its recipe, or to the recipes, where "Vælg" puts a saved one on this day, or Find opskrift searches the web. */}
@@ -497,12 +518,11 @@ function DayCard({
                     {strings.meals.findingRecipeShort}
                   </button>
                 ) : day.recipe ? (
-                  // The recipe itself, and beside it a way to choose another.
+                  // A way to choose another recipe (the dish above is the link to this one).
                   <>
-                    <RecipeLink recipe={day.recipe} />
                     <Link
                       href={`/recipes?til=${day.date}`}
-                      className="px-3 py-1 text-xs text-stone-500 underline decoration-stone-300 underline-offset-2 hover:text-stone-800"
+                      className="py-1 text-xs text-stone-500 underline decoration-stone-300 underline-offset-2 hover:text-stone-800"
                     >
                       {strings.meals.chooseNewRecipe}
                     </Link>
@@ -597,30 +617,37 @@ function DayCard({
 
 
 
-/** The day's recipe: a saved one opens in the app, one from the web on its site. */
-function RecipeLink({ recipe }: { recipe: MealRecipe }) {
+/**
+ * The day's dish as the link to its recipe, in the dish field's size and place: a saved one
+ * opens in the app, one from the web on its site.
+ */
+function RecipeLink({ recipe, dish }: { recipe: MealRecipe; dish: string }) {
   const className =
-    "flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-night/60 px-3 text-xs font-medium text-stone-800 hover:bg-stone-100";
+    "flex min-w-0 items-start gap-2 rounded-2xl px-3 py-2 text-lg leading-snug font-semibold text-stone-900 hover:bg-stone-50/60 hover:text-lilac";
+  const icon = (
+    <svg aria-hidden viewBox="0 0 20 20" className="mt-1 size-5 shrink-0 fill-none stroke-current stroke-[1.6] opacity-80">
+      <path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H16v12H5.5A1.5 1.5 0 0 0 4 16.5v-12ZM4 16.5A1.5 1.5 0 0 0 5.5 18H16" />
+    </svg>
+  );
   if (isOwnRecipe(recipe.url)) {
     return (
       <Link href={recipe.url} title={recipe.title} className={className}>
-        <BookIcon />
-        {strings.meals.ownRecipe}
+        {icon}
+        <span className="min-w-0">{dish}</span>
       </Link>
     );
   }
-  const site = siteName(recipe.url);
   return (
     <a
       href={recipe.url}
       target="_blank"
       rel="noopener noreferrer"
       title={recipe.title}
-      aria-label={`${recipe.title}, ${site} ${strings.meals.opensInNewTab}`}
+      aria-label={`${dish}, ${siteName(recipe.url)} ${strings.meals.opensInNewTab}`}
       className={className}
     >
-      <BookIcon />
-      {site}
+      {icon}
+      <span className="min-w-0">{dish}</span>
     </a>
   );
 }
