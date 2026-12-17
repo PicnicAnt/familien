@@ -299,6 +299,7 @@ export function MealPlanner({
               onSuggest={() => suggest([day.date])}
               onStopSuggest={() => stopSuggest([day.date])}
               onStopRecipe={() => stopRecipe(day.date)}
+              onFindRecipe={() => findRecipes([day])}
               recipeSearch={recipeSearch.get(day.date) ?? null}
               onClear={() => void run([day.date], async () => [await clearMealDay(day.date)])}
               onAddToList={(names) =>
@@ -365,6 +366,7 @@ function DayCard({
   onSuggest,
   onStopSuggest,
   onStopRecipe,
+  onFindRecipe,
   recipeSearch,
   onClear,
   onAddToList,
@@ -384,6 +386,8 @@ function DayCard({
   onSuggest: () => void;
   onStopSuggest: () => void;
   onStopRecipe: () => void;
+  /** Automatisk: Claude finds a recipe for the dish (saved first, then the web). */
+  onFindRecipe: () => void;
   recipeSearch: RecipeSearch | null;
   onClear: () => void;
   onAddToList: (names: string[]) => void;
@@ -510,28 +514,6 @@ function DayCard({
                 {day.description}
               </p>
             )}
-              {/* Under the dish: its recipe, or to the recipes, where "Vælg" puts a saved one on this day, or Find opskrift searches the web. */}
-              <div className={`mx-3 flex flex-wrap items-center gap-x-1 pb-2 ${day.recipe && recipeSearch !== "searching" ? "hidden" : ""}`}>
-                {recipeSearch === "searching" ? (
-                  <button
-                    type="button"
-                    onClick={onStopRecipe}
-                    aria-label={`${strings.meals.findingRecipe}, ${strings.ai.stopHint}`}
-                    className="ai-busy relative flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-stone-500"
-                  >
-                    <BookIcon ai />
-                    {strings.meals.findingRecipeShort}
-                  </button>
-                ) : day.recipe ? null : (
-                  <Link
-                    href={`/recipes?til=${day.date}`}
-                    className="flex min-h-9 items-center gap-1.5 rounded-full bg-night/60 px-3 text-xs font-medium text-stone-800 hover:bg-stone-100"
-                  >
-                    <BookIcon />
-                    {day.dish ? strings.meals.findRecipe : strings.meals.chooseRecipe}
-                  </Link>
-                )}
-              </div>
           </div>
 
           {isBusy && !day.dish && (
@@ -597,6 +579,34 @@ function DayCard({
                   }`}
                 >
                   <SparkleIcon />
+                  {strings.meals.automatic}
+                </button>
+              </div>
+            )}
+            {/* No recipe yet: choose one yourself, or let Claude find one for the dish. */}
+            {!day.recipe && (
+              <div className="flex items-stretch rounded-lg ring-1 ring-stone-300">
+                <Link
+                  href={`/recipes?til=${day.date}`}
+                  className="flex min-h-10 items-center gap-1.5 rounded-l-lg px-3 text-sm font-medium text-stone-700 hover:bg-stone-100"
+                >
+                  <BookIcon />
+                  {strings.meals.findRecipe}
+                </Link>
+                <span aria-hidden className="w-px bg-stone-300" />
+                <button
+                  type="button"
+                  onClick={recipeSearch === "searching" ? onStopRecipe : onFindRecipe}
+                  disabled={!day.dish || (anyBusy && recipeSearch !== "searching")}
+                  aria-label={
+                    recipeSearch === "searching" ? `${strings.meals.findingRecipe}, ${strings.ai.stopHint}` : strings.meals.findRecipeAuto
+                  }
+                  title={strings.meals.findRecipeAuto}
+                  className={`relative flex min-h-10 items-center gap-1.5 rounded-r-lg px-3 text-sm font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50 ${
+                    recipeSearch === "searching" ? "ai-busy" : ""
+                  }`}
+                >
+                  <BookIcon ai />
                   {strings.meals.automatic}
                 </button>
               </div>
