@@ -24,8 +24,6 @@ export const strings = {
     docsTitle: "Dokumentation",
     docsIntro: "Sådan virker appens vigtigste dele, og især de funktioner, der spørger Claude.",
     docsDetail: "Sådan virker appen, og hvad AI-funktionerne gør.",
-    aiFeatures: "Funktioner, der bruger Claude",
-    otherFlows: "Andre dele af appen",
     model: "Model",
     tools: "Værktøjer",
     trigger: "Kører når",

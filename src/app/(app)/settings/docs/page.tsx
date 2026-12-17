@@ -19,12 +19,11 @@ export default function DocsPage() {
       <SubpageHeader title={t.docsTitle} intro={t.docsIntro} />
       <OpenFromHash />
 
-      <h2 className="pt-2 text-lg font-semibold tracking-tight">{t.aiFeatures}</h2>
+      {/* One card, like Indstillinger: the AI features first, marked by the rainbow star. */}
+      <div className="divide-y divide-stone-200 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-stone-200">
       {AI_FLOWS.map((flow) => (
         <AiFlow key={flow.feature} flow={flow} />
       ))}
-
-      <h2 className="pt-4 text-lg font-semibold tracking-tight">{t.otherFlows}</h2>
       {OTHER_FLOWS.map((flow) => (
         <Section key={flow.id} id={flow.id} title={flow.title} icon={OTHER_ICONS[flow.id]}>
           <div className="space-y-2 text-[0.95rem] leading-relaxed text-stone-700">
@@ -35,11 +34,12 @@ export default function DocsPage() {
           {flow.code && <Code paths={flow.code} />}
         </Section>
       ))}
+      </div>
     </div>
   );
 }
 
-/** One folded card: icon and title, a note on the right, the content when opened. */
+/** One folded row of the card: icon and title, a note on the right, the content when opened. */
 function Section({
   id,
   title,
@@ -56,8 +56,8 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <details id={id} className={`group scroll-mt-4 rounded-2xl bg-white shadow-sm ring-1 ring-stone-200 ${dim ? "opacity-70" : ""}`}>
-      <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-2xl px-5 py-3 select-none hover:bg-stone-100/40 [&::-webkit-details-marker]:hidden">
+    <details id={id} className={`group scroll-mt-4 ${dim ? "opacity-70" : ""}`}>
+      <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-5 py-3 select-none hover:bg-stone-100/40 [&::-webkit-details-marker]:hidden">
         <span aria-hidden className="flex size-5 shrink-0 items-center justify-center text-stone-600">
           {icon}
         </span>
