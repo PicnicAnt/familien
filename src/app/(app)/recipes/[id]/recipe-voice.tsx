@@ -70,8 +70,8 @@ export function RecipeVoice({ target, draft, large = false }: { target: VoiceTar
         aria-label={busy ? t.voiceWorking : listening ? t.voiceListening : t.voice}
         title={t.voice}
         className={`relative flex ${large ? "size-14" : "size-12"} shrink-0 items-center justify-center rounded-full transition disabled:opacity-70 ${
-          listening ? "bg-red-700 text-white" : "text-stone-800 ring-1 ring-stone-300 hover:bg-stone-100"
-        } ${busy ? "ai-busy ring-0" : ""}`}
+          listening ? "bg-red-700 text-white" : "text-stone-800 hover:bg-stone-100"
+        } ${busy ? "ai-busy" : ""}`}
       >
         {listening ? <span aria-hidden className="size-3.5 animate-pulse rounded-full bg-white" /> : <MicIcon />}
       </button>
