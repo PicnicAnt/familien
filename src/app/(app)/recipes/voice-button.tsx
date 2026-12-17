@@ -30,7 +30,7 @@ export function VoiceButton({ busy, onMessage }: { busy: boolean; onMessage: (te
           aria-pressed={listening}
           className={`relative flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 font-semibold transition disabled:opacity-60 ${
             listening ? "bg-red-700 text-white" : "bg-night/60 text-stone-900 ring-1 ring-stone-300 hover:bg-stone-100"
-          } ${busy ? "ai-busy" : ""}`}
+          } ${busy ? "ai-busy ring-0" : ""}`}
         >
           {listening ? <span aria-hidden className="size-3 animate-pulse rounded-full bg-white" /> : <MicIcon />}
           {busy ? t.voiceWorking : listening ? t.voiceListening : t.voice}
@@ -72,7 +72,7 @@ export function VoiceButton({ busy, onMessage }: { busy: boolean; onMessage: (te
 
 function MicIcon() {
   return (
-    <svg aria-hidden viewBox="0 0 20 20" className="size-5 fill-none stroke-current stroke-[1.8]">
+    <svg aria-hidden viewBox="0 0 20 20" className="ai-icon size-5 fill-none stroke-current stroke-[1.8]">
       <rect x="7" y="2.5" width="6" height="10" rx="3" />
       <path d="M4.5 9.5a5.5 5.5 0 0011 0M10 15v2.5" strokeLinecap="round" />
     </svg>

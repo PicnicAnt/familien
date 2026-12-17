@@ -60,7 +60,7 @@ export function RecipeVoice({ id, draft }: { id: string; draft: RecipeDraft }) {
         title={t.voice}
         className={`relative flex size-12 shrink-0 items-center justify-center rounded-full transition disabled:opacity-70 ${
           listening ? "bg-red-700 text-white" : "text-stone-800 ring-1 ring-stone-300 hover:bg-stone-100"
-        } ${busy ? "ai-busy" : ""}`}
+        } ${busy ? "ai-busy ring-0" : ""}`}
       >
         {listening ? <span aria-hidden className="size-3.5 animate-pulse rounded-full bg-white" /> : <MicIcon />}
       </button>
@@ -100,7 +100,7 @@ export function RecipeVoice({ id, draft }: { id: string; draft: RecipeDraft }) {
 
 function MicIcon() {
   return (
-    <svg aria-hidden viewBox="0 0 20 20" className="size-6 fill-none stroke-current stroke-[1.7]">
+    <svg aria-hidden viewBox="0 0 20 20" className="ai-icon size-6 fill-none stroke-current stroke-[1.7]">
       <rect x="7" y="2.5" width="6" height="10" rx="3" />
       <path d="M4.5 9.5a5.5 5.5 0 0011 0M10 15v2.5" strokeLinecap="round" />
     </svg>
