@@ -191,17 +191,27 @@ export function CookingMode({
     // Over everything, menus included: only the cooking is on screen.
     <div className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-night text-stone-900">
       <header className="sticky top-0 z-10 border-b border-stone-200 bg-night/95 pt-[env(safe-area-inset-top)] backdrop-blur-md">
-        {/* Afslut, the microphone in the middle (change the recipe by voice while cooking), Start forfra. */}
-        <div className="mx-auto grid max-w-2xl grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 py-3">
+        {/* Afslut and Start forfra on the left, the microphone (change the recipe by voice while cooking) on the right. */}
+        <div className="mx-auto flex max-w-2xl flex-wrap items-center gap-3 px-4 py-3">
           <Link
             href={backHref}
-            className="col-start-1 flex min-h-12 justify-self-start items-center gap-1.5 rounded-xl bg-lilac px-4 text-lg font-semibold text-night"
+            className="flex min-h-12 shrink-0 items-center gap-1.5 rounded-xl bg-lilac px-4 text-lg font-semibold text-night"
           >
             <svg aria-hidden viewBox="0 0 20 20" className="size-5 fill-none stroke-current stroke-[2.2]">
               <path d="M12.5 4.5L7 10l5.5 5.5" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
             {t.exit}
           </Link>
+          {anyTicked && (
+            <button
+              type="button"
+              onClick={restart}
+              className="min-h-12 rounded-xl px-3 text-base font-medium text-stone-700 ring-1 ring-stone-300 hover:bg-stone-100"
+            >
+              {t.restart}
+            </button>
+          )}
+          <span className="flex-1" />
           {hasContent && (
             <RecipeVoice
               large
@@ -215,15 +225,6 @@ export function CookingMode({
                 steps,
               }}
             />
-          )}
-          {anyTicked && (
-            <button
-              type="button"
-              onClick={restart}
-              className="col-start-3 min-h-12 justify-self-end rounded-xl px-3 text-base font-medium text-stone-700 ring-1 ring-stone-300 hover:bg-stone-100"
-            >
-              {t.restart}
-            </button>
           )}
         </div>
       </header>
