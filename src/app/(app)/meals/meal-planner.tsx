@@ -310,7 +310,6 @@ export function MealPlanner({
               onStopSuggest={() => stopSuggest([day.date])}
               onStopRecipe={() => stopRecipe(day.date)}
               recipeSearch={recipeSearch.get(day.date) ?? null}
-              onAnotherRecipe={() => findRecipes([day], true)}
               onClear={() => void run([day.date], async () => [await clearMealDay(day.date)])}
               onAddToList={(names) =>
                 void run([day.date], async () => [
@@ -379,7 +378,6 @@ function DayCard({
   onStopSuggest,
   onStopRecipe,
   recipeSearch,
-  onAnotherRecipe,
   onClear,
   onAddToList,
 }: {
@@ -401,7 +399,6 @@ function DayCard({
   onStopSuggest: () => void;
   onStopRecipe: () => void;
   recipeSearch: RecipeSearch | null;
-  onAnotherRecipe: () => void;
   onClear: () => void;
   onAddToList: (names: string[]) => void;
 }) {
@@ -500,8 +497,9 @@ function DayCard({
                   }}
                 />
               </div>
-              {/* To the recipes, where "Vælg" puts a saved one on this day, or Find opskrift searches the web. */}
-              <div className="shrink-0 pt-1.5">
+            </div>
+              {/* Under the dish: its recipe, or to the recipes, where "Vælg" puts a saved one on this day, or Find opskrift searches the web. */}
+              <div className="mx-3 flex flex-wrap items-center gap-x-1 pb-2">
                 {recipeSearch === "searching" ? (
                   <button
                     type="button"
@@ -513,8 +511,8 @@ function DayCard({
                     {strings.meals.findingRecipeShort}
                   </button>
                 ) : day.recipe ? (
-                  // The recipe itself, and below it a way to choose another.
-                  <div className="flex flex-col items-end">
+                  // The recipe itself, and beside it a way to choose another.
+                  <>
                     <RecipeLink recipe={day.recipe} />
                     <Link
                       href={`/recipes?til=${day.date}`}
@@ -522,7 +520,7 @@ function DayCard({
                     >
                       {strings.meals.chooseNewRecipe}
                     </Link>
-                  </div>
+                  </>
                 ) : (
                   <Link
                     href={`/recipes?til=${day.date}`}
@@ -533,12 +531,6 @@ function DayCard({
                   </Link>
                 )}
               </div>
-            </div>
-            {day.description && (
-              <p className="mx-3 -mt-0.5 border-l-2 border-lilac/40 pt-0.5 pb-3 pl-3.5 text-[0.9rem] leading-relaxed text-stone-500 italic">
-                {day.description}
-              </p>
-            )}
           </div>
 
           {isBusy && !day.dish && (
@@ -558,18 +550,8 @@ function DayCard({
             />
           )}
 
-          {/* Only with steps to show: a recipe without them is just the link by the dish. */}
-          {day.recipe && day.recipe.steps.length > 0 && (
-            <RecipeSteps
-              recipe={day.recipe}
-              disabled={isBusy}
-              search={recipeSearch}
-              onAnother={onAnotherRecipe}
-              onStop={onStopRecipe}
-            />
-          )}
 
-          {/* One row: Lav mad, the one big button, then the dish's icons. */}
+          {/* One row: the dish's icons (Lav mad opens from the recipe). */}
           <div className="flex flex-wrap items-center gap-1">
             {/* The time decides what is suggested, so the two sit together, only before there is a dish. */}
             {!day.dish && (
@@ -591,18 +573,6 @@ function DayCard({
               </div>
             )}
 
-            {day.dish && (day.ingredients.length > 0 || day.recipe) && (
-              <Link
-                href={`/meals/${day.date}/cook`}
-                aria-label={strings.meals.cook.openFor(day.dish)}
-                className="flex min-h-10 items-center gap-1.5 rounded-lg bg-lilac px-3 text-sm font-semibold text-night hover:bg-lilac/90"
-              >
-                <svg aria-hidden viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-[1.8]">
-                  <path d="M3 9h14M4.5 9v5.5a2 2 0 002 2h7a2 2 0 002-2V9M7 6.5c0-1 .8-1.2.8-2.2M10 6.5c0-1 .8-1.2.8-2.2M13 6.5c0-1 .8-1.2.8-2.2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-                {strings.meals.cook.open}
-              </Link>
-            )}
             {day.dish && (
               <button
                 type="button"
@@ -949,69 +919,6 @@ function Foldable({
   );
 }
 
-/** The recipe's method, to read in the app, with a link to the original. */
-function RecipeSteps({
-  recipe,
-  disabled,
-  search,
-  onAnother,
-  onStop,
-}: {
-  recipe: MealRecipe;
-  disabled: boolean;
-  search: RecipeSearch | null;
-  onAnother: () => void;
-  onStop: () => void;
-}) {
-  const searching = search === "searching";
-  return (
-    <Foldable title={strings.meals.recipeTitle} note={recipe.servings}>
-      <ol className="space-y-3">
-        {recipe.steps.map((step, index) => (
-          <li key={index} className="flex gap-3 text-[0.95rem] leading-relaxed text-stone-700">
-            <span
-              aria-hidden
-              className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-stone-100 text-xs font-semibold text-stone-600"
-            >
-              {index + 1}
-            </span>
-            <span className="min-w-0">{step}</span>
-          </li>
-        ))}
-      </ol>
-      {!isOwnRecipe(recipe.url) && (
-        <a
-          href={recipe.url}
-          target="_blank"
-          rel="noreferrer"
-          className="mt-3 inline-block text-sm text-stone-500 underline decoration-stone-400 underline-offset-2 hover:text-stone-800"
-        >
-          {strings.meals.recipeSource(siteName(recipe.url))}
-          <span className="sr-only"> {strings.meals.opensInNewTab}</span>
-        </a>
-      )}
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={searching ? onStop : onAnother}
-          disabled={disabled && !searching}
-          aria-label={searching ? `${strings.meals.findingRecipeShort} ${strings.ai.stopHint}` : undefined}
-          className={`relative flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-stone-700 ring-1 ring-stone-300 hover:bg-stone-100 disabled:opacity-50 ${
-            searching ? "ai-busy" : ""
-          }`}
-        >
-          <SparkleIcon />
-          {searching ? strings.meals.findingRecipeShort : strings.meals.anotherRecipe}
-        </button>
-        {search === "noOther" && (
-          <span className="text-sm text-stone-500" role="status">
-            {strings.meals.noOtherRecipe}
-          </span>
-        )}
-      </div>
-    </Foldable>
-  );
-}
 
 /** The dish name, editable in place. Saved on Enter or when the field loses focus. */
 function DishInput({
@@ -1033,7 +940,7 @@ function DishInput({
   // It is still one line of text: Enter saves.
   return (
     // The field's frame holds the name and its cross only, not the description under it.
-    <div className="flex w-fit max-w-full items-start rounded-2xl ring-1 ring-transparent transition hover:bg-stone-50/60 focus-within:bg-stone-50 focus-within:ring-lilac/60">
+    <div className="flex w-full items-start rounded-2xl ring-1 ring-transparent transition hover:bg-stone-50/60 focus-within:bg-stone-50 focus-within:ring-lilac/60">
     <textarea
       rows={1}
       value={draft}
@@ -1053,7 +960,7 @@ function DishInput({
       enterKeyHint="done"
       placeholder={strings.meals.dishPlaceholder}
       aria-label={label}
-      className="block field-sizing-content min-w-0 max-w-full resize-none rounded-2xl bg-transparent px-3 py-2 text-lg leading-snug font-semibold outline-none placeholder:font-normal placeholder:text-stone-400 disabled:opacity-60"
+      className="block field-sizing-content min-w-0 flex-1 resize-none rounded-2xl bg-transparent px-3 py-2 text-lg leading-snug font-semibold outline-none placeholder:font-normal placeholder:text-stone-400 disabled:opacity-60"
     />
     {draft && (
       <button
