@@ -12,7 +12,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-17",
     items: [
-      "Indstillinger i toppen samler Forbrug, Release notes og Dokumentation.",
+      "Indstillinger i toppen samler Forbrug, Release notes og Dokumentation. I Dokumentation kan hver del foldes ud, og AI-funktionerne har regnbuestjernen.",
       "Forbrug: træk hen over grafen for at se, hvad en periode kostede i alt, pr. dag og pr. funktion.",
       "Himlen får en svag farve efter temperaturen: varmere over 0 grader, koldere under.",
       "Delte ønskesedler viser ikke længere cirkler foran ønskerne.",
