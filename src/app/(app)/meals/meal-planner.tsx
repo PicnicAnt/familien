@@ -503,11 +503,11 @@ function DayCard({
                   }}
                 />
               </div>
-              {/* What the dish is: how long it takes, and its recipe. */}
-              <div className="flex shrink-0 flex-col items-end gap-1 pt-1.5">
-                <div className="rounded-full ring-1 ring-stone-300">{timeSelect}</div>
-                {day.recipe && <RecipeLine recipe={day.recipe} />}
-              </div>
+              {day.recipe && (
+                <div className="shrink-0 pt-1.5">
+                  <RecipeLine recipe={day.recipe} />
+                </div>
+              )}
             </div>
             {day.description && (
               <p className="mx-3 -mt-0.5 border-l-2 border-lilac/40 pt-0.5 pb-3 pl-3.5 text-[0.9rem] leading-relaxed text-stone-500 italic">
@@ -546,19 +546,24 @@ function DayCard({
 
           {/* One row: Lav mad, the one big button, then the dish's icons. */}
           <div className="flex flex-wrap items-center gap-1">
+            {/* The time decides what is suggested, so the two sit together, only before there is a dish. */}
             {!day.dish && (
-              <button
-                type="button"
-                onClick={isSuggesting ? onStopSuggest : onSuggest}
-                disabled={(anyBusy && !isSuggesting) || homeCount === 0}
-                aria-label={isSuggesting ? `${strings.meals.suggestOne}, ${strings.ai.stopHint}` : undefined}
-                className={`relative flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-stone-700 ring-1 ring-stone-300 hover:bg-stone-100 disabled:opacity-50 ${
-                  isSuggesting ? "ai-busy ring-0" : ""
-                }`}
-              >
-                <SparkleIcon />
-                {strings.meals.suggestOne}
-              </button>
+              <div className="flex items-stretch rounded-lg ring-1 ring-stone-300">
+                <button
+                  type="button"
+                  onClick={isSuggesting ? onStopSuggest : onSuggest}
+                  disabled={(anyBusy && !isSuggesting) || homeCount === 0}
+                  aria-label={isSuggesting ? `${strings.meals.suggestOne}, ${strings.ai.stopHint}` : undefined}
+                  className={`relative flex min-h-10 items-center gap-1.5 rounded-l-lg px-3 text-sm font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50 ${
+                    isSuggesting ? "ai-busy" : ""
+                  }`}
+                >
+                  <SparkleIcon />
+                  {strings.meals.suggestOne}
+                </button>
+                <span aria-hidden className="w-px bg-stone-300" />
+                {timeSelect}
+              </div>
             )}
             {/* To the recipes, where "Vælg" puts one on this day and comes back. */}
             {!day.dish && (
