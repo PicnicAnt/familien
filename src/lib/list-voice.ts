@@ -37,7 +37,7 @@ const KINDS = {
   inventory: "en inventarliste over de madvarer, familien har derhjemme (hak af = brugt op)",
 } as const;
 
-const PROMPT = `Du retter en liste i en dansk families app ud fra en besked, de har indtalt (talegenkendelse, så der kan være stavefejl og manglende tegnsætning).
+export const PROMPT = `Du retter en liste i en dansk families app ud fra en besked, de har indtalt (talegenkendelse, så der kan være stavefejl og manglende tegnsætning).
 Listens punkter har numre. Gør præcis det, de beder om:
 - add: nye punkter, ét pr. ting, kort og med stort begyndelsesbogstav, fx "Mælk" eller "2 l mælk" (mængden med, når de siger den). "Køb mælk og to pakker smør" giver "Mælk" og "2 pakker smør".
 - remove: numrene på punkter, der skal fjernes ("fjern bananerne", "slet det med tandlægen").

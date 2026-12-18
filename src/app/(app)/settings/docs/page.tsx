@@ -1,5 +1,6 @@
 import { cache, Suspense, type ReactNode } from "react";
 import { ListIcon } from "@/components/list-icons";
+import { AI_PROMPTS, type AiPrompt } from "@/lib/ai-prompts";
 import { getUsageOverview } from "@/lib/ai-usage";
 import { AI_FLOWS, OTHER_FLOWS, type AiFlowDoc } from "@/lib/docs";
 import { requireUser } from "@/lib/session";
@@ -162,6 +163,9 @@ function AiFlow({ flow }: { flow: AiFlowDoc }) {
           </li>
         ))}
       </ol>
+      {AI_PROMPTS[flow.feature]?.map((prompt) => (
+        <Prompt key={prompt.label ?? flow.feature} prompt={prompt} />
+      ))}
       <Code paths={flow.code} />
     </Section>
   );
@@ -174,6 +178,24 @@ async function AverageCost({ feature }: { feature: string }) {
   const row = features.find((entry) => entry.feature === feature);
   if (!row || row.calls === 0) return <>{t.costNone}</>;
   return <>{t.costSoFar(small.format(row.totalUsd / row.calls), row.calls)}</>;
+}
+
+/** The prompt as the code sends it, folded: it is long. */
+function Prompt({ prompt }: { prompt: AiPrompt }) {
+  return (
+    <details className="group/prompt mt-4 rounded-xl bg-stone-100/60 ring-1 ring-stone-200">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3.5 py-2 text-sm font-medium text-stone-700 select-none [&::-webkit-details-marker]:hidden">
+        <span className="flex-1">{prompt.label ? t.promptNamed(prompt.label) : t.prompt}</span>
+        <svg aria-hidden viewBox="0 0 20 20" className="size-4 shrink-0 fill-none stroke-stone-500 stroke-2 transition group-open/prompt:rotate-180">
+          <path d="M6 8l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </summary>
+      <div className="space-y-2 px-3.5 pb-3.5">
+        <pre className="max-h-96 overflow-auto font-mono text-xs leading-relaxed whitespace-pre-wrap text-stone-700">{prompt.text}</pre>
+        <p className="text-xs text-stone-500">{t.promptSentWith(prompt.sentWith)}</p>
+      </div>
+    </details>
+  );
 }
 
 function Code({ paths }: { paths: string }) {

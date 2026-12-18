@@ -22,7 +22,7 @@ const WishesSchema = z.object({
   ),
 });
 
-const SYSTEM_PROMPT = `Du læser et foto af en ønskeseddel fra en dansk familie, fx et barns håndskrevne ønskeseddel, en udskrift eller en skærm.
+export const SYSTEM_PROMPT = `Du læser et foto af en ønskeseddel fra en dansk familie, fx et barns håndskrevne ønskeseddel, en udskrift eller en skærm.
 
 Skriv hvert ønske af, som det står, ét ønske pr. punkt i samme rækkefølge som på sedlen:
 - Ret tydelige stavefejl (fx "leggo" bliver "LEGO"), men bevar ønsket, som barnet mente det. Opfind ikke ønsker, og gæt ikke ord, du ikke kan læse.

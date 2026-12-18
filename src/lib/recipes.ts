@@ -151,6 +151,10 @@ const PickSchema = z.object({
   index: z.number().int().nullable(),
 });
 
+/** Haiku's question when no saved recipe has the same words as the dish. */
+export const MATCH_PROMPT =
+  "Du får en ret fra en dansk families madplan og en nummereret liste over familiens gemte opskrifter. Svar med nummeret på den opskrift, der er den samme ret (også under et andet navn eller med en anden stavning), eller null, hvis ingen er det. Det er hovedretten, der tæller: tilbehør (kartofler, sauce, rødkål, ris, brød, salat) gør ikke en ret til en anden, så \"Flæskesteg\" er den samme som \"Flæskesteg med brunede kartofler og rødkål\". En anden hovedingrediens eller tilberedning er en anden ret (fx lasagne og spaghetti med kødsovs).";
+
 /**
  * The saved recipe for a dish the family typed themselves: by its words (findSavedRecipe), and
  * else Claude (Haiku, a hundredth of a cent) judges whether it is one of the saved dishes
@@ -167,8 +171,7 @@ export async function matchSavedRecipe(dish: string): Promise<SavedRecipeDto | n
       model,
       max_tokens: 500,
       output_config: { effort: "low", format: betaZodOutputFormat(PickSchema) },
-      system:
-        "Du får en ret fra en dansk families madplan og en nummereret liste over familiens gemte opskrifter. Svar med nummeret på den opskrift, der er den samme ret (også under et andet navn eller med en anden stavning), eller null, hvis ingen er det. Det er hovedretten, der tæller: tilbehør (kartofler, sauce, rødkål, ris, brød, salat) gør ikke en ret til en anden, så \"Flæskesteg\" er den samme som \"Flæskesteg med brunede kartofler og rødkål\". En anden hovedingrediens eller tilberedning er en anden ret (fx lasagne og spaghetti med kødsovs).",
+      system: MATCH_PROMPT,
       messages: [
         {
           role: "user",

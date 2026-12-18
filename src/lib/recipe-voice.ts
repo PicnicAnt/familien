@@ -18,7 +18,7 @@ const RevisedSchema = z.object({
   summary: z.string(),
 });
 
-const PROMPT = `Du retter en opskrift i en dansk families app ud fra en besked, de har indtalt (talegenkendelse, så der kan være stavefejl og manglende tegnsætning).
+export const PROMPT = `Du retter en opskrift i en dansk families app ud fra en besked, de har indtalt (talegenkendelse, så der kan være stavefejl og manglende tegnsætning).
 Gør præcis det, de beder om, og lad resten stå uændret, ord for ord. Fx: "brug 500 gram oksekød" ændrer mængden ved oksekødet; "drop baconen" fjerner bacon fra ingredienserne og fra trinene; "tilføj et trin om at lade det hvile 10 minutter" indsætter et trin det rigtige sted; "den er til 6" ændrer antal personer (uden at regne mængderne om, medmindre de beder om det).
 Mængder skrives kort på dansk: "500 g", "2 dl", "1 spsk", "2 stk.". Ingrediensnavne med stort begyndelsesbogstav. Trin er hele sætninger.
 Er beskeden ikke en rettelse til opskriften, så ret intet og forklar det kort i summary.

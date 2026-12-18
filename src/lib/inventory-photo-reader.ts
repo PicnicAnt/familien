@@ -16,7 +16,7 @@ const GroceriesSchema = z.object({
   items: z.array(z.string()),
 });
 
-const SYSTEM_PROMPT = `Du ser et foto fra en dansk families køkken, fx et åbent køleskab, et skab, en fryser eller indkøbsposer på bordet.
+export const SYSTEM_PROMPT = `Du ser et foto fra en dansk families køkken, fx et åbent køleskab, et skab, en fryser eller indkøbsposer på bordet.
 
 Skriv de madvarer og køkkenvarer, du tydeligt kan se, ét punkt pr. slags vare:
 - Brug almindelige danske varenavne med stort begyndelsesbogstav, som man ville skrive dem på en indkøbsliste: "Mælk", "Smør", "Æg", "Hakkede tomater", "Pasta", "Ris", "Løg". Ikke mærker eller pakningsstørrelser.

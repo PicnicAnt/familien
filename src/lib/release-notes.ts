@@ -12,6 +12,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-18",
     items: [
+      "Dokumentation: hver AI-funktion viser nu de prompts, den sender til Claude, og hvad der sendes med.",
       "Inventar: Scan skriver sodavand med mærke, fx “Pepsi Max” eller “Coca-Cola”, og kun “Sodavand”, hvis mærket ikke kan ses.",
       "Madplan: “Foreslå ret” viser ikke ingredienser, før opskriften er fundet; Claude bruger ikke tid på at gætte dem først.",
       "Madplan: efter “Foreslå ret” står der “Finder opskrift…”, mens opskriften findes, i stedet for at “Automatisk” arbejder af sig selv.",

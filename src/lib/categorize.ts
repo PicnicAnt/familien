@@ -26,7 +26,7 @@ const ClassificationSchema = z.object({
   ),
 });
 
-const SYSTEM_PROMPT = `Du sorterer en dansk families indkøbsliste efter afdeling i et almindeligt dansk supermarked (fx Netto, Rema 1000, Føtex).
+export const SYSTEM_PROMPT = `Du sorterer en dansk families indkøbsliste efter afdeling i et almindeligt dansk supermarked (fx Netto, Rema 1000, Føtex).
 
 Afdelinger:
 ${GROCERY_SECTIONS.map((section) => `- ${section}: ${GROCERY_SECTION_LABELS[section]}`).join("\n")}

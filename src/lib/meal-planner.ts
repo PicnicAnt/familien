@@ -35,7 +35,7 @@ const IngredientsSchema = z.object({
 });
 
 /** What to buy, for findIngredients (suggestions leave it to the recipe). */
-const INGREDIENT_RULES = `ingredients: det, der skal købes. name skrives som på en indkøbsliste, uden mængder (fx "kyllingebryst", "ris", "karry"). Udelad basisvarer som salt, peber, olie, smør, mel og sukker.
+export const INGREDIENT_RULES = `ingredients: det, der skal købes. name skrives som på en indkøbsliste, uden mængder (fx "kyllingebryst", "ris", "karry"). Udelad basisvarer som salt, peber, olie, smør, mel og sukker.
 offerIndex: index-nummeret på det tilbud, ingrediensen kan købes på (det billigste passende, gerne i samme butik som de andre tilbud), eller null, hvis ingen tilbud passer. Et tilbud passer kun, hvis det er den samme slags vare.`;
 
 export type Person = {
@@ -54,7 +54,7 @@ export type Suggestion = {
   ingredients: MealIngredient[];
 };
 
-const SYSTEM_PROMPT = `Du er madplanlægger for en dansk familie og foreslår aftensmad til de dage, du bliver bedt om.
+export const SYSTEM_PROMPT = `Du er madplanlægger for en dansk familie og foreslår aftensmad til de dage, du bliver bedt om.
 
 Sådan vælger du retter:
 - Alle, der er hjemme den dag, skal kunne spise retten. Overhold det, de enkelte ikke spiser, nøjagtigt, også undtagelserne (fx "ikke svinekød, undtagen medisterpølse"). Er det ikke muligt med én ret, så vælg en ret, hvor en lille variation løser det, og skriv variationen i beskrivelsen.

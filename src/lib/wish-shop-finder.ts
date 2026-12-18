@@ -38,7 +38,7 @@ const ShopSchema = z.object({
 
 const MIN = MIN_SHOP_RATING.toLocaleString("da-DK");
 
-const SYSTEM_PROMPT = `Du finder, hvor et ønske fra en dansk families ønskeseddel kan købes billigst, via PriceRunner.
+export const SYSTEM_PROMPT = `Du finder, hvor et ønske fra en dansk families ønskeseddel kan købes billigst, via PriceRunner.
 
 1. Søg efter "site:pricerunner.dk <ønsket>" med web_search (PriceRunners egen søgeside kan ikke hentes). Er produktet ikke blandt resultaterne, så søg én gang til uden site: og med en kortere form af ønsket, fx "Pitch Black Booster Bundle pricerunner". Er der blandt resultaterne ét PriceRunner-produkt (https://www.pricerunner.dk/pl/…), der klart er det ønskede, så hent dets produktside med web_fetch. Ønsket kan være skrevet anderledes end produktets navn (fx er "Pitch Black - Booster Bundle - Pokemon kort" det samme som "Pokémon ME05 Mega Evolution: Pitch Black Booster Pack Bundle"). Passer flere forskellige produkter (fx forskellige størrelser, udgaver eller modeller), er ønsket for generelt, eller findes intet, så stop og svar kind "search".
 2. Produktsiden viser butikkerne med pris og PriceRunners butiksvurdering, fx "Sneakerground 5.0 (17) … 399 kr.". Gå butikkerne igennem fra den laveste pris, og find deres vurdering:

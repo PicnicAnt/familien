@@ -16,7 +16,7 @@ const PriceSchema = z.object({
   price: z.number().nullable(),
 });
 
-const PROMPT = `Du får en side fra en webshop. Svar med varens aktuelle pris i danske kroner som tal (fx 499 eller 299.95): den pris, man betaler nu (tilbudsprisen, hvis varen er på tilbud), for selve varen på siden, ikke fragt, tilbehør eller andre varer. null, hvis siden ikke viser en pris i kroner for én vare.`;
+export const PROMPT = `Du får en side fra en webshop. Svar med varens aktuelle pris i danske kroner som tal (fx 499 eller 299.95): den pris, man betaler nu (tilbudsprisen, hvis varen er på tilbud), for selve varen på siden, ikke fragt, tilbehør eller andre varer. null, hvis siden ikke viser en pris i kroner for én vare.`;
 
 /**
  * The price of the product on a shop's page, in øre, or null. Read for free from the page's

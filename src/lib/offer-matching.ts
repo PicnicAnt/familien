@@ -28,7 +28,7 @@ const MatchSchema = z.object({
   ),
 });
 
-const SYSTEM_PROMPT = `Du hjælper en dansk familie med at se, om varerne på deres indkøbsliste er på tilbud i denne uge.
+export const SYSTEM_PROMPT = `Du hjælper en dansk familie med at se, om varerne på deres indkøbsliste er på tilbud i denne uge.
 
 Du får en liste over varer (skrevet i fritekst) og en liste over ugens tilbud fra Rema 1000, Netto, 365discount og Meny. Find for hver vare de tilbud, der er den samme slags vare, som familien mener.
 

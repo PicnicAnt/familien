@@ -19,7 +19,7 @@ const SortSchema = z.object({
   dinner: z.array(z.number().int()),
 });
 
-const SYSTEM_PROMPT = `Du får en nummereret liste over ugens tilbud i danske supermarkeder. Svar med numrene på de tilbud, der kan bruges som ingrediens i almindelig dansk aftensmad: kød, fisk, pålæg til madlavning, grøntsager, frugt til madlavning, kartofler, ris, pasta, brød til maden, mejeri (fløde, ost, mælk, æg), dåser og glas (tomater, bønner, tun), krydderier, saucer og fond.
+export const SYSTEM_PROMPT = `Du får en nummereret liste over ugens tilbud i danske supermarkeder. Svar med numrene på de tilbud, der kan bruges som ingrediens i almindelig dansk aftensmad: kød, fisk, pålæg til madlavning, grøntsager, frugt til madlavning, kartofler, ris, pasta, brød til maden, mejeri (fløde, ost, mælk, æg), dåser og glas (tomater, bønner, tun), krydderier, saucer og fond.
 Udelad det, der ikke bruges i aftensmad: drikkevarer (også vin, øl og sodavand), slik, kager, snacks, morgenmad, kaffe, te, frost-desserter, non-food (rengøring, personlig pleje, husholdning, legetøj, tøj) og kæledyrsmad.`;
 
 /**

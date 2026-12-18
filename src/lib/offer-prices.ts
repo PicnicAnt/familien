@@ -20,7 +20,7 @@ const EstimateSchema = z.object({
   prices: z.array(z.object({ index: z.number().int(), normalPrice: z.number().nullable() })),
 });
 
-const SYSTEM_PROMPT = `Du skønner normalpriser for danske dagligvaretilbud.
+export const SYSTEM_PROMPT = `Du skønner normalpriser for danske dagligvaretilbud.
 
 For hvert tilbud får du varen, pakningen, butikken og tilbudsprisen. Giv dit bedste skøn over, hvad præcis den samme vare og pakning normalt koster i kroner uden tilbud i den butik.
 

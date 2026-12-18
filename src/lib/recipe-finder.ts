@@ -32,13 +32,13 @@ const RecipeSchema = z.object({
   servings: z.string().nullable(),
 });
 
-const SEARCH_PROMPT = `Du finder opskrifter på nettet til en ret, som en dansk familie skal have til aftensmad.
+export const SEARCH_PROMPT = `Du finder opskrifter på nettet til en ret, som en dansk familie skal have til aftensmad.
 
 Søg med web_search (højst to søgninger). Foretræk danske opskriftssider (fx valdemarsro.dk, arla.dk, madensverden.dk, dk-kogebogen.dk, alt.dk, nemlig.com) og opskrifter på dansk. Vælg opskrifter, der passer til retten og beskrivelsen (samme hovedingredienser og eventuelle variationer) og kan nås på den tid, der er til rådighed. Kun sider med selve opskriften, ikke samlesider, søgesider eller videoer.
 
 Svar med urls: op til ${MAX_CANDIDATES} adresser fra søgeresultaterne, den bedste først, kopieret nøjagtigt. Find aldrig selv på en adresse. Tom liste, hvis ingen passer.`;
 
-const ADAPT_PROMPT = `Du får en opskrift og skriver den til en dansk families madplan.
+export const ADAPT_PROMPT = `Du får en opskrift og skriver den til en dansk families madplan.
 
 Svar:
 - title: opskriftens titel, kort.
