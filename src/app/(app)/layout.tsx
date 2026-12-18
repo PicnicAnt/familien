@@ -118,6 +118,7 @@ async function Meadow() {
         role: member.role,
         activities: member.activities.filter(isActivityId),
         looks: member.looks.filter(isLookId),
+        heightCm: member.heightCm,
       }))}
     />
   );

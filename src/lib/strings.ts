@@ -332,6 +332,8 @@ export const strings = {
     activitiesHint: "Hvad de laver i græsset, ud over at gå rundt.",
     looks: "Udseende",
     looksHint: "Hår, hatte og briller. Nogle ting kommer kun frem i det rette vejr.",
+    height: "Højde",
+    heightHint: "Hvor høj figuren er i græsset nederst på skærmen.",
     avoids: "Spiser ikke",
     avoidsHint: "Fx \"svinekød, undtagen medisterpølse\" eller allergier.",
     likes: "Kan godt lide",

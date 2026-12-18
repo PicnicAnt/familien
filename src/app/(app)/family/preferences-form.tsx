@@ -8,6 +8,7 @@ import {
   useTransition,
 } from "react";
 import { Avatar } from "@/components/avatar";
+import { MAX_HEIGHT_CM, MIN_HEIGHT_CM } from "@/lib/family-limits";
 import { MultiSelect } from "@/components/multi-select";
 import { ACTIVITIES, ACTIVITY_IDS, type ActivityId } from "@/lib/activities";
 import {
@@ -29,6 +30,7 @@ type Member = {
   favoriteDishes: string;
   activities: ActivityId[];
   looks: LookId[];
+  heightCm: number | null;
 };
 
 const FIELDS = [
@@ -102,13 +104,18 @@ export function PreferencesForm({ member }: { member: Member }) {
     favoriteDishes: member.favoriteDishes,
     activities: member.activities,
     looks: member.looks,
+    // As typed; saved as a whole number of cm, or none when empty.
+    height: member.heightCm === null ? "" : String(member.heightCm),
   });
   const [saved, setSaved] = useState(values);
   const [isSaving, startSaving] = useTransition();
   const isDirty =
     FIELDS.some((field) => values[field.name] !== saved[field.name]) ||
     !sameSet(values.activities, saved.activities) ||
-    !sameSet(values.looks, saved.looks);
+    !sameSet(values.looks, saved.looks) ||
+    values.height !== saved.height;
+  const heightCm = values.height.trim() === "" ? null : Math.round(Number(values.height));
+  const heightValid = heightCm === null || (Number.isFinite(heightCm) && heightCm >= MIN_HEIGHT_CM && heightCm <= MAX_HEIGHT_CM);
 
   return (
     <form
@@ -118,7 +125,8 @@ export function PreferencesForm({ member }: { member: Member }) {
         event.preventDefault();
         const snapshot = values;
         startSaving(async () => {
-          await saveMember({ memberId: member.id, ...snapshot });
+          const { height, ...rest } = snapshot;
+          await saveMember({ memberId: member.id, ...rest, heightCm: height.trim() === "" ? null : Math.round(Number(height)) });
           setSaved(snapshot);
         });
       }}
@@ -180,6 +188,27 @@ export function PreferencesForm({ member }: { member: Member }) {
           </div>
         ))}
 
+        <div>
+          <label htmlFor={`${id}-height`} className="text-sm font-medium">
+            {strings.family.height}
+          </label>
+          <div className="mt-1 flex items-center gap-2">
+            <input
+              id={`${id}-height`}
+              type="number"
+              inputMode="numeric"
+              min={MIN_HEIGHT_CM}
+              max={MAX_HEIGHT_CM}
+              value={values.height}
+              onChange={(event) => setValues({ ...values, height: event.target.value })}
+              aria-invalid={!heightValid}
+              className="block w-24 rounded-xl border border-stone-300 px-3 py-2 text-base outline-none focus:border-stone-500 focus:ring-2 focus:ring-stone-200"
+            />
+            <span className="text-sm text-stone-600">cm</span>
+          </div>
+          <p className="mt-1 text-xs text-stone-500">{strings.family.heightHint}</p>
+        </div>
+
         <MultiSelect
           label={strings.family.activities}
           hint={strings.family.activitiesHint}
@@ -202,7 +231,7 @@ export function PreferencesForm({ member }: { member: Member }) {
         <div className="flex justify-end" aria-live="polite">
           <button
             type="submit"
-            disabled={!isDirty || isSaving}
+            disabled={!isDirty || isSaving || !heightValid}
             className="rounded-xl bg-stone-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
           >
             {isSaving

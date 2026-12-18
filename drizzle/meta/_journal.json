@@ -197,6 +197,13 @@
       "when": 1797600336945,
       "tag": "0027_inventory_lists",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797611662919,
+      "tag": "0028_member_height",
+      "breakpoints": true
     }
   ]
 }

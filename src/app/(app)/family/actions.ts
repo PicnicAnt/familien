@@ -7,6 +7,7 @@ import { z } from "zod";
 import { ACTIVITY_IDS } from "@/lib/activities";
 import { db, schema } from "@/lib/db";
 import { LOOK_IDS } from "@/lib/looks";
+import { MAX_HEIGHT_CM, MIN_HEIGHT_CM } from "@/lib/family-limits";
 import { requireUser } from "@/lib/session";
 
 const settings = z.object({
@@ -16,9 +17,10 @@ const settings = z.object({
   favoriteDishes: z.string().trim().max(1000),
   activities: z.array(z.enum(ACTIVITY_IDS)).max(ACTIVITY_IDS.length),
   looks: z.array(z.enum(LOOK_IDS)).max(LOOK_IDS.length),
+  heightCm: z.number().int().min(MIN_HEIGHT_CM).max(MAX_HEIGHT_CM).nullable(),
 });
 
-/** Saves one family member's food preferences, and what they do and wear on the grass. */
+/** Saves one family member's food preferences, their height, and what they do and wear on the grass. */
 export async function saveMember(input: z.input<typeof settings>): Promise<void> {
   await requireUser();
   const { memberId, activities, looks, ...values } = settings.parse(input);

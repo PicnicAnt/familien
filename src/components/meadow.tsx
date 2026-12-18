@@ -71,7 +71,15 @@ export type MeadowMember = {
   role: "adult" | "child";
   activities: ActivityId[];
   looks: LookId[];
+  /** How tall they are (cm); null: a usual height for an adult or a child. */
+  heightCm: number | null;
 };
+
+/** The character is drawn for 175 cm; everyone is scaled from that by their height. */
+function sizeOf(member: MeadowMember): number {
+  const height = member.heightCm ?? (member.role === "child" ? 120 : 170);
+  return Math.min(Math.max(height / 175, 0.4), 1.25);
+}
 
 /**
  * What a member is doing on the meadow: walking and standing still, which everyone does,
@@ -265,7 +273,7 @@ export function Family({ members }: { members: MeadowMember[] }) {
       // and up from its bottom (each walks at its own depth, so that counts too).
       const balls = members.map((member, index) => {
         const body = bodies.current[index];
-        const scale = member.role === "child" ? 0.8 : 1;
+        const scale = sizeOf(member);
         const width = (body?.offsetWidth ?? 40) * scale;
         const height = (body?.offsetHeight ?? 58) * scale;
         return { half: width / 2, middle: height / 2, radius: height * 0.4 };
@@ -465,7 +473,7 @@ export function Family({ members }: { members: MeadowMember[] }) {
             data-direction={index % 2 === 0 ? "right" : "left"}
             // Can be picked up and thrown (see the effect above).
             className="meadow-walker pointer-events-auto w-fit cursor-grab touch-none select-none active:cursor-grabbing"
-            style={{ transform: `scale(${member.role === "child" ? 0.8 : 1})` }}
+            style={{ transform: `scale(${sizeOf(member)})` }}
           >
             <Character
               name={member.name}

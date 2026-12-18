@@ -31,7 +31,7 @@ async function FamilyContent() {
       {family.map((member) => (
         <PreferencesForm
           // A fresh copy of the page (see RefreshIfStale) shows the saved preferences.
-          key={`${member.id}:${member.foodAvoids}:${member.foodLikes}:${member.favoriteDishes}:${member.activities}:${member.looks}`}
+          key={`${member.id}:${member.foodAvoids}:${member.foodLikes}:${member.favoriteDishes}:${member.activities}:${member.looks}:${member.heightCm}`}
           member={{
             id: member.id,
             name: member.name,
@@ -41,6 +41,7 @@ async function FamilyContent() {
             favoriteDishes: member.favoriteDishes,
             activities: member.activities.filter(isActivityId),
             looks: member.looks.filter(isLookId),
+            heightCm: member.heightCm,
           }}
         />
       ))}

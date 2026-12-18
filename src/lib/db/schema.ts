@@ -42,6 +42,8 @@ export const familyMembers = pgTable("family_members", {
   activities: text("activities").array().notNull().default([]),
   /** How the member looks there: hair, hats, glasses … (ids in src/lib/looks.ts). */
   looks: text("looks").array().notNull().default([]),
+  /** Height in cm: how tall they are on the grass. Null: a usual height for an adult or a child. */
+  heightCm: integer("height_cm"),
 });
 
 export const todoLists = pgTable("todo_lists", {
