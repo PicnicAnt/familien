@@ -44,7 +44,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <Suspense>
         <Meadow />
       </Suspense>
-      <div className="flex min-h-screen flex-col">
+      {/* Above the family (so the page covers them), but only the page's own parts take taps:
+          where there is nothing, a tap reaches the family, who can be picked up and thrown. */}
+      <div className="pointer-events-none relative z-[1] flex min-h-screen flex-col [&>*]:pointer-events-auto">
         {/* Transparent over the sky; on iPhone it also clears the status bar. */}
         <header className="pt-[env(safe-area-inset-top)]">
           <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-3">
@@ -83,7 +85,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
 
         <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-4">{children}</main>
         {/* Free room under every page: scrolled to the bottom, the family on the grass shows. */}
-        <div aria-hidden className="h-[calc(190px+max(env(safe-area-inset-bottom),0.5rem))] shrink-0 sm:h-40" />
+        <div aria-hidden className="pointer-events-none! h-[calc(190px+max(env(safe-area-inset-bottom),0.5rem))] shrink-0 sm:h-40" />
 
         <Suspense fallback={<NavFrame variant="bottom" />}>
           <Menu variant="bottom" />

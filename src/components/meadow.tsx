@@ -103,6 +103,15 @@ const PACE: Record<Activity, { speed: number; duration: [number, number] }> = {
 type Walker = {
   /** 0 (left edge) to 1 (right edge). */
   x: number;
+  /** walk: on their own; held: dragged by a finger; fly: thrown, under gravity. */
+  mode: "walk" | "held" | "fly";
+  /** While held or flying: px from the track's left, px above the ground, px/s, and the tilt. */
+  px: number;
+  y: number;
+  vx: number;
+  vy: number;
+  angle: number;
+  spin: number;
   direction: 1 | -1;
   /** The member's own walking pace, pixels per second. */
   speed: number;
@@ -112,6 +121,12 @@ type Walker = {
 };
 
 const random = (min: number, max: number) => min + Math.random() * (max - min);
+
+/** Throwing: gravity (px/s²), how much of the speed a bounce keeps, and the fastest throw (px/s). */
+const GRAVITY = 2600;
+const BOUNCE = 0.45;
+const WALL_BOUNCE = 0.6;
+const MAX_THROW = 4500;
 const pick = <T,>(values: readonly T[]) => values[Math.floor(Math.random() * values.length)];
 
 /** After anything comes a short pause; after a pause, a walk or one of the member's own activities. */
@@ -132,7 +147,8 @@ function depth(index: number) {
 
 /**
  * The family on the grass, each at their own pace: walking, turning at the edges,
- * pausing, and now and then doing one of their activities. With reduced motion they
+ * pausing, and now and then doing one of their activities. They can be picked up, dragged
+ * and thrown: they fly, bounce off the edges and roll to a stop. With reduced motion they
  * stand still.
  */
 export function Family({ members }: { members: MeadowMember[] }) {
@@ -144,49 +160,185 @@ export function Family({ members }: { members: MeadowMember[] }) {
   if (weather?.kind === "clear" && (phase === "morning" || phase === "day")) conditions.add("sun");
   if (weather && (weather.kind === "snow" || weather.temperature <= 2)) conditions.add("cold");
 
+  const meadowRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let frame = 0;
+    let unbind = () => {};
 
     const start = () => {
       const now = performance.now();
       const walkers: Walker[] = members.map((member, index) => ({
         x: startX(index, members.length),
+        mode: "walk",
+        px: 0,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        angle: 0,
+        spin: 0,
         direction: index % 2 === 0 ? 1 : -1,
         // Children are quicker.
         speed: member.role === "child" ? random(26, 40) : random(16, 28),
         activity: index % 3 === 1 ? "idle" : "walking",
         until: now + random(800, 6000),
       }));
+
+      // Dragging and throwing: a finger (or mouse) picks a member up; letting go throws them
+      // with the finger's speed, and they fly, bounce and roll until they land and walk on.
+      const grabs = new Map<number, { index: number; baseLeft: number; baseBottom: number; offX: number; offY: number; samples: { t: number; x: number; y: number }[] }>();
+      const listeners: (() => void)[] = [];
+      bodies.current.forEach((body, index) => {
+        const track = tracks.current[index];
+        if (!body || !track) return;
+        const down = (event: PointerEvent) => {
+          const walker = walkers[index];
+          if (walker.mode === "walk") {
+            walker.px = walker.x * Math.max(track.clientWidth, 1);
+            walker.y = 0;
+          }
+          const rect = track.getBoundingClientRect();
+          const baseLeft = rect.left - walker.px;
+          const baseBottom = rect.bottom + walker.y;
+          walker.mode = "held";
+          walker.activity = "idle";
+          body.setPointerCapture(event.pointerId);
+          grabs.set(event.pointerId, {
+            index,
+            baseLeft,
+            baseBottom,
+            offX: event.clientX - (baseLeft + walker.px),
+            offY: baseBottom - walker.y - event.clientY,
+            samples: [{ t: event.timeStamp, x: event.clientX, y: event.clientY }],
+          });
+          event.preventDefault();
+        };
+        const move = (event: PointerEvent) => {
+          const grab = grabs.get(event.pointerId);
+          if (!grab) return;
+          const walker = walkers[grab.index];
+          walker.px = Math.min(Math.max(event.clientX - grab.baseLeft - grab.offX, 0), track.clientWidth);
+          walker.y = Math.max(grab.baseBottom - event.clientY - grab.offY, 0);
+          grab.samples.push({ t: event.timeStamp, x: event.clientX, y: event.clientY });
+          while (grab.samples.length > 2 && event.timeStamp - grab.samples[0].t > 100) grab.samples.shift();
+          // Dangles a little in the direction it is pulled.
+          const first = grab.samples[0];
+          const seconds = Math.max((event.timeStamp - first.t) / 1000, 0.016);
+          walker.angle = Math.max(-30, Math.min(30, ((event.clientX - first.x) / seconds) * 0.02));
+        };
+        const up = (event: PointerEvent) => {
+          const grab = grabs.get(event.pointerId);
+          if (!grab) return;
+          grabs.delete(event.pointerId);
+          const walker = walkers[grab.index];
+          const first = grab.samples[0];
+          const lastSample = grab.samples[grab.samples.length - 1];
+          const seconds = (lastSample.t - first.t) / 1000;
+          const clamp = (value: number) => Math.max(-MAX_THROW, Math.min(MAX_THROW, value));
+          // A finger that stopped before letting go drops them instead.
+          const fresh = event.timeStamp - lastSample.t < 80 && seconds > 0.01;
+          walker.vx = fresh ? clamp((lastSample.x - first.x) / seconds) : 0;
+          walker.vy = fresh ? clamp((first.y - lastSample.y) / seconds) : 0;
+          walker.spin = walker.vx * 0.5;
+          walker.mode = "fly";
+        };
+        body.addEventListener("pointerdown", down);
+        body.addEventListener("pointermove", move);
+        body.addEventListener("pointerup", up);
+        body.addEventListener("pointercancel", up);
+        listeners.push(() => {
+          body.removeEventListener("pointerdown", down);
+          body.removeEventListener("pointermove", move);
+          body.removeEventListener("pointerup", up);
+          body.removeEventListener("pointercancel", up);
+        });
+      });
+      unbind = () => listeners.forEach((remove) => remove());
+
       let last = now;
       const step = (time: number) => {
         // Capped, so a tab coming back from the background doesn't jump.
-        const seconds = Math.min((time - last) / 1000, 0.1);
+        const seconds = Math.min((time - last) / 1000, 0.05);
         last = time;
+        let lifted = false;
         walkers.forEach((walker, index) => {
           const track = tracks.current[index];
           const body = bodies.current[index];
           if (!track || !body) return;
-          if (time >= walker.until) {
-            walker.activity = nextActivity(walker, members[index].activities);
-            const [min, max] = PACE[walker.activity].duration;
-            walker.until = time + random(min, max);
-            // Sometimes set off the other way after a pause.
-            if (PACE[walker.activity].speed > 0 && Math.random() < 0.4) walker.direction = walker.direction === 1 ? -1 : 1;
-          }
-          const speed = PACE[walker.activity].speed * walker.speed;
-          if (speed > 0) {
-            const width = Math.max(track.clientWidth, 1);
-            walker.x += (walker.direction * speed * seconds) / width;
-            if (walker.x >= 1 || walker.x <= 0) {
-              walker.x = Math.min(Math.max(walker.x, 0), 1);
-              walker.direction = walker.direction === 1 ? -1 : 1;
+          const width = Math.max(track.clientWidth, 1);
+
+          if (walker.mode === "fly") {
+            walker.vy -= GRAVITY * seconds;
+            walker.px += walker.vx * seconds;
+            walker.y += walker.vy * seconds;
+            walker.angle += walker.spin * seconds;
+            // The sides of the screen and its top (above the meadow) are walls.
+            const ceiling = Math.max(window.innerHeight - 200, 200);
+            if (walker.px < 0 || walker.px > width) {
+              walker.px = Math.min(Math.max(walker.px, 0), width);
+              walker.vx = -walker.vx * WALL_BOUNCE;
+              walker.spin = -walker.spin * 0.7;
+            }
+            if (walker.y > ceiling) {
+              walker.y = ceiling;
+              walker.vy = -Math.abs(walker.vy) * BOUNCE;
+            }
+            if (walker.y <= 0) {
+              walker.y = 0;
+              if (walker.vy < -180) {
+                walker.vy = -walker.vy * BOUNCE;
+                walker.vx *= 0.8;
+                walker.spin *= 0.5;
+              } else {
+                // Rolling to a stop on the grass, standing up again.
+                walker.vy = 0;
+                walker.vx *= Math.exp(-5 * seconds);
+                walker.angle *= Math.exp(-8 * seconds);
+                walker.spin = 0;
+                if (Math.abs(walker.vx) < 20 && Math.abs(walker.angle) < 3) {
+                  walker.mode = "walk";
+                  walker.x = walker.px / width;
+                  walker.angle = 0;
+                  walker.activity = "idle";
+                  walker.until = time + random(1200, 2500);
+                }
+              }
             }
           }
-          track.style.transform = `translateX(${(walker.x * 100).toFixed(2)}%)`;
-          body.dataset.activity = walker.activity;
+
+          if (walker.mode === "walk") {
+            if (time >= walker.until) {
+              walker.activity = nextActivity(walker, members[index].activities);
+              const [min, max] = PACE[walker.activity].duration;
+              walker.until = time + random(min, max);
+              // Sometimes set off the other way after a pause.
+              if (PACE[walker.activity].speed > 0 && Math.random() < 0.4) walker.direction = walker.direction === 1 ? -1 : 1;
+            }
+            const speed = PACE[walker.activity].speed * walker.speed;
+            if (speed > 0) {
+              walker.x += (walker.direction * speed * seconds) / width;
+              if (walker.x >= 1 || walker.x <= 0) {
+                walker.x = Math.min(Math.max(walker.x, 0), 1);
+                walker.direction = walker.direction === 1 ? -1 : 1;
+              }
+            }
+            track.style.transform = `translateX(${(walker.x * 100).toFixed(2)}%)`;
+            body.style.rotate = "";
+            body.style.transformOrigin = "";
+          } else {
+            lifted = true;
+            track.style.transform = `translate(${walker.px.toFixed(1)}px, ${(-walker.y).toFixed(1)}px)`;
+            body.style.rotate = `${walker.angle.toFixed(1)}deg`;
+            // Tumbles around its middle in the air.
+            body.style.transformOrigin = "center";
+            if (Math.abs(walker.vx) > 30) walker.direction = walker.vx > 0 ? 1 : -1;
+          }
+          body.dataset.activity = walker.mode === "walk" ? walker.activity : "idle";
           body.dataset.direction = walker.direction === 1 ? "right" : "left";
         });
+        // In the air they are drawn in front of the page (but behind the phone's menu).
+        if (meadowRef.current) meadowRef.current.style.zIndex = lifted ? "5" : "";
         frame = requestAnimationFrame(step);
       };
       frame = requestAnimationFrame(step);
@@ -194,20 +346,26 @@ export function Family({ members }: { members: MeadowMember[] }) {
 
     const stop = () => {
       cancelAnimationFrame(frame);
+      unbind();
+      unbind = () => {};
       bodies.current.forEach((body) => body && (body.dataset.activity = "idle"));
     };
 
-    const update = () => (motion.matches ? stop() : start());
+    const update = () => {
+      stop();
+      if (!motion.matches) start();
+    };
     update();
     motion.addEventListener("change", update);
     return () => {
       motion.removeEventListener("change", update);
-      cancelAnimationFrame(frame);
+      stop();
     };
   }, [members]);
 
   return (
-    <div aria-hidden className={`pointer-events-none fixed inset-x-0 -z-10 h-24 ${MEADOW_FLOOR}`}>
+    // z-0, under the page (z-[1] in the layout) but over the body, so a tap can reach the family.
+    <div ref={meadowRef} aria-hidden className={`pointer-events-none fixed inset-x-0 z-0 h-24 ${MEADOW_FLOOR}`}>
       {members.map((member, index) => (
         // The track is the meadow's width minus one character: moving it by 0–100% of its
         // own width walks the character from edge to edge, at any screen size.
@@ -230,7 +388,8 @@ export function Family({ members }: { members: MeadowMember[] }) {
             }}
             data-activity="idle"
             data-direction={index % 2 === 0 ? "right" : "left"}
-            className="meadow-walker"
+            // Can be picked up and thrown (see the effect above).
+            className="meadow-walker pointer-events-auto w-fit cursor-grab touch-none select-none active:cursor-grabbing"
             style={{ transform: `scale(${member.role === "child" ? 0.8 : 1})` }}
           >
             <Character
