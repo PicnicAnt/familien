@@ -13,11 +13,17 @@ import { addWishesFromPhoto } from "../wish-photo-actions";
  */
 export function WishPhotoButton({
   listId,
+  inventory = false,
   onAdded,
 }: {
   listId: string;
+  /** An inventory list: the photo is of the fridge or a cupboard, and groceries are read. */
+  inventory?: boolean;
   onAdded: (items: ListItemDto[]) => void;
 }) {
+  const texts = inventory
+    ? { added: strings.lists.inventoryPhotoAdded, none: strings.lists.inventoryPhotoNone }
+    : { added: strings.lists.photoAdded, none: strings.lists.photoNone };
   const inputRef = useRef<HTMLInputElement>(null);
   const tokenRef = useRef<string | null>(null);
   const [isReading, setIsReading] = useState(false);
@@ -44,14 +50,14 @@ export function WishPhotoButton({
       if (result.ok) {
         onAdded(result.items);
         setMessage({
-          text: strings.lists.photoAdded(result.added),
+          text: texts.added(result.added),
           isError: false,
         });
       } else if (result.reason !== "stopped") {
         setMessage({
           text:
             result.reason === "none"
-              ? strings.lists.photoNone
+              ? texts.none
               : strings.lists.photoError,
           isError: true,
         });

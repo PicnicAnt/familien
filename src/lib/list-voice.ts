@@ -30,7 +30,12 @@ const ChangeSchema = z.object({
   summary: z.string(),
 });
 
-const KINDS = { shopping: "en indkøbsliste", todo: "en huskeliste", wishlist: "en ønskeseddel" } as const;
+const KINDS = {
+  shopping: "en indkøbsliste",
+  todo: "en huskeliste",
+  wishlist: "en ønskeseddel",
+  inventory: "en inventarliste over de madvarer, familien har derhjemme (hak af = brugt op)",
+} as const;
 
 const PROMPT = `Du retter en liste i en dansk families app ud fra en besked, de har indtalt (talegenkendelse, så der kan være stavefejl og manglende tegnsætning).
 Listens punkter har numre. Gør præcis det, de beder om:

@@ -15,7 +15,8 @@ import {
 } from "drizzle-orm/pg-core";
 
 export const familyRole = pgEnum("family_role", ["adult", "child"]);
-export const listType = pgEnum("list_type", ["shopping", "todo", "wishlist"]);
+/** inventory: what the family has at home (fridge, cupboards), used by the meal plan. */
+export const listType = pgEnum("list_type", ["shopping", "todo", "wishlist", "inventory"]);
 
 /** Emails that are allowed to log in. Checked on every Google sign-in. */
 export const allowedUsers = pgTable("allowed_users", {

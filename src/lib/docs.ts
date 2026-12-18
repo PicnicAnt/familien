@@ -150,6 +150,21 @@ export const AI_FLOWS: AiFlowDoc[] = [
     code: "src/lib/wish-photo-reader.ts",
   },
   {
+    feature: "scan-inventory",
+    title: "Scan (inventar)",
+    where: "Inventar",
+    trigger: "du tager eller vælger et billede af køleskabet, et skab, fryseren eller indkøbsposerne.",
+    model: "Opus 5.5",
+    steps: [
+      "Billedet sendes til Claude, som først vurderer, om det viser madvarer.",
+      "Varerne skrives som almindelige danske varenavne uden mærke og mængde (“Mælk”, “Hakkede tomater”), én pr. slags. Kun varer, Claude tydeligt kan genkende. Højst 60.",
+      "Varerne tilføjes listen; dem, der allerede står der, springes over.",
+      "Madplanen bruger listen: ingredienser, I har (samme navn, ental/flertal, eller fx “Hvidløg” ved “2 fed hvidløg”), er mærket “Har vi” og ikke valgt til indkøbslisten.",
+    ],
+    saved: "Varerne. Billedet gemmes ikke.",
+    code: "src/lib/inventory-photo-reader.ts, src/lib/inventory-match.ts",
+  },
+  {
     feature: "sort-items",
     title: "Sortér efter butik og emojis",
     where: "Indkøbslister",

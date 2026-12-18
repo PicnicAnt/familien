@@ -12,6 +12,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-18",
     items: [
+      "Lister: en ny slags liste, Inventar, over det I har derhjemme. Tilføj varer selv, med tale, eller tag et billede af køleskabet eller skabet med “Scan”. Hak en vare af, når den er brugt op.",
+      "Madplan: ingredienser, der står på Inventar, er mærket “Har vi” og er ikke valgt til indkøbslisten.",
       "Lister: en mikrofon i rækken af knapper under feltet. Sig fx “tilføj mælk og fjern bananerne”, og tryk “Gem”.",
       "Ret med tale (lister, opskrifter og Lav mad): når du trykker “Gem”, vises rettelsen med det samme. Fejler det at gemme, rulles den tilbage, og du får besked.",
       "Opskrifter: et søgefelt finder opskrifter på ret, beskrivelse eller ingredienser; de bedste træffere står øverst.",

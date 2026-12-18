@@ -4,6 +4,7 @@ import { pageToday } from "@/lib/clock";
 import { getFamilyMembers } from "@/lib/family";
 import { PLAN_DAYS } from "@/lib/meal-types";
 import { getCachedMealPlan } from "@/lib/meals";
+import { getInventory } from "@/lib/lists";
 import { strings } from "@/lib/strings";
 import { MealPlanner } from "./meal-planner";
 import { Suspense } from "react";
@@ -24,10 +25,11 @@ export default function MealsPage() {
 async function MealsContent() {
   await requireUser();
   const today = await pageToday();
-  const [family, plan, calendar] = await Promise.all([
+  const [family, plan, calendar, inventory] = await Promise.all([
     getFamilyMembers(),
     getCachedMealPlan(today, PLAN_DAYS),
     getCalendarEvents(),
+    getInventory(),
   ]);
   // The calendar beside each day, to see who is home and how busy the day is. None if it can't be read.
   const events =
@@ -74,6 +76,7 @@ async function MealsContent() {
         initialDays={plan}
         events={events}
         family={family.map((member) => ({ id: member.id, name: member.name, color: member.color }))}
+        inventory={inventory}
       />
     </div>
   );

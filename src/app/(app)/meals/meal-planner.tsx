@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { ServingsStepper, useServings } from "@/components/servings-stepper";
 import { parseServings, scaleAmount } from "@/lib/servings";
 import { cancelAiWork } from "@/lib/ai-cancel";
@@ -18,6 +18,7 @@ import {
 } from "@/lib/meal-types";
 import { formatPrice, storeName } from "@/lib/stores";
 import { StoreIcon } from "@/components/store-icon";
+import { haveIngredient, inventoryWords } from "@/lib/inventory-match";
 import { strings } from "@/lib/strings";
 import {
   addIngredientsToShoppingList,
@@ -37,13 +38,17 @@ export function MealPlanner({
   initialDays,
   events,
   family,
+  inventory: inventoryItems,
 }: {
   today: string;
   initialDays: MealDayDto[];
   /** Calendar events per day ("YYYY-MM-DD"). */
   events: Record<string, DayEvent[]>;
   family: Member[];
+  /** What the family has at home (the inventory lists): those ingredients start unchecked. */
+  inventory: string[];
 }) {
+  const inventory = useMemo(() => inventoryWords(inventoryItems), [inventoryItems]);
   const [days, setDays] = useState(initialDays);
   // A fresh copy of the page (see RefreshIfStale) brings newer days.
   const [shownInitial, setShownInitial] = useState(initialDays);
@@ -285,6 +290,7 @@ export function MealPlanner({
         {days.map((day) => (
           <li key={day.date}>
             <DayCard
+              inventory={inventory}
               day={day}
               label={dayLabel(day.date, today)}
               defaultOpen={day.date === today}
@@ -352,6 +358,7 @@ function dayLabel(date: string, today: string): string {
 }
 
 function DayCard({
+  inventory,
   day,
   label,
   defaultOpen,
@@ -371,6 +378,7 @@ function DayCard({
   onClear,
   onAddToList,
 }: {
+  inventory: string[][];
   day: MealDayDto;
   label: string;
   /** Today opens; the other days show only their dish until tapped. */
@@ -545,6 +553,7 @@ function DayCard({
               dish={day.dish}
               servings={day.recipe?.servings ?? null}
               open={!!day.recipe}
+              inventory={inventory}
               showOffers={showOffers}
               disabled={isBusy}
               onAdd={onAddToList}
@@ -694,6 +703,7 @@ function IngredientList({
   dish,
   servings,
   open,
+  inventory,
   showOffers,
   disabled,
   onAdd,
@@ -704,16 +714,20 @@ function IngredientList({
   servings: string | null;
   /** Folded open from the start: when a recipe is chosen. */
   open: boolean;
+  /** The inventory lists' items (see inventoryWords): what is at home starts unchecked. */
+  inventory: string[][];
   showOffers: boolean;
   disabled: boolean;
   onAdd: (names: string[]) => void;
 }) {
   const id = useId();
-  // Everything starts out chosen. Once some are on the list, the rest were left out on purpose.
+  // What the family has at home is marked, and not bought again.
+  const have = new Set(ingredients.filter((item) => haveIngredient(item.name, inventory)).map((item) => item.name));
+  // Everything else starts out chosen. Once some are on the list, the rest were left out on purpose.
   const [chosen, setChosen] = useState(() =>
     ingredients.some((item) => item.onList)
       ? new Set<string>()
-      : new Set(ingredients.map((item) => item.name)),
+      : new Set(ingredients.filter((item) => !have.has(item.name)).map((item) => item.name)),
   );
   const remaining = ingredients.filter((item) => !item.onList);
   const baseServings = parseServings(servings);
@@ -771,7 +785,14 @@ function IngredientList({
                   {item.emoji}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[0.95rem] text-stone-900">{name}</span>
+                  <span className="block text-[0.95rem] text-stone-900">
+                    {name}
+                    {have.has(item.name) && !item.onList && (
+                      <span className="ml-2 rounded-full bg-lilac/15 px-2 py-0.5 align-middle text-xs font-medium text-lilac">
+                        {strings.meals.haveIt}
+                      </span>
+                    )}
+                  </span>
                   {showOffers && item.offer && (
                     <span
                       className="mt-0.5 flex items-center gap-1 text-xs font-medium text-amber-900"

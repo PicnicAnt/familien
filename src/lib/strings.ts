@@ -193,6 +193,7 @@ export const strings = {
     findRecipe: "Find opskrift",
     findNewRecipe: "Find ny opskrift",
     chooseNewRecipe: "Vælg ny opskrift",
+    haveIt: "Har vi",
     automatic: "Automatisk",
     findRecipeAuto: "Lad Claude finde en opskrift til retten",
     findRecipeAgain: "Prøv igen",
@@ -393,7 +394,7 @@ export const strings = {
     voiceFailed: "Kunne ikke forstå beskeden. Prøv igen.",
     title: "Lister",
     empty: "Der er ingen lister endnu.",
-    types: { shopping: "Indkøb", todo: "To do", wishlist: "Ønskeseddel" },
+    types: { shopping: "Indkøb", todo: "To do", wishlist: "Ønskeseddel", inventory: "Inventar" },
     openItems: (count: number) => (count === 1 ? "1 åben" : `${count} åbne`),
     back: "Alle lister",
     switcher: "Lister",
@@ -417,9 +418,19 @@ export const strings = {
     },
     menuSaveFailed: "Kunne ikke gemme. Prøv igen.",
 
-    addPlaceholder: { shopping: "Tilføj vare…", todo: "Tilføj opgave…", wishlist: "Tilføj ønske… (evt. med link)" },
+    addPlaceholder: {
+      shopping: "Tilføj vare…",
+      todo: "Tilføj opgave…",
+      wishlist: "Tilføj ønske… (evt. med link)",
+      inventory: "Tilføj vare, I har…",
+    },
     addButton: "Tilføj",
-    emptyOpen: { shopping: "Indkøbslisten er tom.", todo: "Ingen opgaver.", wishlist: "Ingen ønsker endnu." },
+    emptyOpen: {
+      shopping: "Indkøbslisten er tom.",
+      todo: "Ingen opgaver.",
+      wishlist: "Ingen ønsker endnu.",
+      inventory: "Ingen varer endnu. Tilføj dem, eller tag et billede af køleskabet eller skabet.",
+    },
     addLink: "Tilføj link",
     editLink: "Ret link",
     linkFor: (text: string) => `Link til ${text}`,
@@ -442,6 +453,9 @@ export const strings = {
       count === 0 ? "Alle ønskerne på billedet står allerede på listen." : count === 1 ? "1 ønske er lagt på listen." : `${count} ønsker er lagt på listen.`,
     photoNone: "Kunne ikke finde nogen ønsker på billedet. Prøv et skarpere billede.",
     photoError: "Kunne ikke læse billedet lige nu. Prøv igen.",
+    inventoryPhotoAdded: (count: number) =>
+      count === 0 ? "Alle varerne på billedet står allerede på listen." : count === 1 ? "1 vare er lagt på listen." : `${count} varer er lagt på listen.`,
+    inventoryPhotoNone: "Kunne ikke se nogen madvarer på billedet. Prøv et skarpere billede.",
     copyShareLink: "Del",
     /** The toggle's text; the eye (open or struck through) and aria-pressed say if they show. */
     reservations: "Reservationer",

@@ -190,6 +190,13 @@
       "when": 1797527108758,
       "tag": "0026_push_timers",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797600336945,
+      "tag": "0027_inventory_lists",
+      "breakpoints": true
     }
   ]
 }

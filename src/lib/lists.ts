@@ -38,6 +38,21 @@ async function getRestock(listId: string, items: ListItemDto[]): Promise<Restock
 
 export const isUuid = (value: string) => z.uuid().safeParse(value).success;
 
+/**
+ * What the family has at home: the items not ticked off (used up) on every inventory list.
+ * Cached: callers check the login first.
+ */
+export async function getInventory(): Promise<string[]> {
+  "use cache";
+  cacheTag(TAGS.lists);
+  const rows = await db
+    .select({ text: todoItems.text })
+    .from(todoItems)
+    .innerJoin(todoLists, eq(todoLists.id, todoItems.listId))
+    .where(and(eq(todoLists.type, "inventory"), eq(todoItems.isDone, false)));
+  return rows.map((row) => row.text);
+}
+
 /** All lists with the number of items not yet done. Cached: callers check the login first. */
 export async function getListsWithOpenCounts() {
   "use cache";

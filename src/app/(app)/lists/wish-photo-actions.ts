@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { changed } from "@/lib/cache-tags";
 import { db, schema } from "@/lib/db";
@@ -9,6 +9,7 @@ import { MAX_PHOTO_BASE64, type ListItemDto, newId } from "@/lib/list-types";
 import { insertItems } from "@/lib/list-mutations";
 import { queryListItems } from "@/lib/lists";
 import { requireUser } from "@/lib/session";
+import { readInventoryPhoto } from "@/lib/inventory-photo-reader";
 import { readWishPhoto } from "@/lib/wish-photo-reader";
 
 const { todoLists } = schema;
@@ -24,7 +25,8 @@ export type WishPhotoResult =
   | { ok: false; reason: "none" | "error" | "stopped" };
 
 /**
- * "Tag billede": Claude reads the wishes on a photo of a wish list and they are added to it.
+ * "Scan": Claude reads the wishes on a photo of a wish list, or the groceries on a photo of the
+ * fridge or a cupboard for an inventory list, and they are added to it.
  * Wishes already on the list are skipped. `token` lets the app stop it (see cancelAiWork):
  * then nothing is added.
  */
@@ -39,13 +41,16 @@ export async function addWishesFromPhoto(
   const workToken = aiToken.parse(token);
 
   const [list] = await db
-    .select({ id: todoLists.id })
+    .select({ type: todoLists.type })
     .from(todoLists)
-    .where(and(eq(todoLists.id, id), eq(todoLists.type, "wishlist")));
-  if (!list) throw new Error("Not a wish list");
+    .where(and(eq(todoLists.id, id), inArray(todoLists.type, ["wishlist", "inventory"])));
+  if (!list) throw new Error("Not a wish or inventory list");
 
   try {
-    const wishes = await readWishPhoto(image);
+    const wishes =
+      list.type === "inventory"
+        ? (await readInventoryPhoto(image)).map((text) => ({ text, link: null }))
+        : await readWishPhoto(image);
     if (await wasCancelled(workToken)) return { ok: false, reason: "stopped" };
     if (wishes.length === 0) return { ok: false, reason: "none" };
 

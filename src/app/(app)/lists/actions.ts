@@ -38,8 +38,8 @@ const wishLink = z
   .transform((value) => parseLink(value) ?? "")
   .pipe(z.url({ protocol: /^https?$/ }).max(MAX_LINK_LENGTH));
 const listName = z.string().trim().min(1).max(MAX_LIST_NAME_LENGTH);
-const listType = z.enum(["shopping", "todo", "wishlist"]);
-const LIST_TYPE_ICONS = { shopping: "basket", todo: "check", wishlist: "gift" } as const;
+const listType = z.enum(["shopping", "todo", "wishlist", "inventory"]);
+const LIST_TYPE_ICONS = { shopping: "basket", todo: "check", wishlist: "gift", inventory: "box" } as const;
 
 /** Every item action checks the user and the list, and returns the list's fresh items. */
 async function withList(

@@ -674,6 +674,21 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
         </div>
       )}
 
+      {type === "inventory" && (
+        <div className="flex flex-wrap items-center justify-end gap-1">
+          {voice}
+          <WishPhotoButton
+            listId={listId}
+            inventory
+            onAdded={(fresh) => {
+              if (pendingRef.current === 0 && !isBusy()) setItems(fresh);
+              else void refetch();
+            }}
+          />
+          {openItems.length >= 2 && reorderButton("rounded-lg")}
+        </div>
+      )}
+
       {type === "wishlist" && (
         // On phones the buttons share the full width on one line (made for Pixel 10, 412 px).
         <div className="flex flex-wrap items-center justify-end gap-1 max-sm:[&>button]:flex-1 max-sm:[&>button]:justify-center max-sm:[&_button]:gap-1.5 max-sm:[&_button]:px-2.5">

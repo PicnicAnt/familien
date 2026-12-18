@@ -1,6 +1,6 @@
 /** Shapes shared between the server and the client list UI (plain JSON, no Dates). */
 
-export type ListType = "shopping" | "todo" | "wishlist";
+export type ListType = "shopping" | "todo" | "wishlist" | "inventory";
 
 export type ListItemDto = {
   id: string;

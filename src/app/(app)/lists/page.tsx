@@ -49,6 +49,7 @@ async function ListsContent() {
             <option value="shopping">{strings.lists.types.shopping}</option>
             <option value="todo">{strings.lists.types.todo}</option>
             <option value="wishlist">{strings.lists.types.wishlist}</option>
+            <option value="inventory">{strings.lists.types.inventory}</option>
           </select>
           <button
             type="submit"

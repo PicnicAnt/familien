@@ -6,6 +6,7 @@ import { db, schema } from "@/lib/db";
 export const AI_FEATURES = {
   "find-shop": "Find side (ønskeseddel)",
   "scan-wishes": "Scan (ønskeseddel)",
+  "scan-inventory": "Scan (inventar)",
   "sort-items": "Sortér efter butik og emojis",
   "offer-matching": "Tilbud til listen",
   "offer-prices": "Normalpriser på tilbud",
