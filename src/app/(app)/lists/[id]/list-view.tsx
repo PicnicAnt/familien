@@ -809,6 +809,8 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
                     item={item}
                     // Wishes are not bought again, so no count.
                     timesTicked={type === "wishlist" ? 0 : ticksOf(item.text)}
+                    // Wishes: no empty slot, so the put-back arrow lines up with the open wishes' search button.
+                    handle={type === "wishlist" ? <></> : undefined}
                     reservation={reservationOf(item)}
                     isEditing={false}
                     onToggle={() => toggle(item)}
