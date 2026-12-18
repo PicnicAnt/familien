@@ -1,17 +1,21 @@
 /**
  * What is new in the app, newest first: one entry per day, written for the family (the git
- * history has every detail). Add new changes to the top.
+ * history has every detail). Add new changes to the top, and keep the day's summary current.
  */
 export type ReleaseNote = {
   /** "2026-12-17" */
   date: string;
+  /** A few keywords for the day, shown while its entry is folded. Update it with the items. */
+  summary: string;
   items: string[];
 };
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-18",
+    summary: "Inventar, kast familien rundt, prompts i Dokumentation, tale på lister, søgning i Opskrifter",
     items: [
+      "Release notes: hver dag kan foldes sammen; den nyeste er åben, og de andre viser et par stikord.",
       "Engen: træk i familien nederst på skærmen, og kast dem rundt. De flyver, hopper fra kanterne og ruller, til de lander og går videre. De støder ind i hinanden og vælter dem, de rammer.",
       "Dokumentation: hver AI-funktion viser nu de prompts, den sender til Claude, og hvad der sendes med.",
       "Inventar: Scan skriver sodavand med mærke, fx “Pepsi Max” eller “Coca-Cola”, og kun “Sodavand”, hvis mærket ikke kan ses.",
@@ -31,6 +35,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   },
   {
     date: "2026-12-17",
+    summary: "Opskrifter i appen, timere der ringer, enklere madplan, forbrugsgraf, temperatur på himlen",
     items: [
       "Lav mad: timer-beskeden på telefonen ringer og vibrerer igen hvert 12. sekund (op til 1 minut), indtil du trykker på den eller swiper den væk. Den nævner trinnet, og et tryk åbner Lav mad ved netop det trin.",
       "Lav mad: timeren står nu nederst i trinnet i stedet for til højre, så teksten får hele bredden.",
@@ -60,6 +65,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   },
   {
     date: "2026-12-16",
+    summary: "Opskrifter, Lav mad, ønskesedler, Claude-forbrug, familien på engen",
     items: [
       "Ny side: Opskrifter. Gem en ret fra madplanen med bogmærket, læs ingredienser og fremgangsmåde, giv 1–5 stjerner og brug “Lav mad”.",
       "Find opskrift bruger en gemt opskrift, når retten er den samme, også under et andet navn (“Flæskesteg” finder “Flæskesteg med brunede kartofler…”). En ret uden beskrivelse får en fra opskriften.",
@@ -82,10 +88,12 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   },
   {
     date: "2026-12-15",
+    summary: "Nattehimmel",
     items: ["En animeret nattehimmel efter kl. 22, og en lysere dagshimmel."],
   },
   {
     date: "2026-12-14",
+    summary: "Kalender, nattehimmel, app på telefonen, “Mangler vi?”, tilbud i Aabybro",
     items: [
       "Kalender: familiens fælles Google-kalender, og dagens aftaler på madplanen.",
       "Nattehimmel: et mørkt tema med en himmel, der følger tiden og vejret.",
@@ -101,6 +109,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   },
   {
     date: "2026-12-13",
+    summary: "Første udgave: lister, tilbud, madplan og familien",
     items: [
       "Familien er født: Google-login, indkøbslister og huskelister.",
       "“Sortér efter butik” sætter varerne i butikkens rækkefølge og giver dem emojis.",
