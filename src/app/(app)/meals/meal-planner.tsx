@@ -39,6 +39,7 @@ export function MealPlanner({
   events,
   family,
   inventory: inventoryItems,
+  inventoryListId,
 }: {
   today: string;
   initialDays: MealDayDto[];
@@ -47,6 +48,8 @@ export function MealPlanner({
   family: Member[];
   /** What the family has at home (the inventory lists): those ingredients start unchecked. */
   inventory: string[];
+  /** The inventory list the ingredients link to; none yet: the lists page, to make one. */
+  inventoryListId: string | null;
 }) {
   const inventory = useMemo(() => inventoryWords(inventoryItems), [inventoryItems]);
   const [days, setDays] = useState(initialDays);
@@ -291,6 +294,7 @@ export function MealPlanner({
           <li key={day.date}>
             <DayCard
               inventory={inventory}
+              inventoryHref={inventoryListId ? `/lists/${inventoryListId}` : "/lists"}
               day={day}
               label={dayLabel(day.date, today)}
               defaultOpen={day.date === today}
@@ -359,6 +363,7 @@ function dayLabel(date: string, today: string): string {
 
 function DayCard({
   inventory,
+  inventoryHref,
   day,
   label,
   defaultOpen,
@@ -379,6 +384,7 @@ function DayCard({
   onAddToList,
 }: {
   inventory: string[][];
+  inventoryHref: string;
   day: MealDayDto;
   label: string;
   /** Today opens; the other days show only their dish until tapped. */
@@ -554,6 +560,7 @@ function DayCard({
               servings={day.recipe?.servings ?? null}
               open={!!day.recipe}
               inventory={inventory}
+              inventoryHref={inventoryHref}
               showOffers={showOffers}
               disabled={isBusy}
               onAdd={onAddToList}
@@ -704,6 +711,7 @@ function IngredientList({
   servings,
   open,
   inventory,
+  inventoryHref,
   showOffers,
   disabled,
   onAdd,
@@ -716,6 +724,7 @@ function IngredientList({
   open: boolean;
   /** The inventory lists' items (see inventoryWords): what is at home starts unchecked. */
   inventory: string[][];
+  inventoryHref: string;
   showOffers: boolean;
   disabled: boolean;
   onAdd: (names: string[]) => void;
@@ -835,16 +844,30 @@ function IngredientList({
           );
         })}
       </ul>
-      {remaining.length > 0 && (
-        <button
-          type="button"
-          onClick={() => onAdd(remaining.filter((item) => chosen.has(item.name)).map((item) => item.name))}
-          disabled={disabled || chosen.size === 0}
-          className="mt-3 rounded-lg bg-stone-900 px-3.5 py-2 text-sm font-medium text-white disabled:opacity-40"
+      <div className="mt-3 flex items-center justify-between gap-3">
+        {remaining.length > 0 ? (
+          <button
+            type="button"
+            onClick={() => onAdd(remaining.filter((item) => chosen.has(item.name)).map((item) => item.name))}
+            disabled={disabled || chosen.size === 0}
+            className="rounded-lg bg-stone-900 px-3.5 py-2 text-sm font-medium text-white disabled:opacity-40"
+          >
+            {strings.meals.addChosen(chosen.size)}
+          </button>
+        ) : (
+          <span />
+        )}
+        <Link
+          href={inventoryHref}
+          className="flex shrink-0 items-center gap-1.5 text-sm font-medium text-stone-600 hover:text-stone-900"
         >
-          {strings.meals.addChosen(chosen.size)}
-        </button>
-      )}
+          <svg aria-hidden viewBox="0 0 24 24" className="size-4 fill-none stroke-current stroke-2" strokeLinejoin="round">
+            <path d="M3 8l9-5 9 5v8l-9 5-9-5z" />
+            <path d="M3 8l9 5 9-5M12 13v8" />
+          </svg>
+          {strings.lists.types.inventory}
+        </Link>
+      </div>
     </fieldset>
     </Foldable>
   );

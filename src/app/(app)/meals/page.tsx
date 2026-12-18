@@ -76,7 +76,8 @@ async function MealsContent() {
         initialDays={plan}
         events={events}
         family={family.map((member) => ({ id: member.id, name: member.name, color: member.color }))}
-        inventory={inventory}
+        inventory={inventory.items}
+        inventoryListId={inventory.listId}
       />
     </div>
   );
