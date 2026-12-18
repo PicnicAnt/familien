@@ -385,6 +385,12 @@ export const strings = {
   },
 
   lists: {
+    voice: "Ret listen med tale",
+    voiceListening: "Lytter… tryk for at stoppe",
+    voiceWorking: "Retter listen…",
+    voiceSave: "Gem",
+    voiceDiscard: "Annuller",
+    voiceFailed: "Kunne ikke forstå beskeden. Prøv igen.",
     title: "Lister",
     empty: "Der er ingen lister endnu.",
     types: { shopping: "Indkøb", todo: "To do", wishlist: "Ønskeseddel" },

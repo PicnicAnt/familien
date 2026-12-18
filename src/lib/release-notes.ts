@@ -12,6 +12,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-18",
     items: [
+      "Lister: en mikrofon ved feltet, hvor man tilføjer. Sig fx “tilføj mælk og fjern bananerne”, og tryk “Gem”.",
+      "Ret med tale (lister, opskrifter og Lav mad): når du trykker “Gem”, vises rettelsen med det samme. Fejler det at gemme, rulles den tilbage, og du får besked.",
       "Opskrifter: et søgefelt finder opskrifter på ret, beskrivelse eller ingredienser; de bedste træffere står øverst.",
       "Madplan: “Find opskrift” ved en ret uden opskrift åbner Opskrifter med en søgning på retten.",
       "Madplan: på en tom dag står “Foreslå ret” til højre for feltet, og nedenunder kun “Vælg opskrift” (og tiden).",

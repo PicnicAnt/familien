@@ -15,6 +15,7 @@ export const AI_FEATURES = {
   "link-price": "Pris på link (ønskeseddel)",
   "dinner-offers": "Tilbud til aftensmad (sortering)",
   "voice-recipe": "Ret opskrift med tale",
+  "voice-list": "Ret liste med tale",
 } as const;
 
 export type AiFeature = keyof typeof AI_FEATURES;

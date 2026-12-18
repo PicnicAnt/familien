@@ -51,6 +51,7 @@ import {
 import { strings } from "@/lib/strings";
 import {
   addItems,
+  applyListVoiceChange,
   autoSortItems,
   clearDoneItems,
   deleteItem,
@@ -66,6 +67,8 @@ import { WishLink, useWishLinkEditor } from "@/components/wish-link";
 import { ReservationTag, useReservations } from "./reservations";
 import { CopyShareLink } from "./list-share-settings";
 import { WishPhotoButton } from "./wish-photo-button";
+import { ListVoice } from "./list-voice";
+import type { ListVoiceChange } from "@/lib/list-voice";
 
 const POLL_INTERVAL_MS = 5000;
 const MAX_SUGGESTIONS = 6;
@@ -277,6 +280,41 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
     ).then(() => {
       for (const item of newItems) if (item.link) void lookUpPrice(item.id, item.link);
     });
+  }
+
+  /** "Ret med tale": the planned change shows at once; the server's list replaces it (or rolls it back). */
+  function applyVoice(change: ListVoiceChange) {
+    const added = change.add.map((text) => ({ id: newId(), text }));
+    const emojiOf = (text: string) =>
+      suggestions.find((suggestion) => suggestion.key === categoryKey(text))?.emoji ?? null;
+    void mutate(
+      (current) => {
+        const removed = new Set(change.remove);
+        const done = new Set(change.done);
+        const undone = new Set(change.undone);
+        const renamed = new Map(change.rename.map((entry) => [entry.id, entry.text]));
+        let next = Math.max(-1, ...current.map((item) => item.sortOrder)) + 1;
+        const result = current
+          .filter((item) => !removed.has(item.id))
+          .map((item) => ({
+            ...item,
+            text: renamed.get(item.id) ?? item.text,
+            isDone: done.has(item.id) ? true : undone.has(item.id) ? false : item.isDone,
+            sortOrder: undone.has(item.id) ? next++ : item.sortOrder,
+          }));
+        const known = new Map(result.map((item) => [item.text.toLocaleLowerCase("da-DK"), item]));
+        for (const item of added) {
+          const match = known.get(item.text.toLocaleLowerCase("da-DK"));
+          if (match) {
+            match.isDone = false;
+            continue;
+          }
+          result.push({ ...item, link: null, emoji: emojiOf(item.text), isDone: false, sortOrder: next++, linkRating: null, linkReviews: null, linkPriceOre: null, linkPriceSource: null, reservation: null });
+        }
+        return sortItems(result);
+      },
+      () => applyListVoiceChange(listId, { ...change, add: added }),
+    );
   }
 
   function changeDraft(value: string) {
@@ -491,8 +529,10 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
 
   return (
     <div className="space-y-4">
+      {/* The add field, and beside it the microphone; what it heard goes on its own line below. */}
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
       <form
-        className="relative flex gap-2"
+        className="relative flex min-w-0 flex-1 gap-2"
         onSubmit={(event) => {
           event.preventDefault();
           submitDraft();
@@ -571,6 +611,8 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
           {suggestionsOpen ? strings.lists.suggestionCount(matches.length) : ""}
         </p>
       </form>
+      <ListVoice listId={listId} onSave={applyVoice} />
+      </div>
 
       {type === "shopping" && openItems.length >= 1 && (
         <div className="flex flex-wrap justify-end gap-1">

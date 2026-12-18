@@ -25,6 +25,7 @@ import { readPagePrice } from "@/lib/page-price";
 import type { MatchedOffer } from "@/lib/stores";
 import { requireUser } from "@/lib/session";
 import { aiToken, wasCancelled } from "@/lib/ai-work";
+import { planListChange, type ListVoiceChange } from "@/lib/list-voice";
 
 const { listItemHistory, listItemTicks, todoItems, todoLists } = schema;
 
@@ -440,4 +441,75 @@ export async function deleteList(listId: string): Promise<void> {
   await db.delete(todoLists).where(eq(todoLists.id, id));
   changed("lists");
   redirect("/lists");
+}
+
+/**
+ * "Ret med tale": what a spoken (or typed) message would change on the list, worked out by
+ * Claude. Nothing is changed yet; applyListVoiceChange does that after "Gem".
+ */
+export async function planListVoiceChange(
+  listId: string,
+  message: string,
+): Promise<{ summary: string; change: ListVoiceChange } | { error: true }> {
+  try {
+    await requireUser();
+    const id = uuid.parse(listId);
+    const text = z.string().trim().min(2).max(1000).parse(message);
+    const [type, items] = await Promise.all([listTypeOf(id), queryListItems(id)]);
+    if (!type) return { error: true };
+    const planned = await planListChange(type, items, text);
+    return planned ?? { error: true };
+  } catch (error) {
+    console.error("Planning the list change failed:", error);
+    return { error: true };
+  }
+}
+
+const VoiceChangeSchema = z.object({
+  /** With the ids the page gave them, so what it shows ahead stays the same item. */
+  add: z.array(z.object({ id: uuid, text: itemText })).max(50),
+  remove: z.array(uuid).max(200),
+  done: z.array(uuid).max(200),
+  undone: z.array(uuid).max(200),
+  rename: z.array(z.object({ id: uuid, text: itemText })).max(200),
+});
+
+/** Makes the change "Ret med tale" planned: adds, removes, ticks off, puts back and renames. */
+export async function applyListVoiceChange(
+  listId: string,
+  input: Omit<ListVoiceChange, "add"> & { add: { id: string; text: string }[] },
+): Promise<ListItemDto[]> {
+  const change = VoiceChangeSchema.parse(input);
+  return withList(listId, async (list, userId) => {
+    if (change.remove.length > 0) {
+      await db.delete(todoItems).where(and(eq(todoItems.listId, list), inArray(todoItems.id, change.remove)));
+    }
+    for (const entry of change.rename) {
+      const emoji = (await knownEmojis(list, [entry.text])).get(categoryKey(entry.text)) ?? null;
+      await db
+        .update(todoItems)
+        .set({ text: entry.text, emoji })
+        .where(and(eq(todoItems.id, entry.id), eq(todoItems.listId, list)));
+    }
+    if (change.done.length > 0) {
+      const ticked = await db
+        .select({ text: todoItems.text, emoji: todoItems.emoji })
+        .from(todoItems)
+        .where(and(eq(todoItems.listId, list), eq(todoItems.isDone, false), inArray(todoItems.id, change.done)));
+      for (const item of ticked) await rememberItem(list, item.text, item.emoji);
+      await db
+        .update(todoItems)
+        .set({ isDone: true, completedAt: new Date() })
+        .where(and(eq(todoItems.listId, list), inArray(todoItems.id, change.done)));
+    }
+    for (const itemId of change.undone) {
+      await db
+        .update(todoItems)
+        .set({ isDone: false, completedAt: null, sortOrder: await nextSortOrder(list) })
+        .where(and(eq(todoItems.id, itemId), eq(todoItems.listId, list)));
+    }
+    if (change.add.length > 0) {
+      await insertItems(list, change.add, userId);
+    }
+  });
 }

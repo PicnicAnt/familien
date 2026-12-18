@@ -7,6 +7,7 @@ import { strings } from "@/lib/strings";
 import { saveDayCookingChange } from "../../meals/actions";
 import { reviseRecipeByVoice, saveRecipe, saveRecipeCookingChange } from "../actions";
 import { useListen } from "../use-listen";
+import { VoiceShell } from "@/components/voice-shell";
 
 const t = strings.recipes.form;
 
@@ -24,7 +25,21 @@ function store(target: VoiceTarget, draft: RecipeDraft) {
   return saveDayCookingChange(target.cookDay, { servings, ingredients, steps });
 }
 
-export function RecipeVoice({ target, draft, large = false }: { target: VoiceTarget; draft: RecipeDraft; large?: boolean }) {
+export function RecipeVoice({
+  target,
+  draft,
+  large = false,
+  onSaving,
+}: {
+  target: VoiceTarget;
+  draft: RecipeDraft;
+  large?: boolean;
+  /**
+   * Shows the change at once: called with the new recipe when "Gem" is tapped, and with null
+   * when the server then fails (the page goes back to what was saved).
+   */
+  onSaving?: (draft: RecipeDraft | null) => void;
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ summary: string; draft: RecipeDraft } | null>(null);
@@ -46,74 +61,40 @@ export function RecipeVoice({ target, draft, large = false }: { target: VoiceTar
 
   async function save() {
     if (!result) return;
-    setBusy(true);
-    const saved = await store(target, result.draft);
-    setBusy(false);
+    // Shown right away; the message closes while the server saves.
+    const pending = result;
+    setResult(null);
+    clear();
+    setFailed("");
+    onSaving?.(pending.draft);
+    const saved = await store(target, pending.draft).catch(() => ({ error: true }) as const);
     if ("error" in saved) {
+      // Rolled back: the page shows what is saved, and the change can be saved again.
+      onSaving?.(null);
+      setResult(pending);
       setFailed(t.saveFailed);
       return;
     }
-    setResult(null);
-    clear();
     router.refresh();
   }
 
   if (!canListen) return null;
-  const note = problem || failed;
   return (
-    <>
-      <button
-        type="button"
-        onClick={toggle}
-        disabled={busy}
-        aria-pressed={listening}
-        aria-label={busy ? t.voiceWorking : listening ? t.voiceListening : t.voice}
-        title={t.voice}
-        className={`relative flex ${large ? "size-14" : "size-12"} shrink-0 items-center justify-center rounded-full transition disabled:opacity-70 ${
-          listening ? "bg-red-700 text-white" : "text-stone-800 hover:bg-stone-100"
-        } ${busy ? "ai-busy" : ""}`}
-      >
-        {listening ? <span aria-hidden className="size-3.5 animate-pulse rounded-full bg-white" /> : <MicIcon />}
-      </button>
-      {(listening || busy || heard || note || result) && (
-        // Under the title row, the full width of the header.
-        <div className={`order-last col-span-full basis-full space-y-1.5 ${large ? "text-lg" : "text-sm"}`} aria-live="polite">
-          {heard && !note && <p className="text-stone-700 italic">“{heard}”</p>}
-          {busy && <p className="text-stone-500">{t.voiceWorking}</p>}
-          {note && <p className="text-red-700">{note}</p>}
-          {result && !busy && (
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-mint/15 px-3 py-2 text-stone-800 ring-1 ring-mint/50">
-              <span className="basis-full">{result.summary}</span>
-              <button
-                type="button"
-                onClick={save}
-                className="min-h-10 rounded-lg bg-lilac px-4 font-semibold text-night hover:bg-lilac/90"
-              >
-                {t.save}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setResult(null);
-                  clear();
-                }}
-                className="min-h-10 rounded-lg px-3 font-medium text-stone-700 ring-1 ring-stone-300 hover:bg-stone-100"
-              >
-                {t.discard}
-              </button>
-            </p>
-          )}
-        </div>
-      )}
-    </>
-  );
-}
-
-function MicIcon() {
-  return (
-    <svg aria-hidden viewBox="0 0 20 20" className="ai-icon size-6 fill-none stroke-current stroke-[1.7]">
-      <rect x="7" y="2.5" width="6" height="10" rx="3" />
-      <path d="M4.5 9.5a5.5 5.5 0 0011 0M10 15v2.5" strokeLinecap="round" />
-    </svg>
+    <VoiceShell
+      listening={listening}
+      busy={busy}
+      heard={heard}
+      note={problem || failed}
+      summary={result?.summary ?? null}
+      large={large}
+      labels={{ voice: t.voice, listening: t.voiceListening, working: t.voiceWorking, save: t.save, discard: t.discard }}
+      onToggle={toggle}
+      onSave={save}
+      onDiscard={() => {
+        setResult(null);
+        setFailed("");
+        clear();
+      }}
+    />
   );
 }

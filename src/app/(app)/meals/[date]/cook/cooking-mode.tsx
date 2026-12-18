@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { RecipeVoice } from "@/app/(app)/recipes/[id]/recipe-voice";
 import { ServingsStepper, useServings } from "@/components/servings-stepper";
 import { formatWeekday } from "@/lib/dates";
 import type { MealRecipe } from "@/lib/meal-types";
+import { servingsText, type RecipeDraft } from "@/lib/recipe-draft";
 import { parseServings, scaleAmount } from "@/lib/servings";
 import { stepParts } from "@/lib/step-parts";
 import { strings } from "@/lib/strings";
@@ -110,8 +111,8 @@ export function CookingMode({
   recipeId,
   backHref,
   dish,
-  ingredients,
-  recipe,
+  ingredients: savedIngredients,
+  recipe: savedRecipe,
 }: {
   date?: string;
   recipeId?: string;
@@ -121,6 +122,24 @@ export function CookingMode({
   recipe: MealRecipe | null;
 }) {
   useWakeLock();
+
+  // A change by voice shows at once; it goes back if saving it fails, and new data from the
+  // server (after saving) replaces it.
+  const [pending, setPending] = useState<RecipeDraft | null>(null);
+  const [shownFor, setShownFor] = useState({ savedIngredients, savedRecipe });
+  if (shownFor.savedIngredients !== savedIngredients || shownFor.savedRecipe !== savedRecipe) {
+    setShownFor({ savedIngredients, savedRecipe });
+    setPending(null);
+  }
+  const ingredients: Ingredient[] = pending ? pending.ingredients : savedIngredients;
+  const recipe: MealRecipe | null = pending
+    ? {
+        url: savedRecipe?.url ?? "",
+        title: savedRecipe?.title ?? dish,
+        steps: pending.steps,
+        servings: servingsText(pending.servings),
+      }
+    : savedRecipe;
 
   const key = storageKey(date ?? `recipe:${recipeId}`, dish);
   const raw = useSyncExternalStore(
@@ -224,6 +243,7 @@ export function CookingMode({
           {hasContent && (
             <RecipeVoice
               large
+              onSaving={setPending}
               target={date ? { cookDay: date } : { cookRecipe: recipeId! }}
               draft={{
                 dish,
