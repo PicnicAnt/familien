@@ -553,7 +553,8 @@ function DayCard({
           )}
 
 
-          {day.ingredients.length > 0 && (
+          {/* Hidden while the suggestion's recipe is found: its ingredients come then. */}
+          {day.ingredients.length > 0 && recipeSearch !== "afterSuggest" && (
             <IngredientList
               key={day.ingredients.map((item) => `${item.name}:${item.onList}`).join("|")}
               ingredients={day.ingredients}

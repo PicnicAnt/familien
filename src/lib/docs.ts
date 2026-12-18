@@ -34,7 +34,7 @@ export const AI_FLOWS: AiFlowDoc[] = [
       "Gemte opskrifter med 3 stjerner eller flere (eller ingen) må gerne foreslås, helst dem med flest stjerner. Opskrifter med 1–2 stjerner må ikke.",
       "Retter, I har fået eller har planlagt de sidste 14 dage, må ikke foreslås. Gemte opskrifter fra de dage tages ud på forhånd.",
       "Varerne på Inventar (det, I har derhjemme) kommer med, og Claude vælger gerne retter, der bruger nogle af dem, især friske varer.",
-      "Claude svarer med ret, kort beskrivelse og ingredienser knyttet til tilbuddene.",
+      "Claude svarer kun med ret og kort beskrivelse, ikke ingredienser: bagefter findes en opskrift til hver ret (se “Find opskrift”), og ingredienserne kommer fra den. Imens står der “Finder opskrift…”.",
       "Gentager et forslag alligevel en ret fra de 14 dage (også skrevet lidt anderledes), spørges Claude én gang til om netop de dage.",
     ],
     saved: "Retterne og ingredienserne på madplanen.",

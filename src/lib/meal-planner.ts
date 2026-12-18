@@ -13,26 +13,30 @@ import { recordAiUsage } from "@/lib/ai-usage";
  */
 const MODEL = "claude-sonnet-5-5";
 
+/** Dishes only: the ingredients come from the recipe that is found for each one afterwards. */
 const MealSchema = z.object({
   meals: z.array(
     z.object({
       date: z.string(),
       dish: z.string(),
       description: z.string(),
-      ingredients: z.array(
-        z.object({
-          name: z.string(),
-          offerIndex: z.number().int().nullable(),
-        }),
-      ),
     }),
   ),
 });
 
 const IngredientsSchema = z.object({
   description: z.string(),
-  ingredients: MealSchema.shape.meals.element.shape.ingredients,
+  ingredients: z.array(
+    z.object({
+      name: z.string(),
+      offerIndex: z.number().int().nullable(),
+    }),
+  ),
 });
+
+/** What to buy, for findIngredients (suggestions leave it to the recipe). */
+const INGREDIENT_RULES = `ingredients: det, der skal købes. name skrives som på en indkøbsliste, uden mængder (fx "kyllingebryst", "ris", "karry"). Udelad basisvarer som salt, peber, olie, smør, mel og sukker.
+offerIndex: index-nummeret på det tilbud, ingrediensen kan købes på (det billigste passende, gerne i samme butik som de andre tilbud), eller null, hvis ingen tilbud passer. Et tilbud passer kun, hvis det er den samme slags vare.`;
 
 export type Person = {
   id: string;
@@ -64,8 +68,7 @@ Sådan vælger du retter:
 For hver dag:
 - dish: rettens navn, kort (fx "Kylling i karry med ris").
 - description: én-to sætninger: hvad det er, hvorfor den passer (fx tilbud), og en eventuel variation for en person.
-- ingredients: det, der skal købes. name skrives som på en indkøbsliste, uden mængder (fx "kyllingebryst", "ris", "karry"). Udelad basisvarer som salt, peber, olie, smør, mel og sukker.
-  offerIndex: index-nummeret på det tilbud, ingrediensen kan købes på (det billigste passende, gerne i samme butik som de andre tilbud), eller null, hvis ingen tilbud passer. Et tilbud passer kun, hvis det er den samme slags vare.`;
+Skriv ikke ingredienser: de kommer fra den opskrift, der findes til retten bagefter.`;
 
 function describePeople(people: Person[]): string {
   return people
@@ -167,7 +170,7 @@ export async function suggestDinners({
       date: meal.date,
       dish: meal.dish.trim().slice(0, 120),
       description: meal.description.trim().slice(0, 600),
-      ingredients: toIngredients(meal.ingredients, offers),
+      ingredients: [],
     }));
 }
 
@@ -188,7 +191,9 @@ export async function findIngredients({
     `Familien har selv valgt retten "${day.dish}" til denne dag:`,
     describeDay(day, people),
     "",
-    "Foreslå ikke en anden ret. Find det, der skal købes til netop denne ret (ingredients, efter samme regler), og skriv description som én sætning om retten og eventuelle tilbud, den kan bruge. Nævn en variation, hvis nogen af de hjemmeværende ikke kan spise retten som den er.",
+    "Foreslå ikke en anden ret. Find det, der skal købes til netop denne ret, og skriv description som én sætning om retten og eventuelle tilbud, den kan bruge. Nævn en variation, hvis nogen af de hjemmeværende ikke kan spise retten som den er.",
+    "",
+    INGREDIENT_RULES,
   ].join("\n");
 
   const response = await getClaude().beta.messages.parse({
