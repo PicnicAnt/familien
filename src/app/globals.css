@@ -48,6 +48,8 @@
 }
 
 :root {
+  /* Lets heights animate to and from "auto" (folding, below). */
+  interpolate-size: allow-keywords;
   color-scheme: dark;
 }
 
@@ -199,4 +201,35 @@ select {
   .ai-busy::before {
     animation: none;
   }
+}
+
+/* Folding open and shut, quickly: every <details>, and <Fold> (src/components/fold.tsx). */
+@media (prefers-reduced-motion: no-preference) {
+  details::details-content {
+    transition:
+      block-size 140ms ease-out,
+      opacity 140ms ease-out,
+      content-visibility 140ms allow-discrete;
+  }
+  details:not([open])::details-content {
+    block-size: 0;
+    opacity: 0;
+    overflow: hidden;
+  }
+  /* Clipped while it opens, but not after, so a dropdown inside can reach past it. */
+  details[open]::details-content,
+  .fold[data-open="true"] {
+    animation: fold-open 140ms ease-out;
+  }
+  .fold[data-open="false"] {
+    animation: fold-shut 140ms ease-in forwards;
+  }
+}
+@keyframes fold-open {
+  from { block-size: 0; opacity: 0; overflow: hidden; }
+  to { block-size: auto; overflow: hidden; }
+}
+@keyframes fold-shut {
+  from { block-size: auto; overflow: hidden; }
+  to { block-size: 0; opacity: 0; overflow: hidden; }
 }

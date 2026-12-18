@@ -4,6 +4,7 @@ import { useState, useTransition, type ReactNode } from "react";
 import { MAX_LIST_NAME_LENGTH } from "@/lib/list-types";
 import { strings } from "@/lib/strings";
 import { deleteList, renameList } from "../actions";
+import { Fold } from "@/components/fold";
 
 /** Where ListView puts the list's microphone (beside Rediger) and what it heard (under the name). */
 export const voiceSlotId = (listId: string) => `list-voice-${listId}`;
@@ -73,7 +74,7 @@ export function ListHeader({
         </div>
       </div>
       <div id={voiceMessageSlotId(listId)} className="empty:hidden" />
-      {isOpen && (
+      <Fold open={isOpen}>
         <section className="space-y-4 rounded-3xl bg-night/60 p-4 ring-1 ring-[rgba(255,255,255,0.1)] backdrop-blur-md">
           <form action={save} className="flex items-center gap-2">
             <input
@@ -105,7 +106,7 @@ export function ListHeader({
             </button>
           </div>
         </section>
-      )}
+      </Fold>
     </div>
   );
 }

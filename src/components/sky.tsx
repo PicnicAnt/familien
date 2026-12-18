@@ -11,6 +11,7 @@ import {
   type WeatherKind,
 } from "@/lib/sky";
 import { strings } from "@/lib/strings";
+import { Fold } from "@/components/fold";
 
 const WEATHER_API = "https://api.open-meteo.com/v1/forecast";
 const CACHE_KEY = "familien.weather";
@@ -452,7 +453,7 @@ export function WeatherPill() {
           <span className="rounded-full bg-lilac px-2 text-xs font-semibold text-night">{strings.sky.simulated}</span>
         )}
       </button>
-      {open && (
+      <Fold open={open}>
         <div className="mt-2 max-w-sm space-y-3 rounded-2xl bg-night/70 p-3 ring-1 ring-[rgba(255,255,255,0.12)] backdrop-blur-md">
           <SimulationRow
             label={strings.sky.simulateTime}
@@ -468,7 +469,7 @@ export function WeatherPill() {
           />
           <TemperatureRow value={simulation.temperature} shown={weather.temperature} onChange={(temperature) => setSimulation({ temperature })} />
         </div>
-      )}
+      </Fold>
     </div>
   );
 }

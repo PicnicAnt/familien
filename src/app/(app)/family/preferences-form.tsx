@@ -21,6 +21,7 @@ import {
 } from "@/lib/looks";
 import { strings } from "@/lib/strings";
 import { saveMember } from "./actions";
+import { Fold } from "@/components/fold";
 
 type Member = {
   id: string;
@@ -189,10 +190,9 @@ export function PreferencesForm({ member }: { member: Member }) {
         </button>
       </h2>
 
-      {/* Hidden rather than removed, so unsaved changes survive folding the card. */}
-      <div
+      <Fold
+        open={open}
         id={`${id}-body`}
-        hidden={!open}
         // Hangs on a line down from the avatar, like a day in the meal plan; each section
         // a dot on it.
         className="mb-2 ml-[25px] border-l-2 border-lilac/40 pr-3 pl-3.5"
@@ -298,7 +298,7 @@ export function PreferencesForm({ member }: { member: Member }) {
         />
         </Section>
 
-      </div>
+      </Fold>
     </form>
   );
 }

@@ -238,6 +238,16 @@ export function Family({ members }: { members: MeadowMember[] }) {
         pill.hidden = text === null;
         if (text !== null) pill.textContent = text;
       };
+      /** The round is over: its points shown with the record for a moment, then cleared. */
+      const endRound = (time: number) => {
+        if (points > best) {
+          best = points;
+          localStorage.setItem(BEST_KEY, String(best));
+        }
+        showScore(`${strings.meadow.points(points)} · ${strings.meadow.best(best)}`);
+        points = 0;
+        quietSince = time;
+      };
       const scored = (chain: number) => {
         points += chain;
         showScore(`${strings.meadow.points(points)}${chain > 1 ? ` · ${strings.meadow.inARow(chain)}` : ""}`);
@@ -456,7 +466,11 @@ export function Family({ members }: { members: MeadowMember[] }) {
             if (walker.y <= 0) {
               walker.y = 0;
               // Touching the ground ends their run of hits (a moment after a hit, which may be low).
-              if (time - walker.hitAt > 150) walker.chain = 0;
+              // And landing ends the round: the points start over.
+              if (time - walker.hitAt > 150 && walker.chain > 0) {
+                walker.chain = 0;
+                if (points > 0) endRound(time);
+              }
               if (walker.vy < -180) {
                 walker.vy = -walker.vy * BOUNCE;
                 walker.vx *= 0.8;
@@ -511,18 +525,10 @@ export function Family({ members }: { members: MeadowMember[] }) {
           body.dataset.activity = walker.mode === "walk" ? walker.activity : "idle";
           body.dataset.direction = walker.direction === 1 ? "right" : "left";
         });
-        // A round ends when everyone (and the log) has been still for a while.
+        // Otherwise a round ends when everyone (and the log) has been still for a while.
         if (points > 0) {
           if (lifted) quietSince = time;
-          else if (time - quietSince > 2500) {
-            if (points > best) {
-              best = points;
-              localStorage.setItem(BEST_KEY, String(best));
-            }
-            showScore(`${strings.meadow.points(points)} · ${strings.meadow.best(best)}`);
-            points = 0;
-            quietSince = time;
-          }
+          else if (time - quietSince > 2500) endRound(time);
         } else if (scoreRef.current && !scoreRef.current.hidden && time - quietSince > 4000) {
           showScore(null);
         }
@@ -554,6 +560,13 @@ export function Family({ members }: { members: MeadowMember[] }) {
 
   return (
     // z-0, under the page (z-[1] in the layout) but over the body, so a tap can reach the family.
+    <>
+    {/* The game's score, at the top of the screen while playing and a little after. */}
+    <div
+      ref={scoreRef}
+      hidden
+      className="pointer-events-none fixed top-[max(0.75rem,env(safe-area-inset-top))] left-1/2 z-50 -translate-x-1/2 rounded-full bg-night/80 px-4 py-1.5 font-semibold whitespace-nowrap text-stone-900 tabular-nums shadow-lg ring-1 ring-[rgba(255,255,255,0.15)] backdrop-blur-md"
+    />
     <div ref={meadowRef} aria-hidden className={`pointer-events-none fixed inset-x-0 z-0 h-24 ${MEADOW_FLOOR}`}>
       {members.map((member, index) => (
         // The track is the meadow's width minus one character: moving it by 0–100% of its
@@ -610,13 +623,8 @@ export function Family({ members }: { members: MeadowMember[] }) {
           <WoodenLog />
         </div>
       </div>
-      {/* The game's score, shown while playing and a little after. */}
-      <div
-        ref={scoreRef}
-        hidden
-        className="absolute top-0 left-1/2 z-50 -translate-x-1/2 rounded-full bg-night/70 px-3 py-1 text-sm font-semibold whitespace-nowrap text-stone-900 ring-1 ring-[rgba(255,255,255,0.15)] backdrop-blur-md"
-      />
     </div>
+    </>
   );
 }
 

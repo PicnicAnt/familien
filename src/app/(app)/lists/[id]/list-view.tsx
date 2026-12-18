@@ -70,6 +70,7 @@ import { WishPhotoButton } from "./wish-photo-button";
 import { voiceMessageSlotId, voiceSlotId } from "./list-header";
 import { ListVoice } from "./list-voice";
 import type { ListVoiceChange } from "@/lib/list-voice";
+import { Fold } from "@/components/fold";
 
 const POLL_INTERVAL_MS = 5000;
 const MAX_SUGGESTIONS = 6;
@@ -801,7 +802,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
               {strings.lists.clearDone}
             </button>
           </div>
-          {showDone && (
+          <Fold open={showDone}>
             <ul className="divide-y divide-stone-100 border-t border-stone-100">
               {shownDone.map((item) => (
                 <li key={item.id}>
@@ -820,7 +821,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
                 </li>
               ))}
             </ul>
-          )}
+          </Fold>
         </section>
       )}
     </div>
@@ -1147,7 +1148,7 @@ function OfferTags({
           </span>
         ))}
       </button>
-      {open && (
+      <Fold open={open}>
         <ul className="mt-1.5 space-y-1 text-xs text-stone-600">
           {offers.map((offer) => (
             <li key={offer.id}>
@@ -1159,7 +1160,7 @@ function OfferTags({
             </li>
           ))}
         </ul>
-      )}
+      </Fold>
     </div>
   );
 }

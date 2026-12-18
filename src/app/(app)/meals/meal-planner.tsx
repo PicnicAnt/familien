@@ -27,6 +27,7 @@ import {
   saveMealDay,
   suggestMeals,
 } from "./actions";
+import { Fold } from "@/components/fold";
 
 type Member = { id: string; name: string; color: string };
 
@@ -476,8 +477,8 @@ function DayCard({
         <HomePicker family={family} absentIds={day.absentMemberIds} onToggle={toggleMember} />
       </div>
 
-      {open && (
-      <div id={`${id}-body`} className="space-y-3">
+      <Fold open={open} id={`${id}-body`} className="space-y-3">
+
       {events.length > 0 && <DayEvents events={events} />}
 
 
@@ -667,8 +668,8 @@ function DayCard({
           )}
         </>
       )}
-      </div>
-      )}
+      </Fold>
+
     </section>
   );
 }
