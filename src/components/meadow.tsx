@@ -155,11 +155,15 @@ function depth(index: number) {
   return [6, 22, 12, 28, 2, 18][index % 6];
 }
 
+/** The wooden log: it lies in front, a little way in from the right. */
+const LOG = { width: 80, height: 24, depth: 3, startX: 0.62 };
+
 /**
  * The family on the grass, each at their own pace: walking, turning at the edges,
  * pausing, and now and then doing one of their activities. They can be picked up, dragged
- * and thrown: they fly, bounce off the edges and roll to a stop. With reduced motion they
- * stand still.
+ * and thrown: they fly, bounce off the edges and roll to a stop. A wooden log lies on the grass
+ * too: it can be picked up and swung or thrown at them, to juggle them around. With reduced
+ * motion they stand still.
  */
 export function Family({ members }: { members: MeadowMember[] }) {
   const tracks = useRef<(HTMLDivElement | null)[]>([]);
@@ -194,6 +198,23 @@ export function Family({ members }: { members: MeadowMember[] }) {
         activity: index % 3 === 1 ? "idle" : "walking",
         until: now + random(800, 6000),
       }));
+      // The log, last: it has the same physics, but never walks off by itself.
+      const logIndex = members.length;
+      walkers.push({
+        x: LOG.startX,
+        mode: "walk",
+        px: 0,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        angle: 0,
+        spin: 0,
+        direction: 1,
+        speed: 0,
+        activity: "idle",
+        until: Infinity,
+      });
+      const depthOf = (index: number) => (index === logIndex ? LOG.depth : depth(index));
 
       // Dragging and throwing: a finger (or mouse) picks a member up; letting go throws them
       // with the finger's speed, and they fly, bounce and roll until they land and walk on.
@@ -271,13 +292,32 @@ export function Family({ members }: { members: MeadowMember[] }) {
 
       // Each member as a ball for collisions: its middle and radius, in px across the meadow
       // and up from its bottom (each walks at its own depth, so that counts too).
-      const balls = members.map((member, index) => {
-        const body = bodies.current[index];
-        const scale = sizeOf(member);
-        const width = (body?.offsetWidth ?? 40) * scale;
-        const height = (body?.offsetHeight ?? 58) * scale;
-        return { half: width / 2, middle: height / 2, radius: height * 0.4 };
-      });
+      const balls = [
+        ...members.map((member, index) => {
+          const body = bodies.current[index];
+          const scale = sizeOf(member);
+          const width = (body?.offsetWidth ?? 40) * scale;
+          const height = (body?.offsetHeight ?? 58) * scale;
+          return { half: width / 2, middle: height / 2, radius: height * 0.4 };
+        }),
+        { half: LOG.width / 2, middle: LOG.height / 2, radius: LOG.height / 2 },
+      ];
+      /** The balls that make up a body, in meadow px: one for a member, three along the log. */
+      const circles = (index: number) => {
+        const walker = walkers[index];
+        const ball = balls[index];
+        const x = walker.px + ball.half;
+        const y = depthOf(index) + walker.y + ball.middle;
+        if (index !== logIndex) return [{ x, y, r: ball.radius }];
+        // Turned with the log (CSS turns clockwise; up is positive here).
+        const turn = (walker.angle * Math.PI) / 180;
+        const along = LOG.width / 2 - ball.radius;
+        return [-along, 0, along].map((offset) => ({
+          x: x + offset * Math.cos(turn),
+          y: y - offset * Math.sin(turn),
+          r: ball.radius,
+        }));
+      };
 
       /** Members bump into each other when one of them is held or in the air. */
       const collide = () => {
@@ -293,15 +333,21 @@ export function Family({ members }: { members: MeadowMember[] }) {
             for (const [walker, track] of [[one, trackA], [two, trackB]] as const) {
               if (walker.mode === "walk") walker.px = walker.x * Math.max(track.clientWidth, 1);
             }
-            const ax = one.px + balls[a].half;
-            const ay = depth(a) + one.y + balls[a].middle;
-            const bx = two.px + balls[b].half;
-            const by = depth(b) + two.y + balls[b].middle;
-            const dx = bx - ax;
-            const dy = by - ay;
-            const distance = Math.hypot(dx, dy);
-            const reach = balls[a].radius + balls[b].radius;
-            if (distance >= reach || distance === 0) continue;
+            // The deepest overlap between their balls.
+            let hit: { dx: number; dy: number; distance: number; reach: number } | null = null;
+            for (const ca of circles(a)) {
+              for (const cb of circles(b)) {
+                const dx = cb.x - ca.x;
+                const dy = cb.y - ca.y;
+                const distance = Math.hypot(dx, dy);
+                const reach = ca.r + cb.r;
+                if (distance > 0 && distance < reach && (!hit || reach - distance > hit.reach - hit.distance)) {
+                  hit = { dx, dy, distance, reach };
+                }
+              }
+            }
+            if (!hit) continue;
+            const { dx, dy, distance, reach } = hit;
             // Anyone walking who is hit is knocked off their feet.
             for (const walker of [one, two]) {
               if (walker.mode !== "walk") continue;
@@ -312,9 +358,10 @@ export function Family({ members }: { members: MeadowMember[] }) {
             }
             const nx = dx / distance;
             const ny = dy / distance;
-            // A held member is as heavy as the hand holding them.
-            const invA = one.mode === "held" ? 0 : 1;
-            const invB = two.mode === "held" ? 0 : 1;
+            // A held member is as heavy as the hand holding them; the log is heavier than a person.
+            const lightness = (walker: Walker, index: number) => (walker.mode === "held" ? 0 : index === logIndex ? 0.4 : 1);
+            const invA = lightness(one, a);
+            const invB = lightness(two, b);
             if (invA + invB === 0) continue;
             // Pushed apart so they no longer overlap.
             const overlap = reach - distance;
@@ -374,15 +421,17 @@ export function Family({ members }: { members: MeadowMember[] }) {
                 walker.vx *= 0.8;
                 walker.spin *= 0.5;
               } else {
-                // Rolling to a stop on the grass, standing up again.
+                // Rolling to a stop on the grass: a member stands up again, the log lies flat.
                 walker.vy = 0;
                 walker.vx *= Math.exp(-5 * seconds);
-                walker.angle *= Math.exp(-8 * seconds);
+                const turn = index === logIndex ? 180 : 360;
+                const rest = Math.round(walker.angle / turn) * turn;
+                walker.angle = rest + (walker.angle - rest) * Math.exp(-8 * seconds);
                 walker.spin = 0;
-                if (Math.abs(walker.vx) < 20 && Math.abs(walker.angle) < 3) {
+                if (Math.abs(walker.vx) < 20 && Math.abs(walker.angle - rest) < 3) {
                   walker.mode = "walk";
                   walker.x = walker.px / width;
-                  walker.angle = 0;
+                  walker.angle = index === logIndex ? rest % 360 : 0;
                   walker.activity = "idle";
                   walker.until = time + random(1200, 2500);
                 }
@@ -407,8 +456,9 @@ export function Family({ members }: { members: MeadowMember[] }) {
               }
             }
             track.style.transform = `translateX(${(walker.x * 100).toFixed(2)}%)`;
-            body.style.rotate = "";
-            body.style.transformOrigin = "";
+            // The log may lie either way round.
+            body.style.rotate = index === logIndex ? `${walker.angle}deg` : "";
+            body.style.transformOrigin = index === logIndex ? "center" : "";
           } else {
             lifted = true;
             track.style.transform = `translate(${walker.px.toFixed(1)}px, ${(-walker.y).toFixed(1)}px)`;
@@ -487,6 +537,37 @@ export function Family({ members }: { members: MeadowMember[] }) {
           </div>
         </div>
       ))}
+      <div
+        ref={(element) => {
+          tracks.current[members.length] = element;
+        }}
+        className="absolute left-2 w-[calc(100%-96px)] will-change-transform"
+        style={{ bottom: LOG.depth, zIndex: 45, transform: `translateX(${LOG.startX * 100}%)` }}
+      >
+        <div
+          ref={(element) => {
+            bodies.current[members.length] = element;
+          }}
+          // Can be picked up, swung and thrown, like the family.
+          className="pointer-events-auto w-fit cursor-grab touch-none select-none active:cursor-grabbing"
+        >
+          <WoodenLog />
+        </div>
+      </div>
     </div>
+  );
+}
+
+/** A short wooden log lying on its side: bark along it, the rings at its cut end. */
+function WoodenLog() {
+  return (
+    <svg width={LOG.width} height={LOG.height} viewBox="0 0 80 24" className="block drop-shadow-sm">
+      <rect x="2" y="2" width="72" height="20" rx="9" fill="#6b4226" />
+      <path d="M10 7h22M38 6h18M14 13h30M50 12h16M8 18h20M34 18h24" stroke="#4a2c17" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M44 3c-2 3-2 6 1 8" stroke="#8a5a36" strokeWidth="1.2" fill="none" />
+      <ellipse cx="72" cy="12" rx="6.5" ry="10" fill="#d9b382" stroke="#6b4226" strokeWidth="1.5" />
+      <ellipse cx="72" cy="12" rx="4" ry="6.5" fill="none" stroke="#b48a5a" strokeWidth="1" />
+      <ellipse cx="72" cy="12" rx="1.8" ry="3" fill="none" stroke="#b48a5a" strokeWidth="1" />
+    </svg>
   );
 }

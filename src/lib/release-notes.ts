@@ -13,8 +13,9 @@ export type ReleaseNote = {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-18",
-    summary: "Inventar, kast familien rundt, højder, prompts i Dokumentation, tale på lister, søgning i Opskrifter",
+    summary: "Inventar, kast familien rundt, træstamme, højder, prompts i Dokumentation, tale på lister, søgning i Opskrifter",
     items: [
+      "Engen: en træstamme ligger i græsset. Tag den op, sving den eller kast den, og jongler med familien.",
       "Familien: hver person har en højde (Emilie 170 cm, Martin 180, Birka 160, Erik 130, Ronja 110), som kan rettes på familiesiden. Figurerne i græsset er så store som deres højde.",
       "Ønskeseddel: under “Afkrydset” står fortryd-pilen og teksten nu på linje med ønskerne ovenfor.",
       "Lister: mikrofonen sidder ved “Rediger” (Rediger | mikrofon), og knapperne under feltet fylder hele bredden på telefonen, ligesom på ønskesedlen.",
