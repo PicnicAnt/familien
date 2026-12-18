@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { useSky } from "@/components/sky";
 import { Character } from "@/components/meadow-character";
 import { GroundWeather, SnowCover } from "@/components/meadow-weather";
+import { strings } from "@/lib/strings";
 import type { ActivityId } from "@/lib/activities";
 import { lookCondition, type LookCondition, type LookId } from "@/lib/looks";
 import type { SkyPhase } from "@/lib/sky";
@@ -126,6 +127,9 @@ type Walker = {
   activity: Activity;
   /** When (performance.now) the current activity ends. */
   until: number;
+  /** Hits with the log since they last touched the ground, and when the last one was. */
+  chain: number;
+  hitAt: number;
 };
 
 const random = (min: number, max: number) => min + Math.random() * (max - min);
@@ -155,15 +159,18 @@ function depth(index: number) {
   return [6, 22, 12, 28, 2, 18][index % 6];
 }
 
+/** Where the best score of the log game is kept, on this device. */
+const BEST_KEY = "meadow-log-best";
+
 /** The wooden log: it lies in front, a little way in from the right. */
 const LOG = { width: 80, height: 24, depth: 3, startX: 0.62 };
 
 /**
  * The family on the grass, each at their own pace: walking, turning at the edges,
- * pausing, and now and then doing one of their activities. They can be picked up, dragged
- * and thrown: they fly, bounce off the edges and roll to a stop. A wooden log lies on the grass
- * too: it can be picked up and swung or thrown at them, to juggle them around. With reduced
- * motion they stand still.
+ * pausing, and now and then doing one of their activities. A wooden log lies on the grass: it
+ * can be picked up, swung and thrown, and knocks them flying. A game: each hit scores as many
+ * points as hits in a row before that member lands, so keeping them in the air pays. With
+ * reduced motion they stand still.
  */
 export function Family({ members }: { members: MeadowMember[] }) {
   const tracks = useRef<(HTMLDivElement | null)[]>([]);
@@ -175,6 +182,7 @@ export function Family({ members }: { members: MeadowMember[] }) {
   if (weather && (weather.kind === "snow" || weather.temperature <= 2)) conditions.add("cold");
 
   const meadowRef = useRef<HTMLDivElement>(null);
+  const scoreRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -197,6 +205,8 @@ export function Family({ members }: { members: MeadowMember[] }) {
         speed: member.role === "child" ? random(26, 40) : random(16, 28),
         activity: index % 3 === 1 ? "idle" : "walking",
         until: now + random(800, 6000),
+        chain: 0,
+        hitAt: 0,
       }));
       // The log, last: it has the same physics, but never walks off by itself.
       const logIndex = members.length;
@@ -213,16 +223,34 @@ export function Family({ members }: { members: MeadowMember[] }) {
         speed: 0,
         activity: "idle",
         until: Infinity,
+        chain: 0,
+        hitAt: 0,
       });
       const depthOf = (index: number) => (index === logIndex ? LOG.depth : depth(index));
 
-      // Dragging and throwing: a finger (or mouse) picks a member up; letting go throws them
-      // with the finger's speed, and they fly, bounce and roll until they land and walk on.
+      // The game's score: this round's points, and the best round, kept on this device.
+      let points = 0;
+      let quietSince = 0;
+      let best = Number(localStorage.getItem(BEST_KEY)) || 0;
+      const showScore = (text: string | null) => {
+        const pill = scoreRef.current;
+        if (!pill) return;
+        pill.hidden = text === null;
+        if (text !== null) pill.textContent = text;
+      };
+      const scored = (chain: number) => {
+        points += chain;
+        showScore(`${strings.meadow.points(points)}${chain > 1 ? ` · ${strings.meadow.inARow(chain)}` : ""}`);
+      };
+
+      // Dragging and throwing the log: a finger (or mouse) picks it up; letting go throws it
+      // with the finger's speed, and it flies, bounces and rolls until it lies still.
       const grabs = new Map<number, { index: number; baseLeft: number; baseBottom: number; offX: number; offY: number; samples: { t: number; x: number; y: number }[] }>();
       const listeners: (() => void)[] = [];
       bodies.current.forEach((body, index) => {
         const track = tracks.current[index];
-        if (!body || !track) return;
+        // Only the log can be picked up; the family is knocked about with it.
+        if (!body || !track || index !== logIndex) return;
         const down = (event: PointerEvent) => {
           const walker = walkers[index];
           if (walker.mode === "walk") {
@@ -374,6 +402,17 @@ export function Family({ members }: { members: MeadowMember[] }) {
             // And bounce off each other, if they are moving together.
             const closing = (two.vx - one.vx) * nx + (two.vy - one.vy) * ny;
             if (closing >= 0) continue;
+            // A swing or throw of the log at a member scores (once per hit, not per frame).
+            const member = a === logIndex ? b : b === logIndex ? a : -1;
+            if (member >= 0 && walkers[logIndex].mode !== "walk") {
+              const hit = walkers[member];
+              const time = performance.now();
+              if (time - hit.hitAt > 250) {
+                hit.chain += 1;
+                hit.hitAt = time;
+                scored(hit.chain);
+              }
+            }
             const impulse = (-(1 + COLLISION_BOUNCE) * closing) / (invA + invB);
             one.vx -= impulse * nx * invA;
             one.vy -= impulse * ny * invA;
@@ -416,6 +455,8 @@ export function Family({ members }: { members: MeadowMember[] }) {
             }
             if (walker.y <= 0) {
               walker.y = 0;
+              // Touching the ground ends their run of hits (a moment after a hit, which may be low).
+              if (time - walker.hitAt > 150) walker.chain = 0;
               if (walker.vy < -180) {
                 walker.vy = -walker.vy * BOUNCE;
                 walker.vx *= 0.8;
@@ -470,6 +511,21 @@ export function Family({ members }: { members: MeadowMember[] }) {
           body.dataset.activity = walker.mode === "walk" ? walker.activity : "idle";
           body.dataset.direction = walker.direction === 1 ? "right" : "left";
         });
+        // A round ends when everyone (and the log) has been still for a while.
+        if (points > 0) {
+          if (lifted) quietSince = time;
+          else if (time - quietSince > 2500) {
+            if (points > best) {
+              best = points;
+              localStorage.setItem(BEST_KEY, String(best));
+            }
+            showScore(`${strings.meadow.points(points)} · ${strings.meadow.best(best)}`);
+            points = 0;
+            quietSince = time;
+          }
+        } else if (scoreRef.current && !scoreRef.current.hidden && time - quietSince > 4000) {
+          showScore(null);
+        }
         // In the air they are drawn in front of the page (but behind the phone's menu).
         if (meadowRef.current) meadowRef.current.style.zIndex = lifted ? "5" : "";
         frame = requestAnimationFrame(step);
@@ -521,8 +577,7 @@ export function Family({ members }: { members: MeadowMember[] }) {
             }}
             data-activity="idle"
             data-direction={index % 2 === 0 ? "right" : "left"}
-            // Can be picked up and thrown (see the effect above).
-            className="meadow-walker pointer-events-auto w-fit cursor-grab touch-none select-none active:cursor-grabbing"
+            className="meadow-walker w-fit select-none"
             style={{ transform: `scale(${sizeOf(member)})` }}
           >
             <Character
@@ -544,6 +599,7 @@ export function Family({ members }: { members: MeadowMember[] }) {
         className="absolute left-2 w-[calc(100%-96px)] will-change-transform"
         style={{ bottom: LOG.depth, zIndex: 45, transform: `translateX(${LOG.startX * 100}%)` }}
       >
+
         <div
           ref={(element) => {
             bodies.current[members.length] = element;
@@ -554,6 +610,12 @@ export function Family({ members }: { members: MeadowMember[] }) {
           <WoodenLog />
         </div>
       </div>
+      {/* The game's score, shown while playing and a little after. */}
+      <div
+        ref={scoreRef}
+        hidden
+        className="absolute top-0 left-1/2 z-50 -translate-x-1/2 rounded-full bg-night/70 px-3 py-1 text-sm font-semibold whitespace-nowrap text-stone-900 ring-1 ring-[rgba(255,255,255,0.15)] backdrop-blur-md"
+      />
     </div>
   );
 }

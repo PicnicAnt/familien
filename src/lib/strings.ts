@@ -351,6 +351,12 @@ export const strings = {
     none: "Intet valgt",
   },
 
+  meadow: {
+    points: (n: number) => `${n} point`,
+    inARow: (n: number) => `${n} i træk`,
+    best: (n: number) => `rekord ${n}`,
+  },
+
   sky: {
     goodMorning: "Godmorgen",
     goodDay: "Goddag",
