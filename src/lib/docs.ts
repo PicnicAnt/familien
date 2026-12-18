@@ -159,7 +159,7 @@ export const AI_FLOWS: AiFlowDoc[] = [
     model: "Opus 5.5",
     steps: [
       "Billedet sendes til Claude, som først vurderer, om det viser madvarer.",
-      "Varerne skrives som almindelige danske varenavne uden mærke og mængde (“Mælk”, “Hakkede tomater”), én pr. slags. Kun varer, Claude tydeligt kan genkende. Højst 60.",
+      "Varerne skrives som almindelige danske varenavne uden mærke og mængde (“Mælk”, “Hakkede tomater”), én pr. slags. Sodavand skrives med mærke, når det kan læses (“Pepsi Max”), ellers “Sodavand”. Kun varer, Claude tydeligt kan genkende. Højst 60.",
       "Varerne tilføjes listen; dem, der allerede står der, springes over.",
       "Hver ny vare får sin emoji med det samme: kendte varer fra databasen, nye fra samme opslag som “Efter butik”.",
       "Madplanen bruger listen: ingredienser, I har (samme navn, ental/flertal, eller fx “Hvidløg” ved “2 fed hvidløg”), er mærket “Har vi” og ikke valgt til indkøbslisten.",

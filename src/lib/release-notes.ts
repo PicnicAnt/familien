@@ -12,6 +12,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-18",
     items: [
+      "Inventar: Scan skriver sodavand med mærke, fx “Pepsi Max” eller “Coca-Cola”, og kun “Sodavand”, hvis mærket ikke kan ses.",
       "Madplan: “Foreslå ret” viser ikke ingredienser, før opskriften er fundet; Claude bruger ikke tid på at gætte dem først.",
       "Madplan: efter “Foreslå ret” står der “Finder opskrift…”, mens opskriften findes, i stedet for at “Automatisk” arbejder af sig selv.",
       "Madplan og Opskrifter: Foreslå ret og Find opskrift tager hensyn til Inventar. Forslagene bruger gerne det, I har, og søgningen på Opskrifter viser “Har x af y” og sætter de opskrifter først, I har flest ingredienser til.",

@@ -20,6 +20,7 @@ const SYSTEM_PROMPT = `Du ser et foto fra en dansk families køkken, fx et åben
 
 Skriv de madvarer og køkkenvarer, du tydeligt kan se, ét punkt pr. slags vare:
 - Brug almindelige danske varenavne med stort begyndelsesbogstav, som man ville skrive dem på en indkøbsliste: "Mælk", "Smør", "Æg", "Hakkede tomater", "Pasta", "Ris", "Løg". Ikke mærker eller pakningsstørrelser.
+- Undtagelse: sodavand skrives med mærke og variant, når det kan læses på flasken eller dåsen (fx "Pepsi Max", "Coca-Cola", "Coca-Cola Zero", "Faxe Kondi"). Kan du ikke se, hvilken sodavand det er, så skriv "Sodavand".
 - Flere af samme slags er ét punkt ("Æg", ikke "6 æg").
 - Gæt ikke: tag kun varer med, du kan genkende. Udelad service, emballage uden synligt indhold og ting, der ikke er mad eller køkkenvarer.
 
