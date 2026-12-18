@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 
 /** How long folding takes (ms), as in the .fold animations in globals.css. */
-const DURATION = 55;
+const DURATION = 90;
 
 /**
  * Content that folds open and shut quickly. It is only rendered while open, and for the
