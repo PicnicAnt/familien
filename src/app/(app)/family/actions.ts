@@ -17,10 +17,11 @@ const settings = z.object({
   favoriteDishes: z.string().trim().max(1000),
   activities: z.array(z.enum(ACTIVITY_IDS)).max(ACTIVITY_IDS.length),
   looks: z.array(z.enum(LOOK_IDS)).max(LOOK_IDS.length),
+  color: z.string().regex(/^#[0-9a-f]{6}$/i).transform((value) => value.toLowerCase()),
   heightCm: z.number().int().min(MIN_HEIGHT_CM).max(MAX_HEIGHT_CM).nullable(),
 });
 
-/** Saves one family member's food preferences, their height, and what they do and wear on the grass. */
+/** Saves one family member's food preferences, their colour and height, and what they do and wear on the grass. */
 export async function saveMember(input: z.input<typeof settings>): Promise<void> {
   await requireUser();
   const { memberId, activities, looks, ...values } = settings.parse(input);

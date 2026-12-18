@@ -33,6 +33,12 @@ type Member = {
   heightCm: number | null;
 };
 
+/** Colours to pick from with one tap; any other through the colour picker. */
+const COLORS = [
+  "#2563eb", "#db2777", "#16a34a", "#ea580c", "#7c3aed",
+  "#dc2626", "#0891b2", "#ca8a04", "#0d9488", "#4f46e5", "#be185d", "#57534e",
+];
+
 const FIELDS = [
   {
     name: "foodAvoids",
@@ -105,6 +111,7 @@ export function PreferencesForm({ member }: { member: Member }) {
     activities: member.activities,
     looks: member.looks,
     // As typed; saved as a whole number of cm, or none when empty.
+    color: member.color,
     height: member.heightCm === null ? "" : String(member.heightCm),
   });
   const [saved, setSaved] = useState(values);
@@ -113,7 +120,8 @@ export function PreferencesForm({ member }: { member: Member }) {
     FIELDS.some((field) => values[field.name] !== saved[field.name]) ||
     !sameSet(values.activities, saved.activities) ||
     !sameSet(values.looks, saved.looks) ||
-    values.height !== saved.height;
+    values.height !== saved.height ||
+    values.color !== saved.color;
   const heightCm = values.height.trim() === "" ? null : Math.round(Number(values.height));
   const heightValid = heightCm === null || (Number.isFinite(heightCm) && heightCm >= MIN_HEIGHT_CM && heightCm <= MAX_HEIGHT_CM);
 
@@ -139,7 +147,7 @@ export function PreferencesForm({ member }: { member: Member }) {
           onClick={() => setToggled(!open)}
           className="flex min-h-11 w-full items-center gap-2 rounded-2xl px-3 py-1.5 text-left font-semibold hover:bg-[rgba(255,255,255,0.04)]"
         >
-          <Avatar name={member.name} color={member.color} />
+          <Avatar name={member.name} color={values.color} />
           <span className="flex-1">{member.name}</span>
           <svg
             width="18"
@@ -187,6 +195,40 @@ export function PreferencesForm({ member }: { member: Member }) {
             />
           </div>
         ))}
+
+        <fieldset>
+          <legend className="text-sm font-medium">{strings.family.color}</legend>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            {COLORS.map((color) => (
+              <button
+                key={color}
+                type="button"
+                onClick={() => setValues({ ...values, color })}
+                aria-label={color}
+                aria-pressed={values.color === color}
+                className="size-9 rounded-full ring-offset-2 ring-offset-night aria-pressed:ring-2 aria-pressed:ring-stone-900"
+                style={{ background: color }}
+              />
+            ))}
+            {/* Any other colour. */}
+            <label
+              className={`relative flex size-9 cursor-pointer items-center justify-center overflow-hidden rounded-full ring-1 ring-stone-300 ring-offset-2 ring-offset-night ${
+                COLORS.includes(values.color) ? "" : "ring-2 ring-stone-900"
+              }`}
+              style={COLORS.includes(values.color) ? undefined : { background: values.color }}
+              title={strings.family.otherColor}
+            >
+              <span aria-hidden className="text-lg leading-none text-stone-600">{COLORS.includes(values.color) ? "+" : ""}</span>
+              <input
+                type="color"
+                value={values.color}
+                onChange={(event) => setValues({ ...values, color: event.target.value.toLowerCase() })}
+                aria-label={strings.family.otherColor}
+                className="absolute inset-0 cursor-pointer opacity-0"
+              />
+            </label>
+          </div>
+        </fieldset>
 
         <div>
           <label htmlFor={`${id}-height`} className="text-sm font-medium">

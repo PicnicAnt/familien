@@ -31,7 +31,7 @@ async function FamilyContent() {
       {family.map((member) => (
         <PreferencesForm
           // A fresh copy of the page (see RefreshIfStale) shows the saved preferences.
-          key={`${member.id}:${member.foodAvoids}:${member.foodLikes}:${member.favoriteDishes}:${member.activities}:${member.looks}:${member.heightCm}`}
+          key={`${member.id}:${member.foodAvoids}:${member.foodLikes}:${member.favoriteDishes}:${member.activities}:${member.looks}:${member.heightCm}:${member.color}`}
           member={{
             id: member.id,
             name: member.name,
