@@ -859,13 +859,14 @@ function IngredientList({
         )}
         <Link
           href={inventoryHref}
-          className="flex shrink-0 items-center gap-1.5 text-sm font-medium text-stone-600 hover:text-stone-900"
+          aria-label={strings.lists.types.inventory}
+          title={strings.lists.types.inventory}
+          className="flex size-10 shrink-0 items-center justify-center rounded-full text-stone-600 hover:text-stone-900"
         >
-          <svg aria-hidden viewBox="0 0 24 24" className="size-4 fill-none stroke-current stroke-2" strokeLinejoin="round">
+          <svg aria-hidden viewBox="0 0 24 24" className="size-5 fill-none stroke-current stroke-2" strokeLinejoin="round">
             <path d="M3 8l9-5 9 5v8l-9 5-9-5z" />
             <path d="M3 8l9 5 9-5M12 13v8" />
           </svg>
-          {strings.lists.types.inventory}
         </Link>
       </div>
     </fieldset>
