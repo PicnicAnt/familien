@@ -199,6 +199,8 @@ export const strings = {
     findRecipeAgain: "Prøv igen",
     findingRecipe: "Finder en opskrift og læser ingredienserne…",
     findingRecipeShort: "Finder…",
+    /** Right after Foreslå ret, while its recipe is found. */
+    findingRecipeAfterSuggest: "Finder opskrift…",
     noRecipe: "Fandt ingen opskrift.",
     searchYourself: "Søg selv",
     opensInNewTab: "(åbner i en ny fane)",

@@ -109,13 +109,14 @@ export function MealPlanner({
     setRecipeState(date, null);
   }
 
-  function findRecipes(fresh: MealDayDto[], another = false) {
+  /** `afterSuggest`: the search goes on from Foreslå ret, so it shows as part of it. */
+  function findRecipes(fresh: MealDayDto[], another = false, afterSuggest = false) {
     for (const day of fresh) {
       if (!day.dish || (!another && day.recipe && day.recipe.steps.length > 0)) continue;
       const key = `recipe:${day.date}`;
       const token = crypto.randomUUID();
       workTokens.current.set(key, token);
-      setRecipeState(day.date, "searching");
+      setRecipeState(day.date, afterSuggest ? "afterSuggest" : "searching");
       void findMealRecipe(day.date, another, token)
         .then((result) => {
           if (!isCurrent(key, token)) return;
@@ -230,7 +231,7 @@ export function MealPlanner({
           setMessage(strings.meals.suggestError);
           return null;
         }
-        findRecipes(result.days);
+        findRecipes(result.days, false, true);
         return result.days;
       } finally {
         setSuggesting((current) => new Set([...current].filter((date) => !dates.includes(date))));
@@ -608,8 +609,20 @@ function DayCard({
               </Link>
             )}
             {!day.dish && <div className="rounded-lg ring-1 ring-stone-300">{timeSelect}</div>}
+            {/* Right after Foreslå ret: the recipe is still being found, as part of the suggestion. */}
+            {day.dish && !day.recipe && recipeSearch === "afterSuggest" && (
+              <button
+                type="button"
+                onClick={onStopRecipe}
+                aria-label={`${strings.meals.findingRecipe}, ${strings.ai.stopHint}`}
+                className="ai-busy relative flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-stone-700 ring-1 ring-stone-300"
+              >
+                <SparkleIcon />
+                {strings.meals.findingRecipeAfterSuggest}
+              </button>
+            )}
             {/* A dish without a recipe: choose one yourself, or let Claude find one for it. */}
-            {day.dish && !day.recipe && (
+            {day.dish && !day.recipe && recipeSearch !== "afterSuggest" && (
               <div className="flex items-stretch rounded-lg ring-1 ring-stone-300">
                 <Link
                   // To the recipes, searching for the dish written here.
@@ -1098,4 +1111,5 @@ function HomePicker({
 }
 
 /** A recipe search under way, or how the last one ended. */
-type RecipeSearch = "searching" | "notFound" | "noOther";
+/** afterSuggest: searching right after Foreslå ret, shown as one step with it. */
+type RecipeSearch = "searching" | "afterSuggest" | "notFound" | "noOther";
