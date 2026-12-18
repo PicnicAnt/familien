@@ -128,7 +128,7 @@ export function PreferencesForm({ member }: { member: Member }) {
   return (
     <form
       id={anchor}
-      className="member-card relative rounded-3xl has-[[aria-haspopup][aria-expanded=true]]:z-10 bg-night/60 p-2 ring-1 ring-[rgba(255,255,255,0.1)] backdrop-blur-md"
+      className="member-card relative p-2 has-[[aria-haspopup][aria-expanded=true]]:z-10"
       onSubmit={(event) => {
         event.preventDefault();
         const snapshot = values;

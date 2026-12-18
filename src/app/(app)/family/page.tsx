@@ -28,23 +28,27 @@ async function FamilyContent() {
         <h1 className="text-2xl font-semibold tracking-tight">{strings.family.title}</h1>
         <p className="text-sm text-stone-800">{strings.family.intro}</p>
       </div>
-      {family.map((member) => (
-        <PreferencesForm
-          // A fresh copy of the page (see RefreshIfStale) shows the saved preferences.
-          key={`${member.id}:${member.foodAvoids}:${member.foodLikes}:${member.favoriteDishes}:${member.activities}:${member.looks}:${member.heightCm}:${member.color}`}
-          member={{
-            id: member.id,
-            name: member.name,
-            color: member.color,
-            foodAvoids: member.foodAvoids,
-            foodLikes: member.foodLikes,
-            favoriteDishes: member.favoriteDishes,
-            activities: member.activities.filter(isActivityId),
-            looks: member.looks.filter(isLookId),
-            heightCm: member.heightCm,
-          }}
-        />
-      ))}
+      {/* One card, a row per member, like the documentation page. Not clipped, so a member's
+          open dropdown can reach past the card's edge. */}
+      <div className="divide-y divide-stone-200 rounded-2xl bg-white shadow-sm ring-1 ring-stone-200">
+        {family.map((member) => (
+          <PreferencesForm
+            // A fresh copy of the page (see RefreshIfStale) shows the saved preferences.
+            key={`${member.id}:${member.foodAvoids}:${member.foodLikes}:${member.favoriteDishes}:${member.activities}:${member.looks}:${member.heightCm}:${member.color}`}
+            member={{
+              id: member.id,
+              name: member.name,
+              color: member.color,
+              foodAvoids: member.foodAvoids,
+              foodLikes: member.foodLikes,
+              favoriteDishes: member.favoriteDishes,
+              activities: member.activities.filter(isActivityId),
+              looks: member.looks.filter(isLookId),
+              heightCm: member.heightCm,
+            }}
+          />
+        ))}
+      </div>
     </div>
   );
 }
