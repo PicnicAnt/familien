@@ -17,7 +17,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     items: [
       "Engen: en træstamme ligger i græsset. Tag den op, sving den eller kast den, og jongler med familien.",
       "Familien: hver person har en højde (Emilie 170 cm, Martin 180, Birka 160, Erik 130, Ronja 110), som kan rettes på familiesiden. Figurerne i græsset er så store som deres højde.",
-      "Ønskeseddel: under “Afkrydset” står fortryd-pilen og teksten nu på linje med ønskerne ovenfor.",
+      "Ønskeseddel: under “Afkrydset” står fortryd-pilen og teksten nu på linje med ønskerne ovenfor, og søg- og link-knapperne er lige så brede som fortryd-pilen.",
       "Lister: mikrofonen sidder ved “Rediger” (Rediger | mikrofon), og knapperne under feltet fylder hele bredden på telefonen, ligesom på ønskesedlen.",
       "Release notes: hver dag kan foldes sammen; den nyeste er åben, og de andre viser et par stikord.",
       "Engen: træk i familien nederst på skærmen, og kast dem rundt. De flyver, hopper fra kanterne og ruller, til de lander og går videre. De støder ind i hinanden og vælter dem, de rammer.",
