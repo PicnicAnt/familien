@@ -346,6 +346,7 @@ export const strings = {
     save: "Gem",
     saving: "Gemmer…",
     saved: "Gemt",
+    saveFailed: "Kunne ikke gemme",
     edit: "Madpræferencer",
     preferencesFor: (name: string) => `Madpræferencer for ${name}`,
   },

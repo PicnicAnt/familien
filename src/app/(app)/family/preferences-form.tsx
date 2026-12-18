@@ -124,20 +124,37 @@ export function PreferencesForm({ member }: { member: Member }) {
     values.color !== saved.color;
   const heightCm = values.height.trim() === "" ? null : Math.round(Number(values.height));
   const heightValid = heightCm === null || (Number.isFinite(heightCm) && heightCm >= MIN_HEIGHT_CM && heightCm <= MAX_HEIGHT_CM);
+  const [failed, setFailed] = useState(false);
+
+  // Saved by itself a moment after the last change (so not on every key typed).
+  useEffect(() => {
+    if (!isDirty || !heightValid) return;
+    const timer = setTimeout(() => {
+      const snapshot = values;
+      startSaving(async () => {
+        const { height, ...rest } = snapshot;
+        try {
+          await saveMember({ memberId: member.id, ...rest, heightCm: height.trim() === "" ? null : Math.round(Number(height)) });
+          setSaved(snapshot);
+          setFailed(false);
+        } catch {
+          setFailed(true);
+        }
+      });
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [values, isDirty, heightValid, member.id]);
+  const status = failed
+    ? strings.family.saveFailed
+    : isSaving || (isDirty && heightValid)
+      ? strings.family.saving
+      : null;
 
   return (
     <form
       id={anchor}
       className="member-card relative p-2 has-[[aria-haspopup][aria-expanded=true]]:z-10"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const snapshot = values;
-        startSaving(async () => {
-          const { height, ...rest } = snapshot;
-          await saveMember({ memberId: member.id, ...rest, heightCm: height.trim() === "" ? null : Math.round(Number(height)) });
-          setSaved(snapshot);
-        });
-      }}
+      onSubmit={(event) => event.preventDefault()}
     >
       <h2>
         <button
@@ -149,6 +166,9 @@ export function PreferencesForm({ member }: { member: Member }) {
         >
           <Avatar name={member.name} color={values.color} />
           <span className="flex-1">{member.name}</span>
+          <span aria-live="polite" className={`text-xs font-normal ${failed ? "text-amber-700" : "text-stone-500"}`}>
+            {status}
+          </span>
           <svg
             width="18"
             height="18"
@@ -281,19 +301,6 @@ export function PreferencesForm({ member }: { member: Member }) {
           </div>
         </details>
 
-        <div className="flex justify-end" aria-live="polite">
-          <button
-            type="submit"
-            disabled={!isDirty || isSaving || !heightValid}
-            className="rounded-xl bg-stone-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
-          >
-            {isSaving
-              ? strings.family.saving
-              : isDirty
-                ? strings.family.save
-                : strings.family.saved}
-          </button>
-        </div>
       </div>
     </form>
   );

@@ -33,8 +33,8 @@ async function FamilyContent() {
       <div className="divide-y divide-stone-200 rounded-2xl bg-white shadow-sm ring-1 ring-stone-200">
         {family.map((member) => (
           <PreferencesForm
-            // A fresh copy of the page (see RefreshIfStale) shows the saved preferences.
-            key={`${member.id}:${member.foodAvoids}:${member.foodLikes}:${member.favoriteDishes}:${member.activities}:${member.looks}:${member.heightCm}:${member.color}`}
+            // By id only: saving refreshes the page, and a new key would reset the form mid-typing.
+            key={member.id}
             member={{
               id: member.id,
               name: member.name,

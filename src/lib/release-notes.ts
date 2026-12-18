@@ -15,6 +15,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     date: "2026-12-18",
     summary: "Inventar, træstamme-spil, højder og farver, prompts i Dokumentation, tale på lister, søgning i Opskrifter",
     items: [
+      "Familien: der er ingen Gem-knap længere – ændringer gemmes af sig selv lige efter, man har rettet dem.",
       "Familien: personerne står tæt i ét kort, ligesom på dokumentationssiden.",
       "Familien: hver persons farve kan ændres på familiesiden – vælg blandt faste farver eller en helt anden. Farve, højde, aktiviteter og udseende ligger under hver person i et sammenklappet punkt, “Figuren i græsset”.",
       "Engen: en træstamme ligger i græsset, og det er et spil. Sving eller kast stammen mod familien: hvert slag giver lige så mange point, som personen er ramt i træk uden at røre jorden. Rekorden gemmes. Personerne kan ikke længere samles op, kun stammen.",
