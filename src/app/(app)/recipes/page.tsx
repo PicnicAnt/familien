@@ -5,7 +5,8 @@ import { getRecipes } from "@/lib/recipes";
 import { requireUser } from "@/lib/session";
 import { strings } from "@/lib/strings";
 import RecipesLoading from "./loading";
-import { FindOnWeb, PickRecipe } from "./pick-recipe";
+import { FindOnWeb } from "./pick-recipe";
+import { RecipeList } from "./recipe-list";
 import { getMealDay } from "@/lib/meals";
 
 const t = strings.recipes;
@@ -24,7 +25,9 @@ export default function RecipesPage({ searchParams }: PageProps<"/recipes">) {
 
 async function RecipesContent({ searchParams }: Pick<PageProps<"/recipes">, "searchParams">) {
   await requireUser();
-  const { til } = await searchParams;
+  const { til, q } = await searchParams;
+  // ?q=: a search to start with (from "Find opskrift" on the meal plan, the dish).
+  const search = typeof q === "string" ? q.slice(0, 200) : "";
   const pickFor = typeof til === "string" && /^\d{4}-\d{2}-\d{2}$/.test(til) ? til : null;
   const [recipes, day] = await Promise.all([getRecipes(), pickFor ? getMealDay(pickFor) : null]);
 
@@ -53,42 +56,7 @@ async function RecipesContent({ searchParams }: Pick<PageProps<"/recipes">, "sea
         </div>
       )}
 
-      {recipes.length === 0 ? (
-        <p className="rounded-2xl bg-white p-5 text-stone-600 shadow-sm ring-1 ring-stone-200">{t.empty}</p>
-      ) : (
-        <ul className="grid gap-3 sm:grid-cols-2">
-          {recipes.map((recipe) => (
-            <li key={recipe.id} className="relative">
-              <Link
-                href={`/recipes/${recipe.id}`}
-                className={`flex h-full flex-col gap-1.5 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-stone-200 transition hover:ring-lilac/60 ${pickFor ? "pb-16" : ""}`}
-              >
-                <span className="flex items-start justify-between gap-2">
-                  <span className="font-semibold text-stone-900">{recipe.dish}</span>
-                  {recipe.rating && (
-                    <span className="shrink-0 text-sm text-amber-400" aria-label={t.stars(recipe.rating)}>
-                      {"★".repeat(recipe.rating)}
-                      <span className="text-stone-300">{"★".repeat(5 - recipe.rating)}</span>
-                    </span>
-                  )}
-                </span>
-                {recipe.description && (
-                  <span className="line-clamp-2 text-sm leading-relaxed text-stone-500 italic">
-                    {recipe.description}
-                  </span>
-                )}
-                <span className="mt-auto flex flex-wrap gap-x-3 gap-y-1 pt-1 text-xs text-stone-500">
-                  <span>{strings.meals.cookingTimes[recipe.cookingTime]}</span>
-                  {recipe.ingredients.length > 0 && <span>{t.ingredientCount(recipe.ingredients.length)}</span>}
-                  {recipe.recipe && recipe.recipe.steps.length > 0 && <span>{t.stepCount(recipe.recipe.steps.length)}</span>}
-                  {recipe.recipe?.servings && <span>{recipe.recipe.servings}</span>}
-                </span>
-              </Link>
-              {pickFor && <PickRecipe date={pickFor} id={recipe.id} dish={recipe.dish} />}
-            </li>
-          ))}
-        </ul>
-      )}
+      <RecipeList recipes={recipes} pickFor={pickFor} query={search} />
     </div>
   );
 }

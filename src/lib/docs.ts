@@ -42,7 +42,7 @@ export const AI_FLOWS: AiFlowDoc[] = [
   {
     feature: "find-recipe",
     title: "Find opskrift",
-    where: "Opskrifter, når du kommer fra “Find opskrift” eller “Vælg opskrift” på madplanen; og på madplanen med “Automatisk”; og selv, når Claude har foreslået en ret",
+    where: "Opskrifter (med en søgning på retten), når du kommer fra “Find opskrift” eller “Vælg opskrift” på madplanen; og på madplanen med “Automatisk”; og selv, når Claude har foreslået en ret",
     trigger: "du trykker “Automatisk” ved “Find opskrift” på madplanen, eller “Find opskrift” / “Find ny opskrift” på Opskrifter.",
     model: "Haiku 5.5",
     tools: "websøgning (højst 2 søgninger)",

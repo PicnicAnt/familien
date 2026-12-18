@@ -10,6 +10,14 @@ export type ReleaseNote = {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    date: "2026-12-18",
+    items: [
+      "Opskrifter: et søgefelt finder opskrifter på ret, beskrivelse eller ingredienser; de bedste træffere står øverst.",
+      "Madplan: “Find opskrift” ved en ret uden opskrift åbner Opskrifter med en søgning på retten.",
+      "Madplan: på en tom dag står “Foreslå ret” til højre for feltet, og nedenunder kun “Vælg opskrift” (og tiden).",
+    ],
+  },
+  {
     date: "2026-12-17",
     items: [
       "Lav mad: timer-beskeden på telefonen ringer og vibrerer igen hvert 12. sekund (op til 1 minut), indtil du trykker på den eller swiper den væk. Den nævner trinnet, og et tryk åbner Lav mad ved netop det trin.",

@@ -508,6 +508,23 @@ function DayCard({
                 />
                 )}
               </div>
+              {/* Nothing yet: Foreslå ret beside the field (the time it goes by is below). */}
+              {!day.dish && (
+                <div className="mt-1 flex shrink-0 items-stretch rounded-lg ring-1 ring-stone-300">
+                  <button
+                    type="button"
+                    onClick={isSuggesting ? onStopSuggest : onSuggest}
+                    disabled={(anyBusy && !isSuggesting) || homeCount === 0}
+                    aria-label={isSuggesting ? `${strings.meals.suggestOne}, ${strings.ai.stopHint}` : undefined}
+                    className={`relative flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50 ${
+                      isSuggesting ? "ai-busy" : ""
+                    }`}
+                  >
+                    <SparkleIcon />
+                    {strings.meals.suggestOne}
+                  </button>
+                </div>
+              )}
             </div>
             {day.description && (
               <p className="mx-3 -mt-0.5 border-l-2 border-lilac/40 pt-0.5 pb-3 pl-3.5 text-[0.9rem] leading-relaxed text-stone-500 italic">
@@ -537,25 +554,6 @@ function DayCard({
 
           {/* One row: the dish's icons (Lav mad opens from the recipe). */}
           <div className="flex flex-wrap items-center gap-1">
-            {/* The time decides what is suggested, so the two sit together, only before there is a dish. */}
-            {!day.dish && (
-              <div className="flex items-stretch rounded-lg ring-1 ring-stone-300">
-                <button
-                  type="button"
-                  onClick={isSuggesting ? onStopSuggest : onSuggest}
-                  disabled={(anyBusy && !isSuggesting) || homeCount === 0}
-                  aria-label={isSuggesting ? `${strings.meals.suggestOne}, ${strings.ai.stopHint}` : undefined}
-                  className={`relative flex min-h-10 items-center gap-1.5 rounded-l-lg px-3 text-sm font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50 ${
-                    isSuggesting ? "ai-busy" : ""
-                  }`}
-                >
-                  <SparkleIcon />
-                  {strings.meals.suggestOne}
-                </button>
-                <span aria-hidden className="w-px bg-stone-300" />
-                {timeSelect}
-              </div>
-            )}
 
             {/* A recipe chosen: choose another yourself, or let Claude suggest a new dish. */}
             {day.dish && day.recipe && (
@@ -583,11 +581,23 @@ function DayCard({
                 </button>
               </div>
             )}
-            {/* No recipe yet: choose one yourself, or let Claude find one for the dish. */}
-            {!day.recipe && (
+            {/* Nothing yet: choose a saved recipe for the day. */}
+            {!day.dish && (
+              <Link
+                href={`/recipes?til=${day.date}`}
+                className="flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-stone-700 ring-1 ring-stone-300 hover:bg-stone-100"
+              >
+                <BookIcon />
+                {strings.meals.chooseRecipe}
+              </Link>
+            )}
+            {!day.dish && <div className="rounded-lg ring-1 ring-stone-300">{timeSelect}</div>}
+            {/* A dish without a recipe: choose one yourself, or let Claude find one for it. */}
+            {day.dish && !day.recipe && (
               <div className="flex items-stretch rounded-lg ring-1 ring-stone-300">
                 <Link
-                  href={`/recipes?til=${day.date}`}
+                  // To the recipes, searching for the dish written here.
+                  href={`/recipes?til=${day.date}&q=${encodeURIComponent(day.dish)}`}
                   className="flex min-h-10 items-center gap-1.5 rounded-l-lg px-3 text-sm font-medium text-stone-700 hover:bg-stone-100"
                 >
                   <BookIcon />
@@ -597,7 +607,7 @@ function DayCard({
                 <button
                   type="button"
                   onClick={recipeSearch === "searching" ? onStopRecipe : onFindRecipe}
-                  disabled={!day.dish || (anyBusy && recipeSearch !== "searching")}
+                  disabled={anyBusy && recipeSearch !== "searching"}
                   aria-label={
                     recipeSearch === "searching" ? `${strings.meals.findingRecipe}, ${strings.ai.stopHint}` : strings.meals.findRecipeAuto
                   }
