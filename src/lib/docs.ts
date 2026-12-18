@@ -159,6 +159,7 @@ export const AI_FLOWS: AiFlowDoc[] = [
       "Billedet sendes til Claude, som først vurderer, om det viser madvarer.",
       "Varerne skrives som almindelige danske varenavne uden mærke og mængde (“Mælk”, “Hakkede tomater”), én pr. slags. Kun varer, Claude tydeligt kan genkende. Højst 60.",
       "Varerne tilføjes listen; dem, der allerede står der, springes over.",
+      "Hver ny vare får sin emoji med det samme: kendte varer fra databasen, nye fra samme opslag som “Efter butik”.",
       "Madplanen bruger listen: ingredienser, I har (samme navn, ental/flertal, eller fx “Hvidløg” ved “2 fed hvidløg”), er mærket “Har vi” og ikke valgt til indkøbslisten.",
     ],
     saved: "Varerne. Billedet gemmes ikke.",
@@ -167,7 +168,7 @@ export const AI_FLOWS: AiFlowDoc[] = [
   {
     feature: "sort-items",
     title: "Sortér efter butik og emojis",
-    where: "Indkøbslister",
+    where: "Indkøbslister og Inventar",
     trigger: "du trykker “Sortér | Efter butik”.",
     model: "Haiku 5.5",
     steps: [

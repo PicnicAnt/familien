@@ -9,10 +9,23 @@ import { MAX_PHOTO_BASE64, type ListItemDto, newId } from "@/lib/list-types";
 import { insertItems } from "@/lib/list-mutations";
 import { queryListItems } from "@/lib/lists";
 import { requireUser } from "@/lib/session";
+import { getItemInfo } from "@/lib/categorize";
+import { categoryKey } from "@/lib/grocery-sections";
 import { readInventoryPhoto } from "@/lib/inventory-photo-reader";
 import { readWishPhoto } from "@/lib/wish-photo-reader";
 
-const { todoLists } = schema;
+const { todoItems, todoLists } = schema;
+
+/** Gives the list's items without an emoji one, where a fitting one exists. */
+async function addEmojis(listId: string): Promise<void> {
+  const missing = (await queryListItems(listId)).filter((item) => !item.emoji);
+  if (missing.length === 0) return;
+  const info = await getItemInfo(missing.map((item) => item.text));
+  for (const item of missing) {
+    const emoji = info.get(categoryKey(item.text))?.emoji;
+    if (emoji) await db.update(todoItems).set({ emoji }).where(eq(todoItems.id, item.id));
+  }
+}
 
 /** A JPEG (base64, no data: prefix), as the app sends it after scaling the photo down. */
 const jpegBase64 = z
@@ -64,6 +77,9 @@ export async function addWishesFromPhoto(
       wishes.map((wish) => ({ id: newId(), text: wish.text, link: wish.link })),
       user.id,
     );
+    // Groceries get their emojis at once (known ones from the database, new ones from Claude),
+    // as "Efter butik" gives them.
+    if (list.type === "inventory") await addEmojis(id).catch((error) => console.error("Emojis failed:", error));
     changed("lists");
     return {
       ok: true,

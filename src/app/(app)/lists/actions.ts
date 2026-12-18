@@ -17,7 +17,7 @@ import {
   MAX_LIST_NAME_LENGTH,
   type ListItemDto,
 } from "@/lib/list-types";
-import { insertItems, isShoppingList, knownEmojis, nextSortOrder } from "@/lib/list-mutations";
+import { insertItems, isGroceryList, isShoppingList, knownEmojis, nextSortOrder } from "@/lib/list-mutations";
 import { listExists, queryListItems } from "@/lib/lists";
 import { getOfferMatches } from "@/lib/offer-matching";
 import { findWishShop, rememberedRating } from "@/lib/wish-shop-finder";
@@ -328,7 +328,7 @@ export async function autoSortItems(listId: string, token?: string): Promise<Aut
   try {
     const workToken = aiToken.parse(token);
     const items = await withList(listId, async (list) => {
-      if (!(await isShoppingList(list))) throw new Error("Auto-sort is only for shopping lists");
+      if (!(await isGroceryList(list))) throw new Error("Auto-sort is only for shopping and inventory lists");
 
       const open = (await queryListItems(list)).filter((item) => !item.isDone);
       const info = await getItemInfo(open.map((item) => item.text));

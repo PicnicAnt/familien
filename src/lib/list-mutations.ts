@@ -24,6 +24,15 @@ export async function isShoppingList(listId: string): Promise<boolean> {
   return row?.type === "shopping";
 }
 
+/** Lists of groceries (shopping and inventory): sorted by store section, with emojis. */
+export async function isGroceryList(listId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ type: todoLists.type })
+    .from(todoLists)
+    .where(eq(todoLists.id, listId));
+  return row?.type === "shopping" || row?.type === "inventory";
+}
+
 /** Emojis already known for these texts (from earlier auto-sorts). Never calls Claude. */
 export async function knownEmojis(listId: string, texts: string[]): Promise<Map<string, string>> {
   const emojis = new Map<string, string>();

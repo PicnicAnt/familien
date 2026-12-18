@@ -319,6 +319,29 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
 
   const voice = <ListVoice listId={listId} onSave={applyVoice} />;
 
+  // A double button for groceries: sort by hand | sort by store (Claude), which also gives emojis
+  // and puts like items together.
+  const sortGroup = (
+      <div role="group" aria-label={strings.lists.reorder} className="flex">
+        {reorderButton("rounded-l-lg")}
+        <button
+          type="button"
+          onClick={isSorting ? stopSort : autoSort}
+          aria-busy={isSorting}
+          aria-label={isSorting ? `${strings.lists.autoSorting} ${strings.ai.stopHint}` : strings.lists.autoSort}
+          className={`sky-chip relative -ml-px flex items-center gap-2 rounded-r-lg px-3 py-2 text-sm font-medium ${
+            isSorting ? "ai-busy" : ""
+          }`}
+        >
+          {/* The AI stars, as on Madplan's suggest buttons. */}
+          <svg aria-hidden viewBox="0 0 20 20" className="ai-icon size-4 fill-current">
+            <path d="M10 2l1.8 4.7L16.5 8.5l-4.7 1.8L10 15l-1.8-4.7L3.5 8.5l4.7-1.8zM15.5 13l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" />
+          </svg>
+          {isSorting ? strings.lists.autoSorting : strings.lists.autoSortShort}
+        </button>
+      </div>
+  );
+
   function changeDraft(value: string) {
     setDraft(value);
     setShowSuggestions(true);
@@ -643,27 +666,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
               onStop={() => setOfferStores(null)}
             />
           )}
-          {openItems.length >= 2 && (
-            // A double button: sort by hand | sort by store (Claude).
-            <div role="group" aria-label={strings.lists.reorder} className="flex">
-              {reorderButton("rounded-l-lg")}
-              <button
-                type="button"
-                onClick={isSorting ? stopSort : autoSort}
-                aria-busy={isSorting}
-                aria-label={isSorting ? `${strings.lists.autoSorting} ${strings.ai.stopHint}` : strings.lists.autoSort}
-                className={`sky-chip relative -ml-px flex items-center gap-2 rounded-r-lg px-3 py-2 text-sm font-medium ${
-                  isSorting ? "ai-busy" : ""
-                }`}
-              >
-                {/* The AI stars, as on Madplan's suggest buttons. */}
-                <svg aria-hidden viewBox="0 0 20 20" className="ai-icon size-4 fill-current">
-                  <path d="M10 2l1.8 4.7L16.5 8.5l-4.7 1.8L10 15l-1.8-4.7L3.5 8.5l4.7-1.8zM15.5 13l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" />
-                </svg>
-                {isSorting ? strings.lists.autoSorting : strings.lists.autoSortShort}
-              </button>
-            </div>
-          )}
+          {openItems.length >= 2 && sortGroup}
         </div>
       )}
 
@@ -685,7 +688,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
               else void refetch();
             }}
           />
-          {openItems.length >= 2 && reorderButton("rounded-lg")}
+          {openItems.length >= 2 && sortGroup}
         </div>
       )}
 
