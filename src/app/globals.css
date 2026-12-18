@@ -207,9 +207,9 @@ select {
 @media (prefers-reduced-motion: no-preference) {
   details::details-content {
     transition:
-      block-size 140ms ease-out,
-      opacity 140ms ease-out,
-      content-visibility 140ms allow-discrete;
+      block-size 55ms ease-out,
+      opacity 55ms ease-out,
+      content-visibility 55ms allow-discrete;
   }
   details:not([open])::details-content {
     block-size: 0;
@@ -219,10 +219,10 @@ select {
   /* Clipped while it opens, but not after, so a dropdown inside can reach past it. */
   details[open]::details-content,
   .fold[data-open="true"] {
-    animation: fold-open 140ms ease-out;
+    animation: fold-open 55ms ease-out;
   }
   .fold[data-open="false"] {
-    animation: fold-shut 140ms ease-in forwards;
+    animation: fold-shut 55ms ease-in forwards;
   }
 }
 @keyframes fold-open {

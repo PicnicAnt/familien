@@ -15,7 +15,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     date: "2026-12-18",
     summary: "Inventar, træstamme-spil, højder og farver, prompts i Dokumentation, tale på lister, søgning i Opskrifter",
     items: [
-      "Alle steder der kan foldes ud og sammen (madplanens dage, Afkrydset, familiens personer, release notes, dokumentation …), glider de nu hurtigt op og i.",
+      "Alle steder der kan foldes ud og sammen (madplanens dage, Afkrydset, familiens personer, release notes, dokumentation …), glider de nu lynhurtigt op og i.",
       "Træstamme-spillet: pointene starter forfra, når en person rammer jorden, og vises øverst på skærmen.",
       "Familien: under hver person går en streg ned fra navnet som på madplanen, med to sammenklappede punkter: Madpræferencer og Figuren i græsset. Knapperne har ingen baggrund mere.",
       "Familien: der er ingen Gem-knap længere – ændringer gemmes af sig selv lige efter, man har rettet dem.",
