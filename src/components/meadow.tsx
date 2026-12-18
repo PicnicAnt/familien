@@ -127,6 +127,8 @@ const GRAVITY = 2600;
 const BOUNCE = 0.45;
 const WALL_BOUNCE = 0.6;
 const MAX_THROW = 4500;
+/** How much of their speed two members keep when they bump into each other. */
+const COLLISION_BOUNCE = 0.7;
 const pick = <T,>(values: readonly T[]) => values[Math.floor(Math.random() * values.length)];
 
 /** After anything comes a short pause; after a pause, a walk or one of the member's own activities. */
@@ -226,6 +228,9 @@ export function Family({ members }: { members: MeadowMember[] }) {
           const first = grab.samples[0];
           const seconds = Math.max((event.timeStamp - first.t) / 1000, 0.016);
           walker.angle = Math.max(-30, Math.min(30, ((event.clientX - first.x) / seconds) * 0.02));
+          // The finger's speed, so whoever they are swung into is knocked away.
+          walker.vx = (event.clientX - first.x) / seconds;
+          walker.vy = (first.y - event.clientY) / seconds;
         };
         const up = (event: PointerEvent) => {
           const grab = grabs.get(event.pointerId);
@@ -256,12 +261,82 @@ export function Family({ members }: { members: MeadowMember[] }) {
       });
       unbind = () => listeners.forEach((remove) => remove());
 
+      // Each member as a ball for collisions: its middle and radius, in px across the meadow
+      // and up from its bottom (each walks at its own depth, so that counts too).
+      const balls = members.map((member, index) => {
+        const body = bodies.current[index];
+        const scale = member.role === "child" ? 0.8 : 1;
+        const width = (body?.offsetWidth ?? 40) * scale;
+        const height = (body?.offsetHeight ?? 58) * scale;
+        return { half: width / 2, middle: height / 2, radius: height * 0.4 };
+      });
+
+      /** Members bump into each other when one of them is held or in the air. */
+      const collide = () => {
+        for (let a = 0; a < walkers.length; a++) {
+          for (let b = a + 1; b < walkers.length; b++) {
+            const one = walkers[a];
+            const two = walkers[b];
+            if (one.mode === "walk" && two.mode === "walk") continue;
+            const trackA = tracks.current[a];
+            const trackB = tracks.current[b];
+            if (!trackA || !trackB) continue;
+            const width = Math.max(trackA.clientWidth, 1);
+            for (const [walker, track] of [[one, trackA], [two, trackB]] as const) {
+              if (walker.mode === "walk") walker.px = walker.x * Math.max(track.clientWidth, 1);
+            }
+            const ax = one.px + balls[a].half;
+            const ay = depth(a) + one.y + balls[a].middle;
+            const bx = two.px + balls[b].half;
+            const by = depth(b) + two.y + balls[b].middle;
+            const dx = bx - ax;
+            const dy = by - ay;
+            const distance = Math.hypot(dx, dy);
+            const reach = balls[a].radius + balls[b].radius;
+            if (distance >= reach || distance === 0) continue;
+            // Anyone walking who is hit is knocked off their feet.
+            for (const walker of [one, two]) {
+              if (walker.mode !== "walk") continue;
+              walker.mode = "fly";
+              walker.vx = 0;
+              walker.vy = 0;
+              walker.y = 0;
+            }
+            const nx = dx / distance;
+            const ny = dy / distance;
+            // A held member is as heavy as the hand holding them.
+            const invA = one.mode === "held" ? 0 : 1;
+            const invB = two.mode === "held" ? 0 : 1;
+            if (invA + invB === 0) continue;
+            // Pushed apart so they no longer overlap.
+            const overlap = reach - distance;
+            const moveA = (overlap * invA) / (invA + invB);
+            const moveB = (overlap * invB) / (invA + invB);
+            one.px = Math.min(Math.max(one.px - nx * moveA, 0), width);
+            one.y = Math.max(one.y - ny * moveA, 0);
+            two.px = Math.min(Math.max(two.px + nx * moveB, 0), width);
+            two.y = Math.max(two.y + ny * moveB, 0);
+            // And bounce off each other, if they are moving together.
+            const closing = (two.vx - one.vx) * nx + (two.vy - one.vy) * ny;
+            if (closing >= 0) continue;
+            const impulse = (-(1 + COLLISION_BOUNCE) * closing) / (invA + invB);
+            one.vx -= impulse * nx * invA;
+            one.vy -= impulse * ny * invA;
+            two.vx += impulse * nx * invB;
+            two.vy += impulse * ny * invB;
+            one.spin -= impulse * nx * invA * 0.3;
+            two.spin += impulse * nx * invB * 0.3;
+          }
+        }
+      };
+
       let last = now;
       const step = (time: number) => {
         // Capped, so a tab coming back from the background doesn't jump.
         const seconds = Math.min((time - last) / 1000, 0.05);
         last = time;
         let lifted = false;
+        collide();
         walkers.forEach((walker, index) => {
           const track = tracks.current[index];
           const body = bodies.current[index];

@@ -12,7 +12,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-18",
     items: [
-      "Engen: træk i familien nederst på skærmen, og kast dem rundt. De flyver, hopper fra kanterne og ruller, til de lander og går videre.",
+      "Engen: træk i familien nederst på skærmen, og kast dem rundt. De flyver, hopper fra kanterne og ruller, til de lander og går videre. De støder ind i hinanden og vælter dem, de rammer.",
       "Dokumentation: hver AI-funktion viser nu de prompts, den sender til Claude, og hvad der sendes med.",
       "Inventar: Scan skriver sodavand med mærke, fx “Pepsi Max” eller “Coca-Cola”, og kun “Sodavand”, hvis mærket ikke kan ses.",
       "Madplan: “Foreslå ret” viser ikke ingredienser, før opskriften er fundet; Claude bruger ikke tid på at gætte dem først.",
