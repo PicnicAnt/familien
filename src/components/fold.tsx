@@ -2,6 +2,27 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 
+const ACCORDION_EVENT = "fold-accordion";
+
+/**
+ * Folds that belong together open one at a time, like an accordion: when this one opens,
+ * the others in the group are told to close. (For <details>, the name attribute does it.)
+ */
+export function useAccordion(group: string, id: string, open: boolean, close: () => void) {
+  useEffect(() => {
+    const onOpened = (event: Event) => {
+      const opened = (event as CustomEvent<{ group: string; id: string }>).detail;
+      if (opened.group === group && opened.id !== id) close();
+    };
+    window.addEventListener(ACCORDION_EVENT, onOpened);
+    return () => window.removeEventListener(ACCORDION_EVENT, onOpened);
+  }, [group, id, close]);
+
+  useEffect(() => {
+    if (open) window.dispatchEvent(new CustomEvent(ACCORDION_EVENT, { detail: { group, id } }));
+  }, [open, group, id]);
+}
+
 /** How long folding takes (ms), as in the .fold animations in globals.css. */
 const DURATION = 90;
 

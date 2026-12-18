@@ -57,7 +57,7 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <details id={id} className={`group scroll-mt-4 ${dim ? "opacity-70" : ""}`}>
+    <details id={id} name="docs" className={`group scroll-mt-4 ${dim ? "opacity-70" : ""}`}>
       <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-5 py-3 select-none hover:bg-stone-100/40 [&::-webkit-details-marker]:hidden">
         <span aria-hidden className="flex size-5 shrink-0 items-center justify-center text-stone-600">
           {icon}
@@ -183,7 +183,7 @@ async function AverageCost({ feature }: { feature: string }) {
 /** The prompt as the code sends it, folded: it is long. */
 function Prompt({ prompt }: { prompt: AiPrompt }) {
   return (
-    <details className="group/prompt mt-4 rounded-xl bg-stone-100/60 ring-1 ring-stone-200">
+    <details name="docs-prompt" className="group/prompt mt-4 rounded-xl bg-stone-100/60 ring-1 ring-stone-200">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3.5 py-2 text-sm font-medium text-stone-700 select-none [&::-webkit-details-marker]:hidden">
         <span className="flex-1">{prompt.label ? t.promptNamed(prompt.label) : t.prompt}</span>
         <svg aria-hidden viewBox="0 0 20 20" className="size-4 shrink-0 fill-none stroke-stone-500 stroke-2 transition group-open/prompt:rotate-180">

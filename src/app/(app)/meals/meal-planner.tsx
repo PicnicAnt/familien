@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode, useCallback } from "react";
 import { ServingsStepper, useServings } from "@/components/servings-stepper";
 import { parseServings, scaleAmount } from "@/lib/servings";
 import { cancelAiWork } from "@/lib/ai-cancel";
@@ -27,7 +27,7 @@ import {
   saveMealDay,
   suggestMeals,
 } from "./actions";
-import { Fold } from "@/components/fold";
+import { Fold, useAccordion } from "@/components/fold";
 
 type Member = { id: string; name: string; color: string };
 
@@ -410,6 +410,8 @@ function DayCard({
 }) {
   const id = useId();
   const [open, setOpen] = useState(defaultOpen);
+  // One day open at a time.
+  useAccordion("meal-days", id, open, useCallback(() => setOpen(false), []));
   const noCooking = day.cookingTime === "none";
   const homeCount = family.filter((member) => !day.absentMemberIds.includes(member.id)).length;
 

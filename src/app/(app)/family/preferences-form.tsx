@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useId,
   useState,
@@ -21,7 +22,7 @@ import {
 } from "@/lib/looks";
 import { strings } from "@/lib/strings";
 import { saveMember } from "./actions";
-import { Fold } from "@/components/fold";
+import { Fold, useAccordion } from "@/components/fold";
 
 type Member = {
   id: string;
@@ -100,6 +101,8 @@ export function PreferencesForm({ member }: { member: Member }) {
   // Null until tapped: then the member's own choice, over the link's.
   const [toggled, setToggled] = useState<boolean | null>(null);
   const open = toggled ?? targeted;
+  // One member open at a time.
+  useAccordion("family-members", member.id, open, useCallback(() => setToggled(false), []));
 
   useEffect(() => {
     if (targeted)
@@ -197,7 +200,7 @@ export function PreferencesForm({ member }: { member: Member }) {
         // a dot on it.
         className="mb-2 ml-[25px] border-l-2 border-lilac/40 pr-3 pl-3.5"
       >
-        <Section title={strings.family.edit}>
+        <Section title={strings.family.edit} group={`${id}-sections`}>
         {FIELDS.map((field) => (
           <div key={field.name}>
             <label
@@ -222,7 +225,7 @@ export function PreferencesForm({ member }: { member: Member }) {
         </Section>
 
         {/* How they look and what they do on the grass. */}
-        <Section title={strings.family.figure}>
+        <Section title={strings.family.figure} group={`${id}-sections`}>
         <fieldset>
           <legend className="text-sm font-medium">{strings.family.color}</legend>
           <div className="mt-1 flex flex-wrap items-center gap-2">
@@ -304,9 +307,10 @@ export function PreferencesForm({ member }: { member: Member }) {
 }
 
 /** A folded section on the member's line, its title marked by a dot on the line. */
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, group, children }: { title: string; group: string; children: ReactNode }) {
   return (
-    <details className="group">
+    // One section of a member open at a time.
+    <details name={group} className="group">
       <summary className="relative flex min-h-11 cursor-pointer list-none items-center gap-2 select-none hover:text-stone-900 [&::-webkit-details-marker]:hidden">
         <span aria-hidden className="absolute top-1/2 -left-[19px] size-2 -translate-y-1/2 rounded-full bg-lilac" />
         <span className="font-medium">{title}</span>

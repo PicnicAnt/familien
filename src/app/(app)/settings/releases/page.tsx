@@ -15,6 +15,8 @@ export default function ReleasesPage() {
         <details
           key={note.date}
           open={index === 0}
+          // One day open at a time.
+          name="releases"
           className="group"
         >
           <summary className="flex min-h-14 cursor-pointer list-none items-start gap-3 px-5 py-3 select-none hover:bg-stone-100/40 [&::-webkit-details-marker]:hidden">
