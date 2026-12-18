@@ -12,6 +12,7 @@ export function VoiceShell({
   note,
   summary,
   large = false,
+  compact = false,
   labels,
   onToggle,
   onSave,
@@ -25,6 +26,8 @@ export function VoiceShell({
   /** What will change, once worked out; Gem and Annuller go with it. */
   summary: string | null;
   large?: boolean;
+  /** A little smaller, to sit in a row of buttons (lists). */
+  compact?: boolean;
   labels: { voice: string; listening: string; working: string; save: string; discard: string };
   onToggle: () => void;
   onSave: () => void;
@@ -39,14 +42,16 @@ export function VoiceShell({
         aria-pressed={listening}
         aria-label={busy ? labels.working : listening ? labels.listening : labels.voice}
         title={labels.voice}
-        className={`relative flex ${large ? "size-14" : "size-12"} shrink-0 items-center justify-center rounded-full transition disabled:opacity-70 ${
+        className={`relative flex ${
+          compact ? "size-10 flex-none!" : large ? "size-14" : "size-12"
+        } shrink-0 items-center justify-center rounded-full transition disabled:opacity-70 ${
           listening ? "bg-red-700 text-white" : "text-stone-800 hover:bg-stone-100"
         } ${busy ? "ai-busy" : ""}`}
       >
-        {listening ? <span aria-hidden className="size-3.5 animate-pulse rounded-full bg-white" /> : <MicIcon />}
+        {listening ? <span aria-hidden className="size-3.5 animate-pulse rounded-full bg-white" /> : <MicIcon small={compact} />}
       </button>
       {(listening || busy || heard || note || summary) && (
-        <div className={`order-last col-span-full basis-full space-y-1.5 ${large ? "text-lg" : "text-sm"}`} aria-live="polite">
+        <div className={`order-last col-span-full basis-full space-y-1.5 text-left ${large ? "text-lg" : "text-sm"}`} aria-live="polite">
           {heard && !note && <p className="text-stone-700 italic">“{heard}”</p>}
           {busy && <p className="text-stone-500">{labels.working}</p>}
           {note && <p className="text-red-700">{note}</p>}
@@ -75,9 +80,9 @@ export function VoiceShell({
   );
 }
 
-function MicIcon() {
+function MicIcon({ small = false }: { small?: boolean }) {
   return (
-    <svg aria-hidden viewBox="0 0 20 20" className="ai-icon size-6 fill-none stroke-current stroke-[1.7]">
+    <svg aria-hidden viewBox="0 0 20 20" className={`ai-icon ${small ? "size-5" : "size-6"} fill-none stroke-current stroke-[1.7]`}>
       <rect x="7" y="2.5" width="6" height="10" rx="3" />
       <path d="M4.5 9.5a5.5 5.5 0 0011 0M10 15v2.5" strokeLinecap="round" />
     </svg>

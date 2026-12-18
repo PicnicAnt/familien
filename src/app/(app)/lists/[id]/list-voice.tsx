@@ -40,6 +40,7 @@ export function ListVoice({ listId, onSave }: { listId: string; onSave: (change:
       heard={heard}
       note={problem || failed}
       summary={result?.summary ?? null}
+      compact
       labels={{ voice: t.voice, listening: t.voiceListening, working: t.voiceWorking, save: t.voiceSave, discard: t.voiceDiscard }}
       onToggle={toggle}
       onSave={() => {

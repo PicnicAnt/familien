@@ -76,7 +76,7 @@ export const AI_FLOWS: AiFlowDoc[] = [
   {
     feature: "voice-list",
     title: "Ret liste med tale",
-    where: "Lister: mikrofonen ved feltet, hvor man tilføjer",
+    where: "Lister: mikrofonen i rækken af knapper under feltet, hvor man tilføjer",
     trigger: "du trykker på mikrofonen og siger, hvad der skal ændres, fx “tilføj mælk og to pakker smør, og fjern bananerne”.",
     model: "Haiku 5.5",
     steps: [

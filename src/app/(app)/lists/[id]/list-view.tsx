@@ -317,6 +317,8 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
     );
   }
 
+  const voice = <ListVoice listId={listId} onSave={applyVoice} />;
+
   function changeDraft(value: string) {
     setDraft(value);
     setShowSuggestions(true);
@@ -529,10 +531,8 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
 
   return (
     <div className="space-y-4">
-      {/* The add field, and beside it the microphone; what it heard goes on its own line below. */}
-      <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
       <form
-        className="relative flex min-w-0 flex-1 gap-2"
+        className="relative flex gap-2"
         onSubmit={(event) => {
           event.preventDefault();
           submitDraft();
@@ -611,12 +611,12 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
           {suggestionsOpen ? strings.lists.suggestionCount(matches.length) : ""}
         </p>
       </form>
-      <ListVoice listId={listId} onSave={applyVoice} />
-      </div>
 
-      {type === "shopping" && openItems.length >= 1 && (
-        <div className="flex flex-wrap justify-end gap-1">
-          {offerStores === null ? (
+      {/* The microphone leads each list's row of buttons; what it heard goes on its own line below. */}
+      {type === "shopping" && (
+        <div className="flex flex-wrap items-center justify-end gap-1">
+          {voice}
+          {openItems.length === 0 ? null : offerStores === null ? (
             <button
               type="button"
               onClick={() => setOfferStores("auto")}
@@ -667,13 +667,17 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
         </div>
       )}
 
-      {type === "todo" && openItems.length >= 2 && (
-        <div className="flex justify-end">{reorderButton("rounded-lg")}</div>
+      {type === "todo" && (
+        <div className="flex flex-wrap items-center justify-end gap-1">
+          {voice}
+          {openItems.length >= 2 && reorderButton("rounded-lg")}
+        </div>
       )}
 
       {type === "wishlist" && (
         // On phones the buttons share the full width on one line (made for Pixel 10, 412 px).
         <div className="flex flex-wrap items-center justify-end gap-1 max-sm:[&>button]:flex-1 max-sm:[&>button]:justify-center max-sm:[&_button]:gap-1.5 max-sm:[&_button]:px-2.5">
+          {voice}
           <WishPhotoButton
             listId={listId}
             onAdded={(fresh) => {
