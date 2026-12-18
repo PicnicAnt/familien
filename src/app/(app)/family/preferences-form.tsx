@@ -196,6 +196,15 @@ export function PreferencesForm({ member }: { member: Member }) {
           </div>
         ))}
 
+        {/* How they look and what they do on the grass, folded away under the food. */}
+        <details className="group rounded-2xl bg-[rgba(255,255,255,0.03)] ring-1 ring-[rgba(255,255,255,0.08)]">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm font-medium [&::-webkit-details-marker]:hidden">
+            <span className="flex-1">{strings.family.figure}</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden className="shrink-0 text-stone-500 transition-transform group-open:rotate-180">
+              <path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </summary>
+          <div className="space-y-3 px-3 pb-3">
         <fieldset>
           <legend className="text-sm font-medium">{strings.family.color}</legend>
           <div className="mt-1 flex flex-wrap items-center gap-2">
@@ -269,6 +278,8 @@ export function PreferencesForm({ member }: { member: Member }) {
             setValues({ ...values, looks: looks as LookId[] })
           }
         />
+          </div>
+        </details>
 
         <div className="flex justify-end" aria-live="polite">
           <button

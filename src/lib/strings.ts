@@ -332,6 +332,7 @@ export const strings = {
     activitiesHint: "Hvad de laver i græsset, ud over at gå rundt.",
     looks: "Udseende",
     looksHint: "Hår, hatte og briller. Nogle ting kommer kun frem i det rette vejr.",
+    figure: "Figuren i græsset",
     color: "Farve",
     otherColor: "Vælg en anden farve",
     height: "Højde",

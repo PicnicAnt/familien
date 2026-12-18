@@ -15,7 +15,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     date: "2026-12-18",
     summary: "Inventar, træstamme-spil, højder og farver, prompts i Dokumentation, tale på lister, søgning i Opskrifter",
     items: [
-      "Familien: hver persons farve kan ændres på familiesiden – vælg blandt faste farver eller en helt anden.",
+      "Familien: hver persons farve kan ændres på familiesiden – vælg blandt faste farver eller en helt anden. Farve, højde, aktiviteter og udseende ligger under hver person i et sammenklappet punkt, “Figuren i græsset”.",
       "Engen: en træstamme ligger i græsset, og det er et spil. Sving eller kast stammen mod familien: hvert slag giver lige så mange point, som personen er ramt i træk uden at røre jorden. Rekorden gemmes. Personerne kan ikke længere samles op, kun stammen.",
       "Familien: hver person har en højde (Emilie 170 cm, Martin 180, Birka 160, Erik 130, Ronja 110), som kan rettes på familiesiden. Figurerne i græsset er så store som deres højde.",
       "Ønskeseddel: under “Afkrydset” står fortryd-pilen og teksten nu på linje med ønskerne ovenfor, og søg- og link-knapperne er lige så brede som fortryd-pilen.",
