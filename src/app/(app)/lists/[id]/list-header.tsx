@@ -5,7 +5,15 @@ import { MAX_LIST_NAME_LENGTH } from "@/lib/list-types";
 import { strings } from "@/lib/strings";
 import { deleteList, renameList } from "../actions";
 
-/** The list's name, and under "Rediger": its name, `settings` (menu and icon) and delete. */
+/** Where ListView puts the list's microphone (beside Rediger) and what it heard (under the name). */
+export const voiceSlotId = (listId: string) => `list-voice-${listId}`;
+export const voiceMessageSlotId = (listId: string) => `list-voice-message-${listId}`;
+
+/**
+ * The list's name, and under "Rediger": its name, `settings` (menu and icon) and delete.
+ * Beside Rediger, joined to it, sits the list's microphone: ListView puts it in the slot (and
+ * what it heard on the line below), since the list's state lives there.
+ */
 export function ListHeader({
   listId,
   initialName,
@@ -42,11 +50,12 @@ export function ListHeader({
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
         <h1 className="min-w-0 text-2xl font-semibold tracking-tight break-words">{name}</h1>
+        <div className="sky-chip flex shrink-0 items-stretch rounded-lg">
         <button
           type="button"
           onClick={() => setIsOpen((value) => !value)}
           aria-expanded={isOpen}
-          className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-sm ${isOpen ? "bg-stone-100 font-medium text-stone-900 hover:bg-stone-200" : "sky-chip"}`}
+          className={`flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm ${isOpen ? "bg-stone-100 font-medium text-stone-900 hover:bg-stone-200" : ""}`}
         >
           <svg aria-hidden viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-2" strokeLinecap="round" strokeLinejoin="round">
             {isOpen ? (
@@ -59,7 +68,11 @@ export function ListHeader({
           </svg>
           {isOpen ? strings.lists.doneEditing : strings.lists.editList}
         </button>
+        {/* Rediger | microphone. Hidden while empty (no speech recognition in this browser). */}
+        <span id={voiceSlotId(listId)} className="flex items-center border-l border-[rgba(255,255,255,0.16)] empty:hidden" />
+        </div>
       </div>
+      <div id={voiceMessageSlotId(listId)} className="empty:hidden" />
       {isOpen && (
         <section className="space-y-4 rounded-3xl bg-night/60 p-4 ring-1 ring-[rgba(255,255,255,0.1)] backdrop-blur-md">
           <form action={save} className="flex items-center gap-2">

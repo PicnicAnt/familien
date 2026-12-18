@@ -15,6 +15,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     date: "2026-12-18",
     summary: "Inventar, kast familien rundt, prompts i Dokumentation, tale på lister, søgning i Opskrifter",
     items: [
+      "Lister: mikrofonen sidder ved “Rediger” (Rediger | mikrofon), og knapperne under feltet fylder hele bredden på telefonen, ligesom på ønskesedlen.",
       "Release notes: hver dag kan foldes sammen; den nyeste er åben, og de andre viser et par stikord.",
       "Engen: træk i familien nederst på skærmen, og kast dem rundt. De flyver, hopper fra kanterne og ruller, til de lander og går videre. De støder ind i hinanden og vælter dem, de rammer.",
       "Dokumentation: hver AI-funktion viser nu de prompts, den sender til Claude, og hvad der sendes med.",

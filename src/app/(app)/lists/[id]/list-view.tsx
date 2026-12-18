@@ -67,6 +67,7 @@ import { WishLink, useWishLinkEditor } from "@/components/wish-link";
 import { ReservationTag, useReservations } from "./reservations";
 import { CopyShareLink } from "./list-share-settings";
 import { WishPhotoButton } from "./wish-photo-button";
+import { voiceMessageSlotId, voiceSlotId } from "./list-header";
 import { ListVoice } from "./list-voice";
 import type { ListVoiceChange } from "@/lib/list-voice";
 
@@ -81,6 +82,10 @@ const OFFER_DELAY_MS = 1200;
  */
 type OfferStores = string[] | "auto" | null;
 
+/** A row of buttons under the add field: on phones its buttons (and button groups) share the full width. */
+const BUTTON_ROW =
+  "flex flex-wrap items-center justify-end gap-1 max-sm:[&>button]:flex-auto max-sm:[&>div]:flex max-sm:[&>div]:flex-auto max-sm:[&>div>button]:flex-auto max-sm:[&>button]:whitespace-nowrap max-sm:[&>div>button]:whitespace-nowrap max-sm:[&>button]:justify-center max-sm:[&>div>button]:justify-center max-sm:[&>button]:gap-1.5 max-sm:[&>div>button]:gap-1.5 max-sm:[&>button]:px-2.5 max-sm:[&>div>button]:px-2.5";
+
 type Props = {
   listId: string;
   type: ListType;
@@ -88,7 +93,7 @@ type Props = {
   initialSuggestions: SuggestionDto[];
   /** "Mangler vi?": usually bought by now, not on the list. */
   restock: RestockSuggestion[];
-  /** The list's share token while it is shared with a link (wish lists show "Del"). */
+/** The list's share token while it is shared with a link (wish lists show "Del"). */
   shareToken?: string | null;
 };
 
@@ -317,7 +322,19 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
     );
   }
 
-  const voice = <ListVoice listId={listId} onSave={applyVoice} />;
+  // The microphone sits beside Rediger in the list's header (see ListHeader's slots).
+  const [voiceSlots, setVoiceSlots] = useState<{ button: Element | null; message: Element | null }>({ button: null, message: null });
+  useEffect(() => {
+    // The header is rendered before this, so its slots exist by now.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setVoiceSlots({
+      button: document.getElementById(voiceSlotId(listId)),
+      message: document.getElementById(voiceMessageSlotId(listId)),
+    });
+  }, [listId]);
+  const voice = voiceSlots.button && (
+    <ListVoice listId={listId} onSave={applyVoice} buttonSlot={voiceSlots.button} messageSlot={voiceSlots.message} />
+  );
 
   // A double button for groceries: sort by hand | sort by store (Claude), which also gives emojis
   // and puts like items together.
@@ -635,10 +652,10 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
         </p>
       </form>
 
-      {/* The microphone leads each list's row of buttons; what it heard goes on its own line below. */}
+      {voice}
+      {/* Each list's row of buttons: on phones they share the full width (made for Pixel 10, 412 px). */}
       {type === "shopping" && (
-        <div className="flex flex-wrap items-center justify-end gap-1">
-          {voice}
+        <div className={BUTTON_ROW}>
           {openItems.length === 0 ? null : offerStores === null ? (
             <button
               type="button"
@@ -670,16 +687,10 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
         </div>
       )}
 
-      {type === "todo" && (
-        <div className="flex flex-wrap items-center justify-end gap-1">
-          {voice}
-          {openItems.length >= 2 && reorderButton("rounded-lg")}
-        </div>
-      )}
+      {type === "todo" && openItems.length >= 2 && <div className={BUTTON_ROW}>{reorderButton("rounded-lg")}</div>}
 
       {type === "inventory" && (
-        <div className="flex flex-wrap items-center justify-end gap-1">
-          {voice}
+        <div className={BUTTON_ROW}>
           <WishPhotoButton
             listId={listId}
             inventory
@@ -693,9 +704,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
       )}
 
       {type === "wishlist" && (
-        // On phones the buttons share the full width on one line (made for Pixel 10, 412 px).
-        <div className="flex flex-wrap items-center justify-end gap-1 max-sm:[&>button]:flex-1 max-sm:[&>button]:justify-center max-sm:[&_button]:gap-1.5 max-sm:[&_button]:px-2.5">
-          {voice}
+        <div className={BUTTON_ROW}>
           <WishPhotoButton
             listId={listId}
             onAdded={(fresh) => {

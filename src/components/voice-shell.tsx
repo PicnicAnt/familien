@@ -1,5 +1,7 @@
 "use client";
 
+import { createPortal } from "react-dom";
+
 /**
  * The parts of "Ret med tale" that look the same everywhere: the rainbow microphone, and under it
  * what was heard, the work going on, a problem, and what will change with Gem and Annuller.
@@ -17,6 +19,8 @@ export function VoiceShell({
   onToggle,
   onSave,
   onDiscard,
+  buttonSlot,
+  messageSlot,
 }: {
   listening: boolean;
   busy: boolean;
@@ -32,8 +36,11 @@ export function VoiceShell({
   onToggle: () => void;
   onSave: () => void;
   onDiscard: () => void;
+  /** Where to put the microphone and the message, when not where the component is (see ListVoice). */
+  buttonSlot?: Element | null;
+  messageSlot?: Element | null;
 }) {
-  return (
+  const button = (
     <>
       <button
         type="button"
@@ -50,6 +57,10 @@ export function VoiceShell({
       >
         {listening ? <span aria-hidden className="size-3.5 animate-pulse rounded-full bg-white" /> : <MicIcon small={compact} />}
       </button>
+    </>
+  );
+  const message = (
+    <>
       {(listening || busy || heard || note || summary) && (
         <div className={`order-last col-span-full basis-full space-y-1.5 text-left ${large ? "text-lg" : "text-sm"}`} aria-live="polite">
           {heard && !note && <p className="text-stone-700 italic">“{heard}”</p>}
@@ -76,6 +87,12 @@ export function VoiceShell({
           )}
         </div>
       )}
+    </>
+  );
+  return (
+    <>
+      {buttonSlot ? createPortal(button, buttonSlot) : button}
+      {messageSlot ? createPortal(message, messageSlot) : message}
     </>
   );
 }
