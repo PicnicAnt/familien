@@ -1,6 +1,7 @@
 "use server";
 
 import { changed } from "@/lib/cache-tags";
+import { getInventory } from "@/lib/lists";
 import { asc } from "drizzle-orm";
 import { z } from "zod";
 import { todayIso } from "@/lib/dates";
@@ -166,11 +167,12 @@ export async function suggestMeals(dates: string[], token?: string): Promise<Sug
     if (days.length === 0) return { ok: true, days: [] };
 
     await refreshOffers();
-    const [members, offers, recent, saved] = await Promise.all([
+    const [members, offers, recent, saved, inventory] = await Promise.all([
       db.select().from(familyMembers).orderBy(asc(familyMembers.sortOrder)),
       getOffers().then(getDinnerOffers),
       getRecentDishes(today),
       getRatedRecipes(),
+      getInventory(),
     ]);
     const people = toPeople(members);
     const otherDishes = [
@@ -183,7 +185,7 @@ export async function suggestMeals(dates: string[], token?: string): Promise<Sug
     const savedRecipes = saved
       .filter((recipe) => !otherDishes.some((dish) => sameDish(dish, recipe.dish)))
       .map((recipe) => ({ dish: recipe.dish, rating: recipe.rating }));
-    let suggestions = await suggestDinners({ days, people, offers, otherDishes, rejectedDishes, savedRecipes });
+    let suggestions = await suggestDinners({ days, people, offers, otherDishes, rejectedDishes, savedRecipes, inventory: inventory.items });
     // A dish from the last two weeks (or twice in the same answer) is asked for once more.
     const seen: string[] = [];
     const repeats = suggestions.filter((suggestion) => {
@@ -199,6 +201,7 @@ export async function suggestMeals(dates: string[], token?: string): Promise<Sug
         otherDishes: [...otherDishes, ...suggestions.map((suggestion) => suggestion.dish)],
         rejectedDishes: [...rejectedDishes, ...repeats.map((repeat) => repeat.dish)],
         savedRecipes,
+        inventory: inventory.items,
       });
       suggestions = suggestions.map((suggestion) => again.find((other) => other.date === suggestion.date) ?? suggestion);
     }
@@ -233,7 +236,7 @@ export async function findMealRecipe(date: string, another = false, token?: stri
     const exclude = another && source && !isOwnRecipe(source) ? [source] : [];
     // A recipe the family saved for this dish is used as it is, without searching the web.
     const known = another ? null : await matchSavedRecipe(day.dish);
-    const found = await findRecipe(day, await getDinnerOffers(await getOffers()), exclude, known);
+    const found = await findRecipe(day, await getDinnerOffers(await getOffers()), exclude, known, (await getInventory()).items);
     // The dish may have been changed while searching: keep only a matching result.
     const current = await readDay(day.date);
     if (!found || current.dish !== day.dish || (await wasCancelled(workToken))) return { ok: true, days: [current] };

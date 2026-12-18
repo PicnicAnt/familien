@@ -57,6 +57,7 @@ Sådan vælger du retter:
 - Tag hensyn til det, de hjemmeværende kan lide, og til børnene. Livretter må gerne komme med en gang imellem.
 - Hold dig inden for tiden for hver dag (forberedelse plus tilberedning).
 - Brug ugens tilbud, især på varer, der normalt er dyre (kød, fisk, ost). Tilbud gælder kun i deres periode.
+- Brug gerne det, familien har derhjemme (står i forespørgslen), især friske varer, så de bliver brugt. Det må ikke gå ud over de andre regler.
 - Variér: ikke samme ret eller samme hovedingrediens flere dage i træk, og aldrig en ret, familien har fået de sidste to uger.
 - Almindelig dansk hverdagsmad, som en travl familie kan lave. Ingen eksotiske ingredienser, der er svære at skaffe.
 
@@ -97,6 +98,7 @@ export async function suggestDinners({
   otherDishes,
   rejectedDishes = [],
   savedRecipes = [],
+  inventory = [],
 }: {
   days: MealDayDto[];
   people: Person[];
@@ -106,6 +108,8 @@ export async function suggestDinners({
   rejectedDishes?: string[];
   /** The family's saved recipes and their stars (1-5, null = not rated). */
   savedRecipes?: { dish: string; rating: number | null }[];
+  /** What the family has at home (the inventory lists). */
+  inventory?: string[];
 }): Promise<Suggestion[]> {
   const liked = savedRecipes.filter((recipe) => recipe.rating === null || recipe.rating >= 3);
   const disliked = savedRecipes.filter((recipe) => recipe.rating !== null && recipe.rating <= 2);
@@ -127,6 +131,9 @@ export async function suggestDinners({
       : []),
     ...(disliked.length > 0
       ? ["", `Familien kunne ikke lide disse, så foreslå dem ikke: ${disliked.map((recipe) => recipe.dish).join("; ")}`]
+      : []),
+    ...(inventory.length > 0
+      ? ["", `Familien har allerede derhjemme: ${inventory.join("; ")}. Vælg gerne retter, der bruger nogle af dem.`]
       : []),
     ...(rejectedDishes.length > 0
       ? [

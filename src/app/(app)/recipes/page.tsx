@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { formatWeekday } from "@/lib/dates";
+import { getInventory } from "@/lib/lists";
 import { getRecipes } from "@/lib/recipes";
 import { requireUser } from "@/lib/session";
 import { strings } from "@/lib/strings";
@@ -29,7 +30,11 @@ async function RecipesContent({ searchParams }: Pick<PageProps<"/recipes">, "sea
   // ?q=: a search to start with (from "Find opskrift" on the meal plan, the dish).
   const search = typeof q === "string" ? q.slice(0, 200) : "";
   const pickFor = typeof til === "string" && /^\d{4}-\d{2}-\d{2}$/.test(til) ? til : null;
-  const [recipes, day] = await Promise.all([getRecipes(), pickFor ? getMealDay(pickFor) : null]);
+  const [recipes, day, inventory] = await Promise.all([
+    getRecipes(),
+    pickFor ? getMealDay(pickFor) : null,
+    getInventory(),
+  ]);
 
   return (
     <div className="space-y-4">
@@ -56,7 +61,7 @@ async function RecipesContent({ searchParams }: Pick<PageProps<"/recipes">, "sea
         </div>
       )}
 
-      <RecipeList recipes={recipes} pickFor={pickFor} query={search} />
+      <RecipeList recipes={recipes} pickFor={pickFor} query={search} inventory={inventory.items} />
     </div>
   );
 }

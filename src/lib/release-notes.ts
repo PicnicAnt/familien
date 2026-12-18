@@ -12,6 +12,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-18",
     items: [
+      "Madplan og Opskrifter: Foreslå ret og Find opskrift tager hensyn til Inventar. Forslagene bruger gerne det, I har, og søgningen på Opskrifter viser “Har x af y” og sætter de opskrifter først, I har flest ingredienser til.",
       "Madplan: et ikon-link til Inventar står til højre for “Læg … på indkøbslisten”.",
       "Inventar: varer fra et billede får emojis med det samme, og listen har “Sortér | Efter butik” ligesom indkøbslisten, så den får emojis og samler lignende varer.",
       "Lister: en ny slags liste, Inventar, over det I har derhjemme. Tilføj varer selv, med tale, eller tag et billede af køleskabet eller skabet med “Scan”. Hak en vare af, når den er brugt op.",

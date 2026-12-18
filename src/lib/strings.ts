@@ -266,6 +266,8 @@ export const strings = {
     searchPlaceholder: "Søg efter ret eller ingrediens",
     noMatch: (query: string) => `Ingen opskrifter passer på “${query}”.`,
     ingredientCount: (count: number) => (count === 1 ? "1 ingrediens" : `${count} ingredienser`),
+    /** On a recipe card: how many of its ingredients are on Inventar. */
+    haveCount: (have: number, of: number) => `Har ${have} af ${of}`,
     stepCount: (count: number) => (count === 1 ? "1 trin" : `${count} trin`),
     rateLabel: (dish: string) => `Giv ${dish} stjerner`,
     stars: (count: number) => (count === 1 ? "1 stjerne" : `${count} stjerner`),

@@ -84,6 +84,8 @@ export async function findRecipe(
   /** Recipes the family has seen and wants another than (for "Find en anden opskrift"). */
   exclude: string[] = [],
   known: SavedRecipeDto | null = null,
+  /** What the family has at home: a recipe that uses some of it is preferred. */
+  inventory: string[] = [],
 ): Promise<RecipeResult | null> {
   if (known) {
     const source: Source = {
@@ -97,7 +99,7 @@ export async function findRecipe(
     return adapt(day, source, offers);
   }
 
-  const candidates = await searchRecipes(day, exclude);
+  const candidates = await searchRecipes(day, exclude, inventory);
   for (const url of candidates) {
     const source = await readRecipePage(url);
     if (source) return adapt(day, source, offers);
@@ -113,13 +115,16 @@ function timeFor(day: MealDayDto) {
 }
 
 /** Recipe pages from a web search, best first, each one from the search results. */
-async function searchRecipes(day: MealDayDto, exclude: string[]): Promise<string[]> {
+async function searchRecipes(day: MealDayDto, exclude: string[], inventory: string[]): Promise<string[]> {
   const request = [
     `Ret: ${day.dish}`,
     day.description ? `Beskrivelse: ${day.description}` : null,
     `Tid: ${timeFor(day)}`,
     exclude.length > 0
       ? `Familien vil have en anden opskrift end disse, så vælg ikke dem eller andre fra samme side:\n${exclude.join("\n")}`
+      : null,
+    inventory.length > 0
+      ? `Familien har allerede derhjemme: ${inventory.join("; ")}. Er flere opskrifter lige gode, så vælg den, der bruger flest af dem.`
       : null,
   ]
     .filter(Boolean)

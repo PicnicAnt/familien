@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { haveIngredient, inventoryWords } from "@/lib/inventory-match";
 import type { SavedRecipeDto } from "@/lib/recipes";
 import { strings } from "@/lib/strings";
 import { PickRecipe } from "./pick-recipe";
@@ -36,21 +37,36 @@ export function RecipeList({
   recipes,
   pickFor,
   query: initialQuery,
+  inventory,
 }: {
   recipes: SavedRecipeDto[];
   pickFor: string | null;
   query: string;
+  /** What the family has at home: among equal fits, recipes that use more of it come first. */
+  inventory: string[];
 }) {
   const [query, setQuery] = useState(initialQuery);
+  // How many of each recipe's ingredients are at home.
+  const have = useMemo(() => {
+    const home = inventoryWords(inventory);
+    return new Map(
+      recipes.map((recipe) => [recipe.id, recipe.ingredients.filter((item) => haveIngredient(item.name, home)).length]),
+    );
+  }, [recipes, inventory]);
   const shown = useMemo(() => {
     const wanted = words(query);
     if (wanted.length === 0) return recipes;
     return recipes
       .map((recipe) => ({ recipe, fit: score(recipe, wanted) }))
       .filter((entry) => entry.fit > 0)
-      .sort((a, b) => b.fit - a.fit || (b.recipe.rating ?? 0) - (a.recipe.rating ?? 0))
+      .sort(
+        (a, b) =>
+          b.fit - a.fit ||
+          (have.get(b.recipe.id) ?? 0) - (have.get(a.recipe.id) ?? 0) ||
+          (b.recipe.rating ?? 0) - (a.recipe.rating ?? 0),
+      )
       .map((entry) => entry.recipe);
-  }, [recipes, query]);
+  }, [recipes, query, have]);
 
   if (recipes.length === 0) {
     return <p className="rounded-2xl bg-white p-5 text-stone-600 shadow-sm ring-1 ring-stone-200">{t.empty}</p>;
@@ -103,6 +119,9 @@ export function RecipeList({
                 <span className="mt-auto flex flex-wrap gap-x-3 gap-y-1 pt-1 text-xs text-stone-500">
                   <span>{strings.meals.cookingTimes[recipe.cookingTime]}</span>
                   {recipe.ingredients.length > 0 && <span>{t.ingredientCount(recipe.ingredients.length)}</span>}
+                  {(have.get(recipe.id) ?? 0) > 0 && (
+                    <span className="font-medium text-lilac">{t.haveCount(have.get(recipe.id) ?? 0, recipe.ingredients.length)}</span>
+                  )}
                   {recipe.recipe && recipe.recipe.steps.length > 0 && <span>{t.stepCount(recipe.recipe.steps.length)}</span>}
                   {recipe.recipe?.servings && <span>{recipe.recipe.servings}</span>}
                 </span>
