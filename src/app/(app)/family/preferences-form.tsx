@@ -6,6 +6,7 @@ import {
   useState,
   useSyncExternalStore,
   useTransition,
+  type ReactNode,
 } from "react";
 import { Avatar } from "@/components/avatar";
 import { MAX_HEIGHT_CM, MIN_HEIGHT_CM } from "@/lib/family-limits";
@@ -162,7 +163,7 @@ export function PreferencesForm({ member }: { member: Member }) {
           aria-expanded={open}
           aria-controls={`${id}-body`}
           onClick={() => setToggled(!open)}
-          className="flex min-h-11 w-full items-center gap-2 rounded-2xl px-3 py-1.5 text-left font-semibold hover:bg-[rgba(255,255,255,0.04)]"
+          className="flex min-h-11 w-full items-center gap-2 rounded-2xl px-3 py-1.5 text-left font-semibold hover:text-stone-900"
         >
           <Avatar name={member.name} color={values.color} />
           <span className="flex-1">{member.name}</span>
@@ -192,8 +193,11 @@ export function PreferencesForm({ member }: { member: Member }) {
       <div
         id={`${id}-body`}
         hidden={!open}
-        className="space-y-3 px-3 pt-1 pb-3"
+        // Hangs on a line down from the avatar, like a day in the meal plan; each section
+        // a dot on it.
+        className="mb-2 ml-[25px] border-l-2 border-lilac/40 pr-3 pl-3.5"
       >
+        <Section title={strings.family.edit}>
         {FIELDS.map((field) => (
           <div key={field.name}>
             <label
@@ -215,16 +219,10 @@ export function PreferencesForm({ member }: { member: Member }) {
             />
           </div>
         ))}
+        </Section>
 
-        {/* How they look and what they do on the grass, folded away under the food. */}
-        <details className="group rounded-2xl bg-[rgba(255,255,255,0.03)] ring-1 ring-[rgba(255,255,255,0.08)]">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm font-medium [&::-webkit-details-marker]:hidden">
-            <span className="flex-1">{strings.family.figure}</span>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden className="shrink-0 text-stone-500 transition-transform group-open:rotate-180">
-              <path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </summary>
-          <div className="space-y-3 px-3 pb-3">
+        {/* How they look and what they do on the grass. */}
+        <Section title={strings.family.figure}>
         <fieldset>
           <legend className="text-sm font-medium">{strings.family.color}</legend>
           <div className="mt-1 flex flex-wrap items-center gap-2">
@@ -298,10 +296,25 @@ export function PreferencesForm({ member }: { member: Member }) {
             setValues({ ...values, looks: looks as LookId[] })
           }
         />
-          </div>
-        </details>
+        </Section>
 
       </div>
     </form>
+  );
+}
+
+/** A folded section on the member's line, its title marked by a dot on the line. */
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="group">
+      <summary className="relative flex min-h-11 cursor-pointer list-none items-center gap-2 select-none hover:text-stone-900 [&::-webkit-details-marker]:hidden">
+        <span aria-hidden className="absolute top-1/2 -left-[19px] size-2 -translate-y-1/2 rounded-full bg-lilac" />
+        <span className="font-medium">{title}</span>
+        <svg aria-hidden viewBox="0 0 20 20" className="ml-auto size-4 fill-none stroke-stone-500 stroke-2 transition group-open:rotate-180">
+          <path d="M6 8l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </summary>
+      <div className="space-y-3 pt-1 pb-3">{children}</div>
+    </details>
   );
 }

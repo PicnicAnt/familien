@@ -15,6 +15,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     date: "2026-12-18",
     summary: "Inventar, træstamme-spil, højder og farver, prompts i Dokumentation, tale på lister, søgning i Opskrifter",
     items: [
+      "Familien: under hver person går en streg ned fra navnet som på madplanen, med to sammenklappede punkter: Madpræferencer og Figuren i græsset. Knapperne har ingen baggrund mere.",
       "Familien: der er ingen Gem-knap længere – ændringer gemmes af sig selv lige efter, man har rettet dem.",
       "Familien: personerne står tæt i ét kort, ligesom på dokumentationssiden.",
       "Familien: hver persons farve kan ændres på familiesiden – vælg blandt faste farver eller en helt anden. Farve, højde, aktiviteter og udseende ligger under hver person i et sammenklappet punkt, “Figuren i græsset”.",
