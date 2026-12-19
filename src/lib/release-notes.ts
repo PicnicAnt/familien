@@ -15,7 +15,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     date: "2026-12-20",
     summary: "Enklere tilbudskort, Medlemmer",
     items: [
-      "Siden med familiens personer hedder nu Medlemmer.",
+      "Siden med familiens personer hedder nu Medlemmer, og knappen dertil på Madplan har fået et ikon med to personer.",
       "Tilbud har ikke længere \"Ret tekst\", når et tilbud er lagt på listen – teksten kan rettes på selve listen.",
     ],
   },

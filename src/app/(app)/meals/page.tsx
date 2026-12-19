@@ -63,9 +63,11 @@ async function MealsContent() {
             className="sky-chip flex size-10 items-center justify-center rounded-lg"
           >
             <svg aria-hidden viewBox="0 0 20 20" className="size-5 fill-none stroke-current stroke-[1.8]" strokeLinecap="round">
-              <path d="M3 6h7M14 6h3M3 14h3M10 14h7" />
-              <circle cx="12" cy="6" r="2" />
-              <circle cx="8" cy="14" r="2" />
+              {/* Two people: the way to Medlemmer, where each one's food is set. */}
+              <circle cx="7.5" cy="6.5" r="2.5" />
+              <path d="M2.5 16.5v-.5a5 5 0 0110 0v.5" />
+              <circle cx="14" cy="7.5" r="2" />
+              <path d="M14.5 12a4 4 0 013.5 4v.5" />
             </svg>
           </Link>
         </div>

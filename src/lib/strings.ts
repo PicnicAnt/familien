@@ -153,7 +153,7 @@ export const strings = {
 
   meals: {
     title: "Madplan",
-    preferencesLink: "Madpræferencer",
+    preferencesLink: "Medlemmer",
     suggestEmpty: "Foreslå retter",
     suggesting: "Foreslår retter… (op til et minut)",
     suggestError: "Kunne ikke lave forslag lige nu. Prøv igen senere.",
