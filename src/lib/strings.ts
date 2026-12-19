@@ -198,6 +198,8 @@ export const strings = {
     calendarLabel: "Kalender",
     atDinner: "(under aftensmaden)",
     findRecipe: "Find opskrift",
+    existingRecipe: "Eksisterende",
+    existingRecipeHint: "Vælg en af jeres gemte opskrifter",
     findNewRecipe: "Find ny opskrift",
     chooseNewRecipe: "Vælg ny opskrift",
     haveIt: "Har vi",

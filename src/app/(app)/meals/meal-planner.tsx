@@ -704,18 +704,9 @@ function DayCard({
                 {strings.meals.findingRecipeAfterSuggest}
               </button>
             )}
-            {/* A dish without a recipe: choose one yourself, or let Claude find one for it. */}
+            {/* A dish without a recipe: Claude finds one for it, or choose a saved one yourself. */}
             {day.dish && !day.recipe && recipeSearch !== "afterSuggest" && (
               <div className="flex items-stretch rounded-lg ring-1 ring-stone-300">
-                <Link
-                  // To the recipes, searching for the dish written here.
-                  href={`/recipes?til=${day.date}&q=${encodeURIComponent(day.dish)}`}
-                  className="flex min-h-10 items-center gap-1.5 rounded-l-lg px-3 text-sm font-medium text-stone-700 hover:bg-stone-100"
-                >
-                  <BookIcon />
-                  {strings.meals.findRecipe}
-                </Link>
-                <span aria-hidden className="w-px bg-stone-300" />
                 <button
                   type="button"
                   onClick={recipeSearch === "searching" ? onStopRecipe : onFindRecipe}
@@ -724,13 +715,23 @@ function DayCard({
                     recipeSearch === "searching" ? `${strings.meals.findingRecipe}, ${strings.ai.stopHint}` : strings.meals.findRecipeAuto
                   }
                   title={strings.meals.findRecipeAuto}
-                  className={`relative flex min-h-10 items-center gap-1.5 rounded-r-lg px-3 text-sm font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50 ${
+                  className={`relative flex min-h-10 items-center gap-1.5 rounded-l-lg px-3 text-sm font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50 ${
                     recipeSearch === "searching" ? "ai-busy" : ""
                   }`}
                 >
                   <BookIcon ai />
-                  {strings.meals.automatic}
+                  {strings.meals.findRecipe}
                 </button>
+                <span aria-hidden className="w-px bg-stone-300" />
+                <Link
+                  // To the saved recipes, searching for the dish written here.
+                  href={`/recipes?til=${day.date}&q=${encodeURIComponent(day.dish)}`}
+                  title={strings.meals.existingRecipeHint}
+                  className="flex min-h-10 items-center gap-1.5 rounded-r-lg px-3 text-sm font-medium text-stone-700 hover:bg-stone-100"
+                >
+                  <BookIcon />
+                  {strings.meals.existingRecipe}
+                </Link>
               </div>
             )}
           </div>
