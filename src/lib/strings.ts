@@ -373,6 +373,10 @@ export const strings = {
     points: (n: number) => `${n} point`,
     inARow: (n: number) => `${n} i træk`,
     best: (n: number) => `rekord ${n}`,
+    beat: (n: number) => `Slå rekorden: ${n} point`,
+    hint: "Slå familien op i luften",
+    record: "ny rekord!",
+    newRecord: (n: number) => `Ny rekord: ${n} point!`,
   },
 
   sky: {

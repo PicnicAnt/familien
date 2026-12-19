@@ -135,6 +135,8 @@ type Walker = {
 const random = (min: number, max: number) => min + Math.random() * (max - min);
 
 /** Throwing: gravity (px/s²), how much of the speed a bounce keeps, and the fastest throw (px/s). */
+/** How fast (px/s) the log must meet a member for the hit to score. */
+const MIN_HIT_SPEED = 150;
 const GRAVITY = 2600;
 const BOUNCE = 0.45;
 const WALL_BOUNCE = 0.6;
@@ -228,8 +230,11 @@ export function Family({ members }: { members: MeadowMember[] }) {
       });
       const depthOf = (index: number) => (index === logIndex ? LOG.depth : depth(index));
 
-      // The game's score: this round's points, and the best round, kept on this device.
+      // The game, only while the log is used: a round starts when it is picked up, and ends
+      // when a member who was hit lands, or when everything lies still again.
       let points = 0;
+      let playing = false;
+      let record = false;
       let quietSince = 0;
       let best = Number(localStorage.getItem(BEST_KEY)) || 0;
       const showScore = (text: string | null) => {
@@ -244,14 +249,43 @@ export function Family({ members }: { members: MeadowMember[] }) {
           best = points;
           localStorage.setItem(BEST_KEY, String(best));
         }
-        showScore(`${strings.meadow.points(points)} · ${strings.meadow.best(best)}`);
+        showScore(record ? strings.meadow.newRecord(points) : `${strings.meadow.points(points)} · ${strings.meadow.best(best)}`);
         points = 0;
+        record = false;
+        // Still holding (or throwing) the log: the next round starts at once.
+        playing = walkers[logIndex].mode !== "walk";
         quietSince = time;
       };
-      const scored = (chain: number) => {
-        points += chain;
-        showScore(`${strings.meadow.points(points)}${chain > 1 ? ` · ${strings.meadow.inARow(chain)}` : ""}`);
+      /** Picking up the log starts a round: the record is shown, so it is clear there is a game. */
+      const startRound = () => {
+        if (playing) return;
+        playing = true;
+        points = 0;
+        record = false;
+        showScore(best > 0 ? strings.meadow.beat(best) : strings.meadow.hint);
       };
+      const scored = (chain: number, index: number) => {
+        points += chain;
+        if (best > 0 && points > best) record = true;
+        const parts = [strings.meadow.points(points), chain > 1 ? strings.meadow.inARow(chain) : null, record ? strings.meadow.record : null];
+        showScore(parts.filter(Boolean).join(" · "));
+        popUp(index, chain);
+      };
+      /** "+n" rising from the member who was hit, gone after a moment. */
+      const popUp = (index: number, chain: number) => {
+        const body = bodies.current[index];
+        if (!body) return;
+        const rect = body.getBoundingClientRect();
+        const pop = document.createElement("div");
+        pop.textContent = `+${chain}`;
+        pop.className = `meadow-pop${chain > 2 ? " meadow-pop-big" : ""}`;
+        pop.style.left = `${rect.left + rect.width / 2}px`;
+        pop.style.top = `${rect.top}px`;
+        document.body.append(pop);
+        pop.addEventListener("animationend", () => pop.remove());
+        pops.push(pop);
+      };
+      const pops: HTMLElement[] = [];
 
       // Dragging and throwing the log: a finger (or mouse) picks it up; letting go throws it
       // with the finger's speed, and it flies, bounces and rolls until it lies still.
@@ -272,7 +306,11 @@ export function Family({ members }: { members: MeadowMember[] }) {
           const baseBottom = rect.bottom + walker.y;
           walker.mode = "held";
           walker.activity = "idle";
-          body.setPointerCapture(event.pointerId);
+          startRound();
+          // Can fail for a pointer that is already gone; the log is held all the same.
+          try {
+            body.setPointerCapture(event.pointerId);
+          } catch {}
           grabs.set(event.pointerId, {
             index,
             baseLeft,
@@ -326,7 +364,11 @@ export function Family({ members }: { members: MeadowMember[] }) {
           body.removeEventListener("pointercancel", up);
         });
       });
-      unbind = () => listeners.forEach((remove) => remove());
+      unbind = () => {
+        listeners.forEach((remove) => remove());
+        pops.forEach((pop) => pop.remove());
+        showScore(null);
+      };
 
       // Each member as a ball for collisions: its middle and radius, in px across the meadow
       // and up from its bottom (each walks at its own depth, so that counts too).
@@ -412,15 +454,16 @@ export function Family({ members }: { members: MeadowMember[] }) {
             // And bounce off each other, if they are moving together.
             const closing = (two.vx - one.vx) * nx + (two.vy - one.vy) * ny;
             if (closing >= 0) continue;
-            // A swing or throw of the log at a member scores (once per hit, not per frame).
+            // A swing or throw of the log at a member scores (once per hit, not per frame), if
+            // it is a real hit: not the log rolling into them.
             const member = a === logIndex ? b : b === logIndex ? a : -1;
-            if (member >= 0 && walkers[logIndex].mode !== "walk") {
+            if (member >= 0 && playing && walkers[logIndex].mode !== "walk" && -closing > MIN_HIT_SPEED) {
               const hit = walkers[member];
               const time = performance.now();
               if (time - hit.hitAt > 250) {
                 hit.chain += 1;
                 hit.hitAt = time;
-                scored(hit.chain);
+                scored(hit.chain, member);
               }
             }
             const impulse = (-(1 + COLLISION_BOUNCE) * closing) / (invA + invB);
@@ -488,7 +531,8 @@ export function Family({ members }: { members: MeadowMember[] }) {
                   walker.x = walker.px / width;
                   walker.angle = index === logIndex ? rest % 360 : 0;
                   walker.activity = "idle";
-                  walker.until = time + random(1200, 2500);
+                  // The log never sets off by itself (it has no activities to pick from).
+                  walker.until = index === logIndex ? Infinity : time + random(1200, 2500);
                 }
               }
             }
@@ -528,11 +572,18 @@ export function Family({ members }: { members: MeadowMember[] }) {
           if (body.dataset.activity !== activity) body.dataset.activity = activity;
           if (body.dataset.direction !== direction) body.dataset.direction = direction;
         });
-        // Otherwise a round ends when everyone (and the log) has been still for a while.
-        if (points > 0) {
+        // Otherwise a round ends when everyone (and the log) has been still for a while. Out
+        // of a round the score is shown a moment longer, then the game is out of sight.
+        if (playing) {
           if (lifted) quietSince = time;
-          else if (time - quietSince > 2500) endRound(time);
-        } else if (scoreRef.current && !scoreRef.current.hidden && time - quietSince > 4000) {
+          else if (time - quietSince > 1500) {
+            if (points > 0) endRound(time);
+            else {
+              playing = false;
+              quietSince = time - 1500;
+            }
+          }
+        } else if (scoreRef.current && !scoreRef.current.hidden && time - quietSince > 3000) {
           showScore(null);
         }
         // In the air they are drawn in front of the page (but behind the phone's menu).

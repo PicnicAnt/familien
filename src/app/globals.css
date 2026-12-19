@@ -216,3 +216,25 @@ select {
 @keyframes fold-open {
   from { opacity: 0; transform: translateY(-6px); }
 }
+
+/* The log game's "+n", rising from the member who was hit (src/components/meadow.tsx). */
+.meadow-pop {
+  position: fixed;
+  z-index: 50;
+  pointer-events: none;
+  translate: -50% -100%;
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--color-lilac);
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
+  animation: meadow-pop 700ms ease-out forwards;
+}
+.meadow-pop-big {
+  font-size: 1.35rem;
+  color: #fbbf24;
+}
+@keyframes meadow-pop {
+  from { opacity: 1; transform: translateY(0) scale(0.8); }
+  20% { transform: translateY(-8px) scale(1.15); }
+  to { opacity: 0; transform: translateY(-40px) scale(1); }
+}

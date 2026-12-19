@@ -13,8 +13,10 @@ export type ReleaseNote = {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-19",
-    summary: "5 forslag til en ret, 5 opskrifter fra nettet, glattere foldning",
+    summary: "5 forslag til en ret, 5 opskrifter fra nettet, glattere foldning, bedre træstammespil",
     items: [
+      "Spillet i græsset er kun aktivt, når du bruger træstammen: tager du den op, starter en runde og rekorden vises (“Slå rekorden: x point”). Kun rigtige slag giver point, ikke en stamme der triller ind i nogen. Hvert slag viser “+n” over personen, slår du rekorden, står der “ny rekord!”, og når alt ligger stille igen, forsvinder pointtavlen.",
+      "Rettet en fejl, hvor græsset frøs, et par sekunder efter at træstammen var kastet og lå stille.",
       "Opskrifter: kommer du fra madplanen igen med en anden ret, starter søgefeltet med den nye ret i stedet for den forrige, så globussen søger efter det rigtige.",
       "Opskrifter: når du vælger opskrift til en dag, har søgefeltet en globus til højre, “Find opskrift på nettet”. Den søger på nettet efter det, der står i feltet, og viser 5 opskrifter, den bedste først, med side, antal personer og ingredienser. Vælg en, så kommer den på dagen med opskriftens navn.",
       "Foldning (madplan, personer, dokumentation m.m.) er glattere på mobilen: indholdet toner frem i stedet for at vokse i højden, og det lukker med det samme. Figurerne i græsset bruger også mindre kraft.",
