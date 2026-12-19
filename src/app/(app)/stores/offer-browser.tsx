@@ -420,7 +420,8 @@ function OfferCard({ offer, showStore }: { offer: OfferDto; showStore: boolean }
             <StoreIcon storeId={offer.storeId} size={40} />
           </span>
         )}
-        <span className="absolute bottom-2 left-2 rounded-lg bg-stone-900/90 px-2 py-0.5 text-sm font-semibold text-white">
+        {/* The price is what you look for first: a big yellow tag, like the papers' own. */}
+        <span className="absolute bottom-1.5 left-1.5 rounded-xl bg-yellow-300 px-2.5 py-1 text-xl leading-none font-extrabold tracking-tight text-stone-950 tabular-nums shadow-md ring-1 ring-black/10">
           {formatPrice(offer.priceOre)}
         </span>
         {discount !== null && (
