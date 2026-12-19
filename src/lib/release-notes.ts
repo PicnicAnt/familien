@@ -13,8 +13,9 @@ export type ReleaseNote = {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-20",
-    summary: "Enklere tilbudskort",
+    summary: "Enklere tilbudskort, Medlemmer",
     items: [
+      "Siden med familiens personer hedder nu Medlemmer.",
       "Tilbud har ikke længere \"Ret tekst\", når et tilbud er lagt på listen – teksten kan rettes på selve listen.",
     ],
   },

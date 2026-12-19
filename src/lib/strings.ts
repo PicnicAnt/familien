@@ -330,7 +330,7 @@ export const strings = {
   },
 
   family: {
-    title: "Familien",
+    title: "Medlemmer",
     intro:
       "Hvad hver enkelt spiser og ikke spiser – madplanen tager hensyn til det. Og hvad de laver og har på i græsset nederst på skærmen.",
     activities: "Aktiviteter",
