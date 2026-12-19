@@ -1,6 +1,8 @@
 /** Shapes shared between the server and the client list UI (plain JSON, no Dates). */
 
 export type ListType = "shopping" | "todo" | "wishlist" | "inventory";
+/** Shown with each type when a new list is made. */
+export const LIST_TYPE_EMOJI: Record<ListType, string> = { shopping: "🛒", todo: "✅", wishlist: "🎁", inventory: "📦" };
 
 export type ListItemDto = {
   id: string;

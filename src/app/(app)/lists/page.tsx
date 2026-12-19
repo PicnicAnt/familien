@@ -1,5 +1,6 @@
 import { Fresh } from "@/components/fresh";
-import { MAX_LIST_NAME_LENGTH } from "@/lib/list-types";
+import { LIST_TYPE_EMOJI, MAX_LIST_NAME_LENGTH, type ListType } from "@/lib/list-types";
+import { Select } from "@/components/select";
 import { getListsWithOpenCounts } from "@/lib/lists";
 import { strings } from "@/lib/strings";
 import { createList } from "./actions";
@@ -40,17 +41,17 @@ async function ListsContent() {
             autoComplete="off"
             className="min-w-0 flex-1 basis-40 rounded-xl border border-stone-300 px-4 py-3 text-base"
           />
-          <select
+          <Select<ListType>
             name="type"
             defaultValue="todo"
             aria-label={strings.lists.newListType}
+            options={(["shopping", "todo", "wishlist", "inventory"] as const).map((type) => ({
+              value: type,
+              label: strings.lists.types[type],
+              icon: LIST_TYPE_EMOJI[type],
+            }))}
             className="rounded-xl border border-stone-300 bg-white px-3 py-3 text-base"
-          >
-            <option value="shopping">{strings.lists.types.shopping}</option>
-            <option value="todo">{strings.lists.types.todo}</option>
-            <option value="wishlist">{strings.lists.types.wishlist}</option>
-            <option value="inventory">{strings.lists.types.inventory}</option>
-          </select>
+          />
           <button
             type="submit"
             className="rounded-xl bg-stone-900 px-4 py-3 font-medium text-white hover:bg-stone-700"

@@ -9,6 +9,7 @@ import type { StoreStatus } from "@/lib/offers";
 import type { BoughtItem } from "@/lib/lists";
 import { STORES, discountPercent, formatPrice, storeName, type OfferDto } from "@/lib/stores";
 import { StoreIcon } from "@/components/store-icon";
+import { Select } from "@/components/select";
 import { DiscountStar } from "./discount-star";
 import { strings } from "@/lib/strings";
 import { addOfferToShoppingList, refreshAllOffers } from "./actions";
@@ -191,47 +192,51 @@ export function OfferBrowser({
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <label className="space-y-1">
-          <span className="block text-xs font-medium text-stone-800">{strings.stores.dateFilter}</span>
-          <select
+        <div className="min-w-0 space-y-1">
+          <span id="offers-day-label" className="block text-xs font-medium text-stone-800">{strings.stores.dateFilter}</span>
+          <Select
             value={day}
-            onChange={(event) => {
-              setDay(event.target.value);
+            onChange={(value) => {
+              setDay(value);
               // A tilbudsavis outside that day would show nothing.
-              if (event.target.value !== ALL) setCatalog(ALL);
+              if (value !== ALL) setCatalog(ALL);
               setShown(PAGE_SIZE);
             }}
+            aria-labelledby="offers-day-label"
+            options={[
+              { value: ALL, label: strings.stores.allDates, icon: "🗓️" },
+              ...days.map((entry) => ({
+                value: entry,
+                label: dayLabel(entry, today),
+                icon: entry === today ? "📍" : "📅",
+              })),
+            ]}
             className={selectClass}
-          >
-            <option value={ALL}>{strings.stores.allDates}</option>
-            {days.map((entry) => (
-              <option key={entry} value={entry}>
-                {dayLabel(entry, today)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="space-y-1">
-          <span className="block text-xs font-medium text-stone-800">{strings.stores.catalogFilter}</span>
-          <select
+          />
+        </div>
+        <div className="min-w-0 space-y-1">
+          <span id="offers-catalog-label" className="block text-xs font-medium text-stone-800">{strings.stores.catalogFilter}</span>
+          <Select
             value={catalog}
-            onChange={(event) => {
-              setCatalog(event.target.value);
+            onChange={(value) => {
+              setCatalog(value);
               // A tilbudsavis has its own dates: show all of it.
-              if (event.target.value !== ALL) setDay(ALL);
+              if (value !== ALL) setDay(ALL);
               setShown(PAGE_SIZE);
             }}
+            aria-labelledby="offers-catalog-label"
+            options={[
+              { value: ALL, label: strings.stores.allCatalogs, icon: "📰" },
+              ...catalogs.map((entry) => ({
+                value: entry.key,
+                label: `${store ? "" : `${storeName(entry.storeId)} · `}${entry.label}`,
+                hint: `${formatShortDate(`${entry.from}T12:00:00Z`)}–${formatShortDate(`${entry.till}T12:00:00Z`)}`,
+                icon: <StoreIcon storeId={entry.storeId} size={22} />,
+              })),
+            ]}
             className={selectClass}
-          >
-            <option value={ALL}>{strings.stores.allCatalogs}</option>
-            {catalogs.map((entry) => (
-              <option key={entry.key} value={entry.key}>
-                {store ? "" : `${storeName(entry.storeId)} · `}
-                {entry.label} ({formatShortDate(`${entry.from}T12:00:00Z`)}–{formatShortDate(`${entry.till}T12:00:00Z`)})
-              </option>
-            ))}
-          </select>
-        </label>
+          />
+        </div>
       </div>
 
       <div className="flex gap-2">
@@ -246,19 +251,20 @@ export function OfferBrowser({
           aria-label={strings.stores.search}
           className="min-w-0 flex-1 rounded-xl border border-stone-300 bg-white px-4 py-3 text-base outline-none focus:border-stone-500 focus:ring-2 focus:ring-stone-200"
         />
-        <select
+        <Select<SortOrder>
           value={sort}
-          onChange={(event) => {
-            setSort(event.target.value as SortOrder);
+          onChange={(value) => {
+            setSort(value);
             setShown(PAGE_SIZE);
           }}
           aria-label={strings.stores.sortLabel}
+          options={[
+            { value: "often", label: strings.stores.sortOften, icon: "🔁" },
+            { value: "discount", label: strings.stores.sortDiscount, icon: "🏷️" },
+            { value: "alpha", label: strings.stores.sortAlpha, icon: "🔤" },
+          ]}
           className={selectClass.replace("w-full", "w-auto shrink-0")}
-        >
-          <option value="often">{strings.stores.sortOften}</option>
-          <option value="discount">{strings.stores.sortDiscount}</option>
-          <option value="alpha">{strings.stores.sortAlpha}</option>
-        </select>
+        />
       </div>
 
       {failed.map((entry) => (

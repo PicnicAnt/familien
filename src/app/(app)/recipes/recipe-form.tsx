@@ -6,6 +6,8 @@ import type { RecipeDraft } from "@/lib/recipe-draft";
 import { strings } from "@/lib/strings";
 import { reviseRecipeByVoice, saveRecipe } from "./actions";
 import { VoiceButton } from "./voice-button";
+import { Select } from "@/components/select";
+import { COOKING_TIME_EMOJI } from "@/lib/meal-types";
 
 const t = strings.recipes.form;
 const TIMES = ["quick", "normal", "long"] as const;
@@ -176,20 +178,20 @@ export function RecipeForm({ id, initial }: { id: string | null; initial: Recipe
             className={`${input} w-28`}
           />
         </label>
-        <label className="space-y-1.5">
-          <span className="block text-sm font-medium text-stone-700">{strings.meals.cookingTime}</span>
-          <select
+        <div className="space-y-1.5">
+          <span id="recipe-time-label" className="block text-sm font-medium text-stone-700">{strings.meals.cookingTime}</span>
+          <Select<RecipeDraft["cookingTime"]>
             value={draft.cookingTime}
-            onChange={(event) => patch({ cookingTime: event.target.value as RecipeDraft["cookingTime"] })}
-            className={`${input} w-auto pr-8`}
-          >
-            {TIMES.map((time) => (
-              <option key={time} value={time}>
-                {strings.meals.cookingTimes[time]}
-              </option>
-            ))}
-          </select>
-        </label>
+            onChange={(cookingTime) => patch({ cookingTime })}
+            aria-labelledby="recipe-time-label"
+            options={TIMES.map((time) => ({
+              value: time,
+              label: strings.meals.cookingTimes[time],
+              icon: COOKING_TIME_EMOJI[time],
+            }))}
+            className={`${input} w-auto`}
+          />
+        </div>
       </div>
 
       <fieldset className="min-w-0 space-y-2">

@@ -11,6 +11,7 @@ import { addDaysIso, formatWeekday } from "@/lib/dates";
 import type { DayEvent } from "@/lib/day-events";
 import {
   COOKING_TIMES,
+  COOKING_TIME_EMOJI,
   type CookingTime,
   type MealDayDto,
   type MealIngredient,
@@ -31,6 +32,7 @@ import {
   type MealOption,
 } from "./actions";
 import { Fold, useAccordion } from "@/components/fold";
+import { Select } from "@/components/select";
 
 type Member = { id: string; name: string; color: string };
 
@@ -533,20 +535,18 @@ function DayCard({
   }
 
   const timeSelect = (
-    <select
+    <Select<CookingTime>
       value={day.cookingTime}
-      onChange={(event) => onChange({ cookingTime: event.target.value as CookingTime })}
+      onChange={(cookingTime) => onChange({ cookingTime })}
       aria-label={strings.meals.cookingTime}
-      // A little tighter than other dropdowns, so the bin fits on the line on a phone.
-      style={{ paddingRight: "1.7rem", backgroundPosition: "right 0.45rem center" }}
-      className="rounded-lg bg-transparent py-2 pl-2.5 text-sm text-stone-700 outline-none focus-visible:ring-2 focus-visible:ring-lilac"
-    >
-      {COOKING_TIMES.map((time) => (
-        <option key={time} value={time}>
-          {strings.meals.cookingTimes[time]}
-        </option>
-      ))}
-    </select>
+      compact
+      options={COOKING_TIMES.map((time) => ({
+        value: time,
+        label: strings.meals.cookingTimes[time],
+        icon: COOKING_TIME_EMOJI[time],
+      }))}
+      className="min-h-10 rounded-lg py-2 pr-2 pl-2.5 text-sm text-stone-700 hover:bg-stone-100"
+    />
   );
 
   return (
@@ -643,7 +643,9 @@ function DayCard({
               </div>
             </div>
             {day.description && (
-              <p className={`${day.recipe ? "mx-3" : ""} -mt-0.5 border-l-2 border-lilac/40 pt-0.5 pb-3 pl-3.5 text-[0.9rem] leading-relaxed text-stone-500 italic`}>
+              // The line runs down from the middle of the recipe icon (10 px in); the text starts where the
+              // dish's name does (28 px in).
+              <p className={`${day.recipe ? "mr-3 ml-[21px]" : "ml-[9px]"} -mt-0.5 border-l-2 border-lilac/40 pt-0.5 pb-3 pl-[17px] text-[0.9rem] leading-relaxed text-stone-500 italic`}>
                 {day.description}
               </p>
             )}
@@ -1069,11 +1071,11 @@ function Foldable({
 }) {
   return (
     // Hangs on the line left of the description, each title marked by a dot on it.
-    <details open={defaultOpen} className="group -mt-3 border-l-2 border-lilac/40 pl-3.5">
+    <details open={defaultOpen} className="group -mt-3 ml-[9px] border-l-2 border-lilac/40 pl-[17px]">
       <summary className="relative flex min-h-11 cursor-pointer list-none items-center gap-2 select-none hover:text-stone-900 [&::-webkit-details-marker]:hidden">
         <span
           aria-hidden
-          className="absolute top-1/2 -left-[19px] size-2 -translate-y-1/2 rounded-full bg-lilac"
+          className="absolute top-1/2 -left-[22px] size-2 -translate-y-1/2 rounded-full bg-lilac"
         />
         <span className="font-medium">{title}</span>
         {note && <span className="text-sm text-stone-500">{note}</span>}
