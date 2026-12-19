@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useLiveLists, type ListCount } from "@/components/live-lists";
 import { strings } from "@/lib/strings";
-import { LIST_TYPE_EMOJI } from "@/lib/list-types";
+import { ListIcon } from "@/components/list-icons";
 
 /** Every list with its open count, kept up to date with other phones' changes. */
 export function ListRows({ initial }: { initial: ListCount[] }) {
@@ -17,14 +17,14 @@ export function ListRows({ initial }: { initial: ListCount[] }) {
             href={`/lists/${list.id}`}
             className="flex items-center gap-3 rounded-2xl bg-white py-4 pr-5 pl-4 shadow-sm ring-1 ring-stone-200 hover:bg-stone-50"
           >
-            {/* The type as its emoji, the same as when the list is made. */}
+            {/* The list's own icon, chosen under Rediger (the same as in the menu). */}
             <span
               role="img"
               aria-label={strings.lists.types[list.type]}
               title={strings.lists.types[list.type]}
-              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[rgba(255,255,255,0.06)] text-xl leading-none"
+              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[rgba(255,255,255,0.06)] text-lilac"
             >
-              {LIST_TYPE_EMOJI[list.type]}
+              <ListIcon icon={list.icon} size={20} />
             </span>
             <p className="min-w-0 flex-1 truncate font-medium">{list.name}</p>
             <span className="shrink-0 text-sm text-stone-500">{strings.lists.openItems(list.openCount)}</span>

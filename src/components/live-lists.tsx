@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import type { ListType } from "@/lib/list-types";
 
-export type ListCount = { id: string; name: string; type: ListType; openCount: number };
+/** `icon` is the one chosen under Rediger (as in the menu). */
+export type ListCount = { id: string; name: string; type: ListType; icon: string; openCount: number };
 export type ShoppingPreview = ListCount & { preview: { id: string; text: string; emoji: string | null }[] };
 type Overview = { lists: ListCount[]; shopping: ShoppingPreview[] };
 

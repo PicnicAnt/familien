@@ -69,6 +69,7 @@ export async function getListsWithOpenCounts() {
       id: todoLists.id,
       name: todoLists.name,
       type: todoLists.type,
+      icon: todoLists.icon,
       openCount: count(todoItems.id),
     })
     .from(todoLists)
