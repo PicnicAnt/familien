@@ -26,6 +26,9 @@ import {
   findMealRecipe,
   saveMealDay,
   suggestMeals,
+  suggestMealOptions,
+  chooseMeal,
+  type MealOption,
 } from "./actions";
 import { Fold, useAccordion } from "@/components/fold";
 
@@ -213,9 +216,50 @@ export function MealPlanner({
     setBusyDates(dates, false);
   }
 
+  /** Foreslå ret's dishes per day, to choose from (the most fitting first). */
+  const [options, setOptions] = useState<Record<string, MealOption[]>>({});
+  const dropOptions = (date: string) =>
+    setOptions((current) => Object.fromEntries(Object.entries(current).filter(([key]) => key !== date)));
+
+  /** One day: several dishes to choose from, nothing saved until one is chosen. */
+  function suggestOptions(date: string) {
+    const token = crypto.randomUUID();
+    workTokens.current.set(`suggest:${date}`, token);
+    setSuggesting((current) => new Set([...current, date]));
+    dropOptions(date);
+    void run([date], async () => {
+      try {
+        await flushHome([date]);
+        const result = await suggestMealOptions(date, token);
+        if (!isCurrent(`suggest:${date}`, token)) return null;
+        workTokens.current.delete(`suggest:${date}`);
+        if (!result.ok) setMessage(strings.meals.suggestError);
+        else if (result.options.length === 0) setMessage(strings.meals.noOptions);
+        else setOptions((current) => ({ ...current, [date]: result.options }));
+        return null;
+      } finally {
+        setSuggesting((current) => new Set([...current].filter((other) => other !== date)));
+      }
+    });
+  }
+
+  /** A dish chosen from the options: saved, and its recipe found right away. */
+  function choose(date: string, option: MealOption) {
+    dropOptions(date);
+    void run([date], async () => {
+      const day = await chooseMeal(date, option);
+      findRecipes([day], false, true);
+      return [day];
+    });
+  }
+
   function suggest(dates: string[]) {
     if (dates.length === 0) {
       setMessage(strings.meals.nothingToSuggest);
+      return;
+    }
+    if (dates.length === 1) {
+      suggestOptions(dates[0]);
       return;
     }
     const token = crypto.randomUUID();
@@ -309,6 +353,9 @@ export function MealPlanner({
               onChange={(patch) => update(day.date, patch)}
               onAbsentChange={(ids) => setAbsent(day.date, ids)}
               onSuggest={() => suggest([day.date])}
+              options={options[day.date] ?? null}
+              onChoose={(option) => choose(day.date, option)}
+              onCloseOptions={() => dropOptions(day.date)}
               onStopSuggest={() => stopSuggest([day.date])}
               onStopRecipe={() => stopRecipe(day.date)}
               onFindRecipe={() => findRecipes([day])}
@@ -378,6 +425,9 @@ function DayCard({
   onChange,
   onAbsentChange,
   onSuggest,
+  options,
+  onChoose,
+  onCloseOptions,
   onStopSuggest,
   onStopRecipe,
   onFindRecipe,
@@ -400,6 +450,10 @@ function DayCard({
   onChange: (patch: Parameters<typeof saveMealDay>[1]) => void;
   onAbsentChange: (absentMemberIds: string[]) => void;
   onSuggest: () => void;
+  /** Foreslå ret's dishes to choose from, the most fitting first; null: none shown. */
+  options: MealOption[] | null;
+  onChoose: (option: MealOption) => void;
+  onCloseOptions: () => void;
   onStopSuggest: () => void;
   onStopRecipe: () => void;
   /** Automatisk: Claude finds a recipe for the dish (saved first, then the web). */
@@ -550,6 +604,44 @@ function DayCard({
               </p>
             )}
           </div>
+
+          {/* Foreslå ret's dishes, the most fitting first: tap one to choose it. */}
+          {options && options.length > 0 && (
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-medium">{strings.meals.chooseOption}</p>
+                <button
+                  type="button"
+                  onClick={onCloseOptions}
+                  className="rounded-lg px-2 py-1 text-sm text-stone-500 hover:text-stone-800"
+                >
+                  {strings.meals.closeOptions}
+                </button>
+              </div>
+              <ol className="divide-y divide-stone-200 rounded-xl ring-1 ring-stone-300">
+                {options.map((option, index) => (
+                  <li key={option.dish}>
+                    <button
+                      type="button"
+                      onClick={() => onChoose(option)}
+                      disabled={isBusy}
+                      className="flex w-full items-start gap-3 px-3 py-2.5 text-left hover:bg-stone-100 disabled:opacity-50"
+                    >
+                      <span aria-hidden className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-lilac/15 text-xs font-semibold text-lilac">
+                        {index + 1}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block font-medium">{option.dish}</span>
+                        {option.description && (
+                          <span className="block text-sm leading-snug text-stone-500">{option.description}</span>
+                        )}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
 
           {isBusy && !day.dish && (
             <p className="animate-pulse text-sm text-stone-500">{strings.meals.suggesting}</p>

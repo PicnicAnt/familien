@@ -24,6 +24,14 @@ const MealSchema = z.object({
   ),
 });
 
+/** Several dishes for one day, the most fitting first. */
+const OptionsSchema = z.object({
+  options: z.array(z.object({ dish: z.string(), description: z.string() })),
+});
+
+/** How many dishes Foreslå ret offers for one day. */
+export const OPTION_COUNT = 5;
+
 const IngredientsSchema = z.object({
   description: z.string(),
   ingredients: z.array(
@@ -94,15 +102,7 @@ function describeDay(day: MealDayDto, people: Person[]): string {
  * Asks Claude for a dinner for each of `days`. Throws if the request fails or is declined.
  * `otherDishes` are dishes already planned or eaten recently, to avoid repeating them.
  */
-export async function suggestDinners({
-  days,
-  people,
-  offers,
-  otherDishes,
-  rejectedDishes = [],
-  savedRecipes = [],
-  inventory = [],
-}: {
+type DinnerRequest = {
   days: MealDayDto[];
   people: Person[];
   offers: OfferDto[];
@@ -113,11 +113,17 @@ export async function suggestDinners({
   savedRecipes?: { dish: string; rating: number | null }[];
   /** What the family has at home (the inventory lists). */
   inventory?: string[];
-}): Promise<Suggestion[]> {
+};
+
+/** The request text: the days, then what to avoid and prefer. */
+function describeRequest(
+  intro: string,
+  { days, people, otherDishes, rejectedDishes = [], savedRecipes = [], inventory = [] }: DinnerRequest,
+): string {
   const liked = savedRecipes.filter((recipe) => recipe.rating === null || recipe.rating >= 3);
   const disliked = savedRecipes.filter((recipe) => recipe.rating !== null && recipe.rating <= 2);
-  const request = [
-    `Foreslå aftensmad til disse dage:`,
+  return [
+    intro,
     ...days.map((day) => describeDay(day, people)),
     "",
     otherDishes.length > 0
@@ -145,7 +151,11 @@ export async function suggestDinners({
         ]
       : []),
   ].join("\n");
+}
 
+export async function suggestDinners(input: DinnerRequest): Promise<Suggestion[]> {
+  const { days, people, offers } = input;
+  const request = describeRequest("Foreslå aftensmad til disse dage:", input);
   const response = await getClaude().beta.messages.parse({
     model: MODEL,
     max_tokens: 16000,
@@ -172,6 +182,37 @@ export async function suggestDinners({
       description: meal.description.trim().slice(0, 600),
       ingredients: [],
     }));
+}
+
+/**
+ * Asks Claude for OPTION_COUNT different dinners for one day, the most fitting first, for the
+ * family to choose from. Throws if the request fails or is declined.
+ */
+export async function suggestDinnerOptions(input: DinnerRequest): Promise<{ dish: string; description: string }[]> {
+  const { people, offers } = input;
+  const request = describeRequest(
+    `Giv ${OPTION_COUNT} forskellige forslag til aftensmad til denne dag, så familien kan vælge. Ranger dem: det forslag, der passer bedst (til reglerne, tilbuddene og det, familien har derhjemme), først. Gør dem tydeligt forskellige (ikke samme hovedingrediens to gange). Her er description kun én kort sætning (højst 15 ord): hvorfor retten passer, fx et tilbud eller noget, familien har derhjemme, og en eventuel variation for en person.`,
+    input,
+  );
+  const response = await getClaude().beta.messages.parse({
+    model: MODEL,
+    max_tokens: 16000,
+    // If a safety classifier declines, the API retries on a suitable fallback model.
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    output_config: { effort: "medium", format: betaZodOutputFormat(OptionsSchema) },
+    system: systemBlocks(people, offers),
+    messages: [{ role: "user", content: request }],
+  });
+  await recordAiUsage("suggest-meals", MODEL, response.usage);
+
+  if (response.stop_reason === "refusal") throw new Error("Claude declined to suggest dinners");
+  if (!response.parsed_output) {
+    throw new Error(`Claude returned no usable suggestions (stop_reason: ${response.stop_reason})`);
+  }
+  return response.parsed_output.options
+    .filter((option) => option.dish.trim())
+    .map((option) => ({ dish: option.dish.trim().slice(0, 120), description: option.description.trim().slice(0, 600) }));
 }
 
 /**

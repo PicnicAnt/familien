@@ -36,8 +36,10 @@ export const AI_FLOWS: AiFlowDoc[] = [
       "Varerne på Inventar (det, I har derhjemme) kommer med, og Claude vælger gerne retter, der bruger nogle af dem, især friske varer.",
       "Claude svarer kun med ret og kort beskrivelse, ikke ingredienser: bagefter findes en opskrift til hver ret (se “Find opskrift”), og ingredienserne kommer fra den. Imens står der “Finder opskrift…”.",
       "Gentager et forslag alligevel en ret fra de 14 dage (også skrevet lidt anderledes), spørges Claude én gang til om netop de dage.",
+      "“Foreslå ret” og “Automatisk” for én dag beder om 5 forskellige retter, rangeret med den bedste først, hver med én kort sætning. De vises på dagen, og intet gemmes, før du trykker på en af dem; så findes dens opskrift med det samme. Retter fra de 14 dage sorteres fra.",
+      "“Foreslå retter” for ugen udfylder hver tom dag med én ret, som før.",
     ],
-    saved: "Retterne og ingredienserne på madplanen.",
+    saved: "Retterne og ingredienserne på madplanen (ved én dag først, når du har valgt en ret).",
     code: "src/lib/meal-planner.ts, src/app/(app)/meals/actions.ts",
   },
   {

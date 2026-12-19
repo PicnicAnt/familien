@@ -12,6 +12,13 @@ export type ReleaseNote = {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    date: "2026-12-19",
+    summary: "5 forslag til en ret",
+    items: [
+      "Madplan: “Foreslå ret” på en dag viser nu 5 forslag, det mest relevante øverst. Tryk på det, du vil have, så findes opskriften.",
+    ],
+  },
+  {
     date: "2026-12-18",
     summary: "Inventar, træstamme-spil, højder og farver, prompts i Dokumentation, tale på lister, søgning i Opskrifter",
     items: [

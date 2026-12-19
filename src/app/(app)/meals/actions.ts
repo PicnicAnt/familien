@@ -7,7 +7,7 @@ import { z } from "zod";
 import { todayIso } from "@/lib/dates";
 import { db, schema } from "@/lib/db";
 import { getMainShoppingListId, insertItems } from "@/lib/list-mutations";
-import { suggestDinners, type Person } from "@/lib/meal-planner";
+import { OPTION_COUNT, suggestDinnerOptions, suggestDinners, type Person } from "@/lib/meal-planner";
 import { findRecipe } from "@/lib/recipe-finder";
 import { getItemInfo } from "@/lib/categorize";
 import { categoryKey } from "@/lib/grocery-sections";
@@ -217,6 +217,65 @@ export async function suggestMeals(dates: string[], token?: string): Promise<Sug
     console.error("Meal suggestions failed:", error);
     return { ok: false };
   }
+}
+
+export type MealOption = { dish: string; description: string };
+export type OptionsResult = { ok: true; options: MealOption[] } | { ok: false };
+
+/**
+ * Foreslå ret for one day: several dishes (OPTION_COUNT), the most fitting first, for the
+ * family to choose from. Nothing is saved until one is chosen (chooseMeal).
+ */
+export async function suggestMealOptions(date: string, token?: string): Promise<OptionsResult> {
+  try {
+    await requireUser();
+    const workToken = aiToken.parse(token);
+    const today = todayIso();
+    const plan = await getMealPlan(today, PLAN_DAYS);
+    const day = plan.find((entry) => entry.date === isoDate.parse(date));
+    if (!day || day.cookingTime === "none") return { ok: true, options: [] };
+
+    await refreshOffers();
+    const [members, offers, recent, saved, inventory] = await Promise.all([
+      db.select().from(familyMembers).orderBy(asc(familyMembers.sortOrder)),
+      getOffers().then(getDinnerOffers),
+      getRecentDishes(today),
+      getRatedRecipes(),
+      getInventory(),
+    ]);
+    const otherDishes = [...plan.filter((entry) => entry.date !== day.date && entry.dish).map((entry) => entry.dish), ...recent];
+    const savedRecipes = saved
+      .filter((recipe) => !otherDishes.some((dish) => sameDish(dish, recipe.dish)))
+      .map((recipe) => ({ dish: recipe.dish, rating: recipe.rating }));
+    const options = await suggestDinnerOptions({
+      days: [day],
+      people: toPeople(members),
+      offers,
+      otherDishes,
+      rejectedDishes: day.dish ? [day.dish] : [],
+      savedRecipes,
+      inventory: inventory.items,
+    });
+    if (await wasCancelled(workToken)) return { ok: true, options: [] };
+    // A dish from the last two weeks (or twice in the answer) is left out.
+    const shown: MealOption[] = [];
+    for (const option of options) {
+      if ([...otherDishes, ...shown.map((other) => other.dish)].some((dish) => sameDish(dish, option.dish))) continue;
+      shown.push(option);
+    }
+    return { ok: true, options: shown.slice(0, OPTION_COUNT) };
+  } catch (error) {
+    console.error("Meal options failed:", error);
+    return { ok: false };
+  }
+}
+
+/** One of the dishes from Foreslå ret, chosen for the day: saved without a recipe yet. */
+export async function chooseMeal(date: string, option: MealOption): Promise<MealDayDto> {
+  await requireUser();
+  const day = await readDay(isoDate.parse(date));
+  const chosen = z.object({ dish: z.string().trim().min(1).max(120), description: z.string().trim().max(600) }).parse(option);
+  return writeDay({ ...day, ...chosen, ingredients: [], recipe: null });
 }
 
 /**
