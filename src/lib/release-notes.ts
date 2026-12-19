@@ -13,8 +13,9 @@ export type ReleaseNote = {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-19",
-    summary: "5 forslag til en ret, 5 opskrifter fra nettet, glattere foldning, bedre træstammespil",
+    summary: "5 forslag til en ret, 5 opskrifter fra nettet, glattere foldning, bedre træstammespil, ændringer vises med det samme",
     items: [
+      "Ændringer vises med det samme og gemmes i baggrunden: på madplanen (ret, tid, ryd, vælg et forslag, læg ingredienser på listen), på Tilbud (læg på listen, ret tekst), listens menuindstillinger og reservationer på delte ønskesedler. Madplanen låser ikke længere dagene, mens der gemmes. Kan noget ikke gemmes, går det tilbage, som det var, og der står en besked – vælger du et af de 5 forslag, og det ikke kan gemmes, kommer forslagene tilbage.",
       "Spillet i græsset er kun aktivt, når du bruger træstammen: tager du den op, starter en runde og rekorden vises (“Slå rekorden: x point”). Kun rigtige slag giver point, ikke en stamme der triller ind i nogen. Hvert slag viser “+n” over personen, slår du rekorden, står der “ny rekord!”, og når alt ligger stille igen, forsvinder pointtavlen.",
       "Rettet en fejl, hvor græsset frøs, et par sekunder efter at træstammen var kastet og lå stille.",
       "Opskrifter: kommer du fra madplanen igen med en anden ret, starter søgefeltet med den nye ret i stedet for den forrige, så globussen søger efter det rigtige.",

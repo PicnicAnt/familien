@@ -353,17 +353,24 @@ function OfferCard({ offer, showStore }: { offer: OfferDto; showStore: boolean }
   const [text, setText] = useState(offer.heading);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const [placed, setPlaced] = useState<{ listId: string; itemId: string; text: string } | null>(null);
+  // Shown as added at once; where it was put comes when saved (and is waited for to edit it).
+  const [placed, setPlaced] = useState<{ text: string } | null>(null);
+  const where = useRef<Promise<{ listId: string; itemId: string } | null> | null>(null);
 
   async function add() {
-    setState("adding");
+    setText(offer.heading);
+    setPlaced({ text: offer.heading });
+    setState("added");
+    const saving = addOfferToShoppingList(offer.heading);
+    where.current = saving.catch(() => null);
     try {
-      const result = await addOfferToShoppingList(offer.heading);
-      if (!result) return setState("noList");
-      setPlaced({ ...result, text: offer.heading });
-      setText(offer.heading);
-      setState("added");
+      if (!(await saving)) {
+        setPlaced(null);
+        setState("noList");
+      }
     } catch {
+      // Not saved after all: back to the + button, with a message.
+      setPlaced(null);
       setState("failed");
     }
   }
@@ -372,12 +379,17 @@ function OfferCard({ offer, showStore }: { offer: OfferDto; showStore: boolean }
     const value = text.trim();
     if (!placed || !value) return;
     if (value === placed.text) return setState("added");
-    setState("saving");
+    // The new text shows at once; back to the old one if it can't be saved.
+    const before = placed.text;
+    setPlaced({ text: value });
+    setState("added");
     try {
-      await updateItemText(placed.listId, placed.itemId, value);
-      setPlaced({ ...placed, text: value });
-      setState("added");
+      const item = await where.current;
+      if (!item) throw new Error("Not on the list");
+      await updateItemText(item.listId, item.itemId, value);
     } catch {
+      setPlaced({ text: before });
+      setText(before);
       setState("editFailed");
     }
   }

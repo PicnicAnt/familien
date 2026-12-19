@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, useOptimistic } from "react";
 import { MAX_RESERVER_NAME_LENGTH, type ListType } from "@/lib/list-types";
 import type { PublicItem } from "@/lib/shared-lists";
 import { strings } from "@/lib/strings";
@@ -23,18 +23,23 @@ export function SharedListView({
   items: PublicItem[];
 }) {
   const isWishlist = type === "wishlist";
-  const openItems = items.filter((item) => !item.isDone);
-  const doneItems = items.filter((item) => item.isDone);
+  // A reservation (or undoing one) shows at once; if it can't be saved, it goes back by itself.
+  const [shownItems, showReservation] = useOptimistic(items, (current, change: { id: string; name: string | null }) =>
+    current.map((item) => (item.id === change.id ? { ...item, myReservation: change.name, reserved: change.name !== null } : item)),
+  );
+  const openItems = shownItems.filter((item) => !item.isDone);
+  const doneItems = shownItems.filter((item) => item.isDone);
   const [reservingId, setReservingId] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
-  const [isPending, startTransition] = useTransition();
+  const [, startTransition] = useTransition();
 
-  function run(action: () => Promise<{ ok: boolean }>) {
+  function run(change: { id: string; name: string | null }, action: () => Promise<{ ok: boolean }>) {
     setFailed(false);
+    setReservingId(null);
     startTransition(async () => {
+      showReservation(change);
       const result = await action().catch(() => ({ ok: false }));
       setFailed(!result.ok);
-      if (result.ok) setReservingId(null);
     });
   }
 
@@ -44,7 +49,7 @@ export function SharedListView({
     try {
       localStorage.setItem(NAME_KEY, reserver);
     } catch {}
-    run(() => reserveWish(token, item.id, reserver));
+    run({ id: item.id, name: reserver }, () => reserveWish(token, item.id, reserver));
   }
 
   return (
@@ -76,8 +81,7 @@ export function SharedListView({
                         <span className="text-lilac">{strings.shared.reservedByYou(item.myReservation)}</span>
                         <button
                           type="button"
-                          disabled={isPending}
-                          onClick={() => run(() => undoReservation(token, item.id))}
+                          onClick={() => run({ id: item.id, name: null }, () => undoReservation(token, item.id))}
                           aria-label={strings.shared.undoItem(item.text)}
                           className="rounded-lg px-2 py-1 text-stone-500 underline hover:text-stone-900 disabled:opacity-50"
                         >
@@ -89,7 +93,6 @@ export function SharedListView({
                     ) : reservingId !== item.id ? (
                       <button
                         type="button"
-                        disabled={isPending}
                         onClick={() => {
                           setFailed(false);
                           setReservingId(item.id);
@@ -127,7 +130,6 @@ export function SharedListView({
                     />
                     <button
                       type="submit"
-                      disabled={isPending}
                       className="rounded-xl bg-stone-900 px-4 py-2 font-medium text-white disabled:opacity-50"
                     >
                       {strings.shared.confirmReserve}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState } from "react";
 import { LIST_ICONS, ListIcon } from "@/components/list-icons";
 import { strings } from "@/lib/strings";
 import { setListMenu } from "../actions";
@@ -18,22 +18,23 @@ export function ListMenuSettings({
   const [showInMenu, setShowInMenu] = useState(initialShowInMenu);
   const [icon, setIcon] = useState(initialIcon);
   const [failed, setFailed] = useState(false);
-  const [isPending, startTransition] = useTransition();
+  // Shown at once, never locked while saving: an older save that fails doesn't undo a newer choice.
+  const version = useRef(0);
 
-  function save(next: { showInMenu: boolean; icon: string }) {
+  async function save(next: { showInMenu: boolean; icon: string }) {
     const previous = { showInMenu, icon };
+    const mine = ++version.current;
     setShowInMenu(next.showInMenu);
     setIcon(next.icon);
     setFailed(false);
-    startTransition(async () => {
-      try {
-        await setListMenu(listId, next);
-      } catch {
-        setShowInMenu(previous.showInMenu);
-        setIcon(previous.icon);
-        setFailed(true);
-      }
-    });
+    try {
+      await setListMenu(listId, next);
+    } catch {
+      if (version.current !== mine) return;
+      setShowInMenu(previous.showInMenu);
+      setIcon(previous.icon);
+      setFailed(true);
+    }
   }
 
   return (
@@ -46,7 +47,6 @@ export function ListMenuSettings({
         <input
           type="checkbox"
           checked={showInMenu}
-          disabled={isPending}
           onChange={(event) => save({ showInMenu: event.target.checked, icon })}
           className="size-6 shrink-0 accent-lilac"
         />
@@ -66,7 +66,6 @@ export function ListMenuSettings({
                 name={`icon-${listId}`}
                 value={key}
                 checked={key === icon}
-                disabled={isPending}
                 onChange={() => save({ showInMenu, icon: key })}
                 className="sr-only"
                 aria-label={strings.lists.iconNames[key as keyof typeof strings.lists.iconNames] ?? key}

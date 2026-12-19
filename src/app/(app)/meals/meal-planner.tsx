@@ -57,9 +57,12 @@ export function MealPlanner({
 }) {
   const inventory = useMemo(() => inventoryWords(inventoryItems), [inventoryItems]);
   const [days, setDays] = useState(initialDays);
+  // Saves still on their way (see persist): a fresh copy of the page that comes meanwhile would
+  // undo what is shown, so it waits until they are done.
+  const [saving, setSaving] = useState(0);
   // A fresh copy of the page (see RefreshIfStale) brings newer days.
   const [shownInitial, setShownInitial] = useState(initialDays);
-  if (initialDays !== shownInitial) {
+  if (initialDays !== shownInitial && saving === 0) {
     setShownInitial(initialDays);
     setDays(initialDays);
   }
@@ -168,20 +171,52 @@ export function MealPlanner({
     }
   }
 
+  /**
+   * A change to a day, shown at once (optimistic) and saved meanwhile, without locking anything.
+   * The server's day replaces it when saved, unless the day was changed again since. If saving
+   * fails, the day goes back to how it was (unless changed again since) and a message says so.
+   * The promise settles when it is saved (or has failed).
+   */
+  const dayVersions = useRef(new Map<string, number>());
+  async function persist(date: string, change: (day: MealDayDto) => MealDayDto, save: () => Promise<MealDayDto>): Promise<MealDayDto | null> {
+    setMessage(null);
+    const version = (dayVersions.current.get(date) ?? 0) + 1;
+    dayVersions.current.set(date, version);
+    let before: MealDayDto | undefined;
+    setDays((current) =>
+      current.map((day) => {
+        if (day.date !== date) return day;
+        before = day;
+        return change(day);
+      }),
+    );
+    setSaving((count) => count + 1);
+    try {
+      const fresh = await save();
+      if (dayVersions.current.get(date) === version) replace([fresh]);
+      return fresh;
+    } catch {
+      setMessage(strings.meals.saveError);
+      if (dayVersions.current.get(date) === version && before) {
+        const previous = before;
+        replace([previous]);
+      }
+      return null;
+    } finally {
+      setSaving((count) => count - 1);
+    }
+  }
+
   /** A dish typed but not saved yet, and Find opskrift tapped: saved first, then searched. */
   function saveAndFind(date: string, dish: string) {
-    setDays((current) => current.map((day) => (day.date === date ? { ...day, dish } : day)));
-    void run([date], async () => {
-      const saved = await saveMealDay(date, { dish });
-      findRecipes([saved]);
-      return [saved];
+    void persist(date, (day) => withPatch(day, { dish }), () => saveMealDay(date, { dish })).then((saved) => {
+      if (saved) findRecipes([saved]);
     });
   }
 
   /** Shown at once, saved meanwhile; the promise settles when it is saved. */
-  function update(date: string, patch: Parameters<typeof saveMealDay>[1]) {
-    setDays((current) => current.map((day) => (day.date === date ? { ...day, ...patch } : day)));
-    return run([date], async () => [await saveMealDay(date, patch)]);
+  async function update(date: string, patch: Parameters<typeof saveMealDay>[1]) {
+    await persist(date, (day) => withPatch(day, patch), () => saveMealDay(date, patch));
   }
 
   // Who is home: shown at once, saved once the ticking stops, and without locking the day.
@@ -264,11 +299,16 @@ export function MealPlanner({
 
   /** A dish chosen from the options: saved, and its recipe found right away. */
   function choose(date: string, option: MealOption) {
+    const offered = options[date];
     dropOptions(date);
-    void run([date], async () => {
-      const day = await chooseMeal(date, option);
-      findRecipes([day], false, true);
-      return [day];
+    void persist(
+      date,
+      (day) => ({ ...day, dish: option.dish, description: option.description, ingredients: [], recipe: null }),
+      () => chooseMeal(date, option),
+    ).then((day) => {
+      if (day) findRecipes([day], false, true);
+      // Not saved: the options are back, to choose again.
+      else if (offered) setOptions((current) => ({ ...current, [date]: offered }));
     });
   }
 
@@ -357,11 +397,22 @@ export function MealPlanner({
               onFindRecipe={() => findRecipes([day])}
               onSaveAndFind={(dish) => saveAndFind(day.date, dish)}
               recipeSearch={recipeSearch.get(day.date) ?? null}
-              onClear={() => void run([day.date], async () => [await clearMealDay(day.date)])}
+              onClear={() =>
+                void persist(
+                  day.date,
+                  (current) => ({ ...current, dish: "", description: "", ingredients: [], recipe: null }),
+                  () => clearMealDay(day.date),
+                )
+              }
               onAddToList={(names) =>
-                void run([day.date], async () => [
-                  await addIngredientsToShoppingList(day.date, names),
-                ])
+                void persist(
+                  day.date,
+                  (current) => ({
+                    ...current,
+                    ingredients: current.ingredients.map((item) => (names.includes(item.name) ? { ...item, onList: true } : item)),
+                  }),
+                  () => addIngredientsToShoppingList(day.date, names),
+                )
               }
             />
           </li>
@@ -799,6 +850,13 @@ function SearchIcon() {
       <path d="M12.5 12.5L17 17" />
     </svg>
   );
+}
+
+/** A day with a change, as the server makes it: a new dish has none of the old one's description, ingredients or recipe. */
+function withPatch(day: MealDayDto, patch: Parameters<typeof saveMealDay>[1]): MealDayDto {
+  const next = { ...day, ...patch } as MealDayDto;
+  const dishChanged = patch.dish !== undefined && patch.dish.trim() !== day.dish;
+  return dishChanged ? { ...next, dish: patch.dish!.trim(), description: "", ingredients: [], recipe: null } : next;
 }
 
 /** `ai`: in the rainbow, on a button that asks Claude. */
