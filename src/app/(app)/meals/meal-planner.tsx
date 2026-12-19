@@ -601,9 +601,10 @@ function DayCard({
         <div className="w-fit rounded-lg ring-1 ring-stone-300">{timeSelect}</div>
       ) : (
         <>
-          {/* The dish and its description, as one. */}
-          <div className="-mx-3">
-            <div className="flex items-start gap-2 pr-3">
+          {/* The dish and its description, as one. A recipe link's text lines up with the heading;
+              the field keeps its frame inside the day. */}
+          <div className={day.recipe ? "-mx-3" : undefined}>
+            <div className={`flex items-start gap-2 ${day.recipe ? "pr-3" : ""}`}>
               <div className="min-w-0 flex-1">
                 {day.recipe ? (
                   // A recipe found: the dish is its link, as large as the field it replaces.
@@ -642,7 +643,7 @@ function DayCard({
               </div>
             </div>
             {day.description && (
-              <p className="mx-3 -mt-0.5 border-l-2 border-lilac/40 pt-0.5 pb-3 pl-3.5 text-[0.9rem] leading-relaxed text-stone-500 italic">
+              <p className={`${day.recipe ? "mx-3" : ""} -mt-0.5 border-l-2 border-lilac/40 pt-0.5 pb-3 pl-3.5 text-[0.9rem] leading-relaxed text-stone-500 italic`}>
                 {day.description}
               </p>
             )}
