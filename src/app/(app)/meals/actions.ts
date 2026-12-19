@@ -7,7 +7,7 @@ import { z } from "zod";
 import { todayIso } from "@/lib/dates";
 import { db, schema } from "@/lib/db";
 import { getMainShoppingListId, insertItems } from "@/lib/list-mutations";
-import { OPTION_COUNT, suggestDinnerOptions, suggestDinners, type Person } from "@/lib/meal-planner";
+import { OPTION_COUNT, suggestDinnerOptions, type Person } from "@/lib/meal-planner";
 import { findRecipe } from "@/lib/recipe-finder";
 import { getItemInfo } from "@/lib/categorize";
 import { categoryKey } from "@/lib/grocery-sections";
@@ -151,12 +151,16 @@ export async function saveMealDay(
 
 export type SuggestResult = { ok: true; days: MealDayDto[] } | { ok: false };
 
+export type MealOption = { dish: string; description: string };
+export type OptionsResult = { ok: true; options: Record<string, MealOption[]> } | { ok: false };
+
 /**
- * Suggests dinners for the given days (Claude Sonnet, a few seconds to a minute).
- * Days with cooking time "none" are skipped. Returns the updated days.
+ * Foreslå ret(ter): several dishes (OPTION_COUNT) for each of the days, the most fitting first,
+ * for the family to choose from (Claude Sonnet, a few seconds to a minute). Days with cooking
+ * time "none" are skipped. Nothing is saved until one is chosen (chooseMeal).
+ * `token`: lets the app stop the work (cancelAiWork).
  */
-/** `token`: lets the app stop the work (cancelAiWork); then nothing is saved. */
-export async function suggestMeals(dates: string[], token?: string): Promise<SuggestResult> {
+export async function suggestMealOptions(dates: string[], token?: string): Promise<OptionsResult> {
   try {
     await requireUser();
     const wanted = z.array(isoDate).min(1).max(14).parse(dates);
@@ -164,7 +168,7 @@ export async function suggestMeals(dates: string[], token?: string): Promise<Sug
     const today = todayIso();
     const plan = await getMealPlan(today, PLAN_DAYS);
     const days = plan.filter((day) => wanted.includes(day.date) && day.cookingTime !== "none");
-    if (days.length === 0) return { ok: true, days: [] };
+    if (days.length === 0) return { ok: true, options: {} };
 
     await refreshOffers();
     const [members, offers, recent, saved, inventory] = await Promise.all([
@@ -174,96 +178,35 @@ export async function suggestMeals(dates: string[], token?: string): Promise<Sug
       getRatedRecipes(),
       getInventory(),
     ]);
-    const people = toPeople(members);
-    const otherDishes = [
-      ...plan.filter((day) => !wanted.includes(day.date) && day.dish).map((day) => day.dish),
-      ...recent,
-    ];
-
-    const rejectedDishes = days.map((day) => day.dish).filter(Boolean);
+    const otherDishes = [...plan.filter((day) => !wanted.includes(day.date) && day.dish).map((day) => day.dish), ...recent];
     // Saved recipes eaten or planned in the last two weeks are not offered again yet.
     const savedRecipes = saved
       .filter((recipe) => !otherDishes.some((dish) => sameDish(dish, recipe.dish)))
       .map((recipe) => ({ dish: recipe.dish, rating: recipe.rating }));
-    let suggestions = await suggestDinners({ days, people, offers, otherDishes, rejectedDishes, savedRecipes, inventory: inventory.items });
-    // A dish from the last two weeks (or twice in the same answer) is asked for once more.
-    const seen: string[] = [];
-    const repeats = suggestions.filter((suggestion) => {
-      const repeat = [...otherDishes, ...seen].some((dish) => sameDish(dish, suggestion.dish));
-      seen.push(suggestion.dish);
-      return repeat;
-    });
-    if (repeats.length > 0) {
-      const again = await suggestDinners({
-        days: days.filter((day) => repeats.some((repeat) => repeat.date === day.date)),
-        people,
-        offers,
-        otherDishes: [...otherDishes, ...suggestions.map((suggestion) => suggestion.dish)],
-        rejectedDishes: [...rejectedDishes, ...repeats.map((repeat) => repeat.dish)],
-        savedRecipes,
-        inventory: inventory.items,
-      });
-      suggestions = suggestions.map((suggestion) => again.find((other) => other.date === suggestion.date) ?? suggestion);
-    }
-    if (await wasCancelled(workToken)) return { ok: true, days: [] };
-    const updated: MealDayDto[] = [];
-    for (const suggestion of suggestions) {
-      const day = days.find((entry) => entry.date === suggestion.date);
-      if (!day) continue;
-      updated.push(await writeDay({ ...day, ...suggestion, recipe: null }));
-    }
-    return { ok: true, days: updated };
-  } catch (error) {
-    console.error("Meal suggestions failed:", error);
-    return { ok: false };
-  }
-}
-
-export type MealOption = { dish: string; description: string };
-export type OptionsResult = { ok: true; options: MealOption[] } | { ok: false };
-
-/**
- * Foreslå ret for one day: several dishes (OPTION_COUNT), the most fitting first, for the
- * family to choose from. Nothing is saved until one is chosen (chooseMeal).
- */
-export async function suggestMealOptions(date: string, token?: string): Promise<OptionsResult> {
-  try {
-    await requireUser();
-    const workToken = aiToken.parse(token);
-    const today = todayIso();
-    const plan = await getMealPlan(today, PLAN_DAYS);
-    const day = plan.find((entry) => entry.date === isoDate.parse(date));
-    if (!day || day.cookingTime === "none") return { ok: true, options: [] };
-
-    await refreshOffers();
-    const [members, offers, recent, saved, inventory] = await Promise.all([
-      db.select().from(familyMembers).orderBy(asc(familyMembers.sortOrder)),
-      getOffers().then(getDinnerOffers),
-      getRecentDishes(today),
-      getRatedRecipes(),
-      getInventory(),
-    ]);
-    const otherDishes = [...plan.filter((entry) => entry.date !== day.date && entry.dish).map((entry) => entry.dish), ...recent];
-    const savedRecipes = saved
-      .filter((recipe) => !otherDishes.some((dish) => sameDish(dish, recipe.dish)))
-      .map((recipe) => ({ dish: recipe.dish, rating: recipe.rating }));
-    const options = await suggestDinnerOptions({
-      days: [day],
+    const byDate = await suggestDinnerOptions({
+      days,
       people: toPeople(members),
       offers,
       otherDishes,
-      rejectedDishes: day.dish ? [day.dish] : [],
+      // A day that has a dish asked for another: something clearly different.
+      rejectedDishes: days.map((day) => day.dish).filter(Boolean),
       savedRecipes,
       inventory: inventory.items,
     });
-    if (await wasCancelled(workToken)) return { ok: true, options: [] };
+    if (await wasCancelled(workToken)) return { ok: true, options: {} };
     // A dish from the last two weeks (or twice in the answer) is left out.
-    const shown: MealOption[] = [];
-    for (const option of options) {
-      if ([...otherDishes, ...shown.map((other) => other.dish)].some((dish) => sameDish(dish, option.dish))) continue;
-      shown.push(option);
+    const shown: string[] = [];
+    const options: Record<string, MealOption[]> = {};
+    for (const day of days) {
+      const kept: MealOption[] = [];
+      for (const option of byDate.get(day.date) ?? []) {
+        if ([...otherDishes, ...shown].some((dish) => sameDish(dish, option.dish))) continue;
+        shown.push(option.dish);
+        kept.push(option);
+      }
+      if (kept.length > 0) options[day.date] = kept.slice(0, OPTION_COUNT);
     }
-    return { ok: true, options: shown.slice(0, OPTION_COUNT) };
+    return { ok: true, options };
   } catch (error) {
     console.error("Meal options failed:", error);
     return { ok: false };

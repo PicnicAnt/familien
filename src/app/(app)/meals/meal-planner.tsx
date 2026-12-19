@@ -25,7 +25,6 @@ import {
   clearMealDay,
   findMealRecipe,
   saveMealDay,
-  suggestMeals,
   suggestMealOptions,
   chooseMeal,
   type MealOption,
@@ -221,24 +220,32 @@ export function MealPlanner({
   const dropOptions = (date: string) =>
     setOptions((current) => Object.fromEntries(Object.entries(current).filter(([key]) => key !== date)));
 
-  /** One day: several dishes to choose from, nothing saved until one is chosen. */
-  function suggestOptions(date: string) {
+  /** Several dishes for each day to choose from; nothing saved until one is chosen. */
+  function suggestOptions(dates: string[]) {
     const token = crypto.randomUUID();
-    workTokens.current.set(`suggest:${date}`, token);
-    setSuggesting((current) => new Set([...current, date]));
-    dropOptions(date);
-    void run([date], async () => {
+    for (const date of dates) {
+      workTokens.current.set(`suggest:${date}`, token);
+      dropOptions(date);
+    }
+    setSuggesting((current) => new Set([...current, ...dates]));
+    void run(dates, async () => {
       try {
-        await flushHome([date]);
-        const result = await suggestMealOptions(date, token);
-        if (!isCurrent(`suggest:${date}`, token)) return null;
-        workTokens.current.delete(`suggest:${date}`);
+        await flushHome(dates);
+        const result = await suggestMealOptions(dates, token);
+        // Stopped meanwhile: the answer is not shown.
+        const live = dates.filter((date) => isCurrent(`suggest:${date}`, token));
+        for (const date of live) workTokens.current.delete(`suggest:${date}`);
+        if (live.length === 0) return null;
         if (!result.ok) setMessage(strings.meals.suggestError);
-        else if (result.options.length === 0) setMessage(strings.meals.noOptions);
-        else setOptions((current) => ({ ...current, [date]: result.options }));
+        else if (Object.keys(result.options).length === 0) setMessage(strings.meals.noOptions);
+        else
+          setOptions((current) => ({
+            ...current,
+            ...Object.fromEntries(Object.entries(result.options).filter(([date]) => live.includes(date))),
+          }));
         return null;
       } finally {
-        setSuggesting((current) => new Set([...current].filter((other) => other !== date)));
+        setSuggesting((current) => new Set([...current].filter((date) => !dates.includes(date))));
       }
     });
   }
@@ -258,30 +265,7 @@ export function MealPlanner({
       setMessage(strings.meals.nothingToSuggest);
       return;
     }
-    if (dates.length === 1) {
-      suggestOptions(dates[0]);
-      return;
-    }
-    const token = crypto.randomUUID();
-    for (const date of dates) workTokens.current.set(`suggest:${date}`, token);
-    setSuggesting((current) => new Set([...current, ...dates]));
-    void run(dates, async () => {
-      try {
-        await flushHome(dates);
-        const result = await suggestMeals(dates, token);
-        // Stopped meanwhile: the answer is not shown (nor saved on the server).
-        if (!dates.some((date) => isCurrent(`suggest:${date}`, token))) return null;
-        for (const date of dates) if (isCurrent(`suggest:${date}`, token)) workTokens.current.delete(`suggest:${date}`);
-        if (!result.ok) {
-          setMessage(strings.meals.suggestError);
-          return null;
-        }
-        findRecipes(result.days, false, true);
-        return result.days;
-      } finally {
-        setSuggesting((current) => new Set([...current].filter((date) => !dates.includes(date))));
-      }
-    });
+    suggestOptions(dates);
   }
 
 
@@ -519,10 +503,12 @@ function DayCard({
               <span className="block">{label}</span>
               {/* Folded: the dish (or that there is none) under the day. */}
               {!open && (
-                <span className={`block truncate text-sm font-normal ${day.dish ? "text-stone-700" : "text-stone-500"} ${isBusy ? "animate-pulse" : ""}`}>
+                <span className={`block truncate text-sm font-normal ${options && options.length > 0 ? "text-lilac" : day.dish ? "text-stone-700" : "text-stone-500"} ${isBusy ? "animate-pulse" : ""}`}>
                   {isBusy && !day.dish
                     ? strings.meals.suggesting
-                    : noCooking
+                    : options && options.length > 0
+                      ? strings.meals.optionsWaiting(options.length)
+                      : noCooking
                       ? strings.meals.cookingTimes.none
                       : day.dish || strings.overview.noDish}
                 </span>

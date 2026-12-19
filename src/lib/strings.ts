@@ -182,6 +182,7 @@ export const strings = {
     newSuggestion: "Nyt forslag",
     chooseOption: "Vælg en ret – den bedste først",
     closeOptions: "Luk",
+    optionsWaiting: (count: number) => `✨ ${count} forslag – vælg en`,
     noOptions: "Claude fandt ingen nye retter. Prøv igen.",
     suggestOne: "Foreslå ret",
     chooseRecipe: "Vælg opskrift",

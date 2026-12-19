@@ -15,7 +15,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     date: "2026-12-19",
     summary: "5 forslag til en ret",
     items: [
-      "Madplan: “Foreslå ret” på en dag viser nu 5 forslag, det mest relevante øverst. Tryk på det, du vil have, så findes opskriften.",
+      "Madplan: “Foreslå ret” viser nu 5 forslag, det mest relevante øverst – også “Foreslå retter” for hele ugen, med 5 til hver tom dag. Tryk på det, du vil have, så findes opskriften.",
     ],
   },
   {
