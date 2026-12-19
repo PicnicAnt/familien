@@ -15,7 +15,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     date: "2026-12-19",
     summary: "5 forslag til en ret",
     items: [
-      "Madplan: knapperne under retten skifter med det samme, når du skriver eller sletter en ret, ikke først når feltet mister fokus. “Find opskrift” gemmer det skrevne først. “Eksisterende” har et søgeikon. På en tom dag står “Vælg opskrift” til højre for feltet, og “Foreslå ret | tid” til venstre på linjen under.",
+      "Madplan: knapperne under retten skifter med det samme, når du skriver eller sletter en ret, ikke først når feltet mister fokus. “Find opskrift” gemmer det skrevne først. “Vælg opskrift” og “Eksisterende” er erstattet af en søgeknap inde i rettens felt (og Enter i feltet), der åbner jeres gemte opskrifter med det skrevne som søgning. “Foreslå ret | tid” står til venstre på linjen under, og feltet hopper ikke længere, mens du skriver.",
       "Madplan: ved en ret uden opskrift står Claudes “Find opskrift” nu først, og “Eksisterende” (vælg en af jeres gemte opskrifter) ved siden af. Før hed de “Automatisk” og “Find opskrift”.",
       "Madplan: “Foreslå ret” står på linjen under retten, sammen med tiden, i én knap-gruppe.",
       "Madplan: “Foreslå ret” viser nu 5 forslag, det mest relevante øverst – også “Foreslå retter” for hele ugen, med 5 til hver tom dag. Tryk på det, du vil have, så findes opskriften.",

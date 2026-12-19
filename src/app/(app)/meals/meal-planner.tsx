@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode, useCallback } from "react";
 import { ServingsStepper, useServings } from "@/components/servings-stepper";
 import { parseServings, scaleAmount } from "@/lib/servings";
@@ -177,9 +178,10 @@ export function MealPlanner({
     });
   }
 
+  /** Shown at once, saved meanwhile; the promise settles when it is saved. */
   function update(date: string, patch: Parameters<typeof saveMealDay>[1]) {
     setDays((current) => current.map((day) => (day.date === date ? { ...day, ...patch } : day)));
-    void run([date], async () => [await saveMealDay(date, patch)]);
+    return run([date], async () => [await saveMealDay(date, patch)]);
   }
 
   // Who is home: shown at once, saved once the ticking stops, and without locking the day.
@@ -443,7 +445,7 @@ function DayCard({
   isSuggesting: boolean;
   anyBusy: boolean;
   showOffers: boolean;
-  onChange: (patch: Parameters<typeof saveMealDay>[1]) => void;
+  onChange: (patch: Parameters<typeof saveMealDay>[1]) => Promise<void>;
   onAbsentChange: (absentMemberIds: string[]) => void;
   onSuggest: () => void;
   /** Foreslå ret's dishes to choose from, the most fitting first; null: none shown. */
@@ -579,6 +581,7 @@ function DayCard({
                   disabled={isBusy}
                   onSave={(text) => onChange({ dish: text })}
                   onDraft={(text) => setTyped({ over: day.dish, text })}
+                  recipesHref={(text) => `/recipes?til=${day.date}${text.trim() ? `&q=${encodeURIComponent(text.trim())}` : ""}`}
                   // With a recipe found there is more to lose, so it asks first.
                   onClear={() => {
                     if (!day.recipe || window.confirm(strings.meals.confirmClear(day.dish))) onClear();
@@ -586,16 +589,6 @@ function DayCard({
                 />
                 )}
               </div>
-              {/* Nothing written: choose a saved recipe for the day, beside the field. */}
-              {!dish && (
-                <Link
-                  href={`/recipes?til=${day.date}`}
-                  className="mt-1 flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-stone-700 ring-1 ring-stone-300 hover:bg-stone-100"
-                >
-                  <BookIcon />
-                  {strings.meals.chooseRecipe}
-                </Link>
-              )}
             </div>
             {day.description && (
               <p className="mx-3 -mt-0.5 border-l-2 border-lilac/40 pt-0.5 pb-3 pl-3.5 text-[0.9rem] leading-relaxed text-stone-500 italic">
@@ -724,7 +717,7 @@ function DayCard({
                 {strings.meals.findingRecipeAfterSuggest}
               </button>
             )}
-            {/* A dish without a recipe: Claude finds one for it, or choose a saved one yourself. */}
+            {/* A dish without a recipe: Claude finds one for it (the field's search icon chooses a saved one). */}
             {dish && !day.recipe && recipeSearch !== "afterSuggest" && (
               <div className="flex items-stretch rounded-lg ring-1 ring-stone-300">
                 <button
@@ -737,23 +730,13 @@ function DayCard({
                     recipeSearch === "searching" ? `${strings.meals.findingRecipe}, ${strings.ai.stopHint}` : strings.meals.findRecipeAuto
                   }
                   title={strings.meals.findRecipeAuto}
-                  className={`relative flex min-h-10 items-center gap-1.5 rounded-l-lg px-3 text-sm font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50 ${
+                  className={`relative flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50 ${
                     recipeSearch === "searching" ? "ai-busy" : ""
                   }`}
                 >
                   <BookIcon ai />
                   {strings.meals.findRecipe}
                 </button>
-                <span aria-hidden className="w-px bg-stone-300" />
-                <Link
-                  // To the saved recipes, searching for the dish written here.
-                  href={`/recipes?til=${day.date}&q=${encodeURIComponent(dish)}`}
-                  title={strings.meals.existingRecipeHint}
-                  className="flex min-h-10 items-center gap-1.5 rounded-r-lg px-3 text-sm font-medium text-stone-700 hover:bg-stone-100"
-                >
-                  <SearchIcon />
-                  {strings.meals.existingRecipe}
-                </Link>
               </div>
             )}
           </div>
@@ -1057,17 +1040,23 @@ function DishInput({
   onSave,
   onClear,
   onDraft,
+  recipesHref,
 }: {
   value: string;
   label: string;
   disabled: boolean;
-  onSave: (dish: string) => void;
+  onSave: (dish: string) => Promise<void> | void;
   /** The small cross in the field: clears the day. */
   onClear: () => void;
   /** While typing: what the field says, so the buttons under it can follow at once. */
   onDraft: (text: string) => void;
+  /** The saved recipes to choose from, searching for what the field says. */
+  recipesHref: (text: string) => string;
 }) {
   const [draft, setDraftState] = useState(value);
+  const router = useRouter();
+  // Enter saves and opens the search itself: the blur that follows doesn't save again.
+  const leaving = useRef(false);
   const setDraft = (text: string) => {
     setDraftState(text);
     onDraft(text);
@@ -1076,33 +1065,39 @@ function DishInput({
   // It is still one line of text: Enter saves.
   return (
     // The field's frame holds the name and its cross only, not the description under it.
-    <div className="flex w-full items-start rounded-2xl ring-1 ring-transparent transition hover:bg-stone-50/60 focus-within:bg-stone-50 focus-within:ring-lilac/60">
+    <div className="flex w-full items-center rounded-2xl ring-1 ring-transparent transition hover:bg-stone-50/60 focus-within:bg-stone-50 focus-within:ring-lilac/60">
     <textarea
       rows={1}
       value={draft}
       onChange={(event) => setDraft(event.target.value.replace(/\n/g, " "))}
       onBlur={() => {
-        if (draft.trim() !== value) onSave(draft.trim());
+        if (!leaving.current && draft.trim() !== value) void onSave(draft.trim());
       }}
       onKeyDown={(event) => {
+        // Enter: what is written is saved, then the saved recipes are searched for it.
         if (event.key === "Enter") {
           event.preventDefault();
-          event.currentTarget.blur();
+          if (leaving.current) return;
+          leaving.current = true;
+          const text = draft.trim();
+          void Promise.resolve(text !== value ? onSave(text) : undefined).finally(() => router.push(recipesHref(text)));
         }
         if (event.key === "Escape") setDraft(value);
       }}
       disabled={disabled}
       maxLength={120}
-      enterKeyHint="done"
+      enterKeyHint="search"
       placeholder={strings.meals.dishPlaceholder}
       aria-label={label}
       className="block field-sizing-content min-w-0 flex-1 resize-none rounded-2xl bg-transparent px-3 py-2 text-lg leading-snug font-semibold outline-none placeholder:font-normal placeholder:text-stone-400 disabled:opacity-60"
     />
-    {draft && (
-      <button
+    {/* Its room is kept while the field is empty, so typing the first letter doesn't move the text. */}
+    <button
         type="button"
         // Not via blur: the field would save what was typed first.
         onMouseDown={(event) => event.preventDefault()}
+        aria-hidden={draft ? undefined : true}
+        tabIndex={draft ? undefined : -1}
         onClick={() => {
           if (value) onClear();
           else setDraft("");
@@ -1110,13 +1105,21 @@ function DishInput({
         disabled={disabled}
         aria-label={strings.meals.clear}
         title={strings.meals.clear}
-        className="mt-1 flex size-9 shrink-0 items-center justify-center rounded-full text-stone-500 hover:bg-stone-100 hover:text-stone-800 disabled:opacity-50"
+        className={`flex size-9 shrink-0 items-center justify-center rounded-full text-stone-500 hover:bg-stone-100 hover:text-stone-800 disabled:opacity-50 ${draft ? "" : "invisible"}`}
       >
         <svg aria-hidden viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-2">
           <path d="M6 6l8 8M14 6l-8 8" strokeLinecap="round" />
         </svg>
       </button>
-    )}
+      {/* Choose one of the saved recipes, searching for what is written (saved first, by blur). */}
+      <Link
+        href={recipesHref(draft)}
+        aria-label={strings.meals.searchRecipes}
+        title={strings.meals.searchRecipes}
+        className="mr-1 flex size-9 shrink-0 items-center justify-center rounded-full text-stone-500 hover:bg-stone-100 hover:text-stone-800"
+      >
+        <SearchIcon />
+      </Link>
     </div>
   );
 }
