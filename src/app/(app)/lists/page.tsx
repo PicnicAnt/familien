@@ -1,5 +1,6 @@
 import { Fresh } from "@/components/fresh";
-import { LIST_TYPE_EMOJI, MAX_LIST_NAME_LENGTH, type ListType } from "@/lib/list-types";
+import { LIST_TYPE_ICON, MAX_LIST_NAME_LENGTH, type ListType } from "@/lib/list-types";
+import { ListIcon } from "@/components/list-icons";
 import { Select } from "@/components/select";
 import { getListsWithOpenCounts } from "@/lib/lists";
 import { strings } from "@/lib/strings";
@@ -48,7 +49,7 @@ async function ListsContent() {
             options={(["shopping", "todo", "wishlist", "inventory"] as const).map((type) => ({
               value: type,
               label: strings.lists.types[type],
-              icon: LIST_TYPE_EMOJI[type],
+              icon: <ListIcon icon={LIST_TYPE_ICON[type]} size={18} />,
             }))}
             className="rounded-xl border border-stone-300 bg-white px-3 py-3 text-base"
           />

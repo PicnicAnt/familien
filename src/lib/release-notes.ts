@@ -17,7 +17,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     items: [
       "Madplanen: knapperne \"Vælg ny opskrift | Automatisk\" under en valgt opskrift er fjernet.",
       "Lister: hver liste viser sit eget ikon (det, der er valgt under Rediger) i stedet for typen som tekst.",
-      "Alle dropdowns er nu appens egne i stedet for telefonens: tid på madplanen og i opskrifter (⚡ 🍳 🍲 🥡), listetype (🛒 ✅ 🎁 📦) og dato, tilbudsavis (med butikkens logo og datoer) og sortering under Tilbud. De åbner opad, når der ikke er plads nedenunder, og kan bruges med tastaturet.",
+      "Alle dropdowns er nu appens egne i stedet for telefonens, med streg-ikoner i samme stil som listernes: tid på madplanen og i opskrifter, listetype og dato, tilbudsavis (med butikkens logo og datoer) og sortering under Tilbud. De åbner opad, når der ikke er plads nedenunder, og kan bruges med tastaturet.",
       "Madplanen: beskrivelsen og Ingredienser flugter med rettens navn, og den lodrette streg står midt under opskriftsikonet.",
       "Madplanens felt til retten holder sig inden for dagens område i stedet for at stikke ud til venstre.",
       "Ændringer vises med det samme og gemmes i baggrunden: på madplanen (ret, tid, ryd, vælg et forslag, læg ingredienser på listen), på Tilbud (læg på listen, ret tekst), listens menuindstillinger og reservationer på delte ønskesedler. Madplanen låser ikke længere dagene, mens der gemmes. Kan noget ikke gemmes, går det tilbage, som det var, og der står en besked – vælger du et af de 5 forslag, og det ikke kan gemmes, kommer forslagene tilbage.",

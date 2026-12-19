@@ -11,7 +11,7 @@ import { addDaysIso, formatWeekday } from "@/lib/dates";
 import type { DayEvent } from "@/lib/day-events";
 import {
   COOKING_TIMES,
-  COOKING_TIME_EMOJI,
+  COOKING_TIME_ICON,
   type CookingTime,
   type MealDayDto,
   type MealIngredient,
@@ -33,6 +33,7 @@ import {
 } from "./actions";
 import { Fold, useAccordion } from "@/components/fold";
 import { Select } from "@/components/select";
+import { ListIcon } from "@/components/list-icons";
 
 type Member = { id: string; name: string; color: string };
 
@@ -543,7 +544,7 @@ function DayCard({
       options={COOKING_TIMES.map((time) => ({
         value: time,
         label: strings.meals.cookingTimes[time],
-        icon: COOKING_TIME_EMOJI[time],
+        icon: <ListIcon icon={COOKING_TIME_ICON[time]} size={18} />,
       }))}
       className="min-h-10 rounded-lg py-2 pr-2 pl-2.5 text-sm text-stone-700 hover:bg-stone-100"
     />

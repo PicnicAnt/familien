@@ -49,6 +49,56 @@ const PATHS: Record<string, ReactNode> = {
   sparkle: <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z" />,
 };
 
+/** More icons in the same style, for the choices in dropdowns. */
+const MORE_PATHS: Record<string, ReactNode> = {
+  bolt: <path d="M13 3L5 13.5h6L10 21l8-10.5h-6z" />,
+  pan: (
+    <>
+      <circle cx="10" cy="13" r="6" />
+      <path d="M16 13h6" />
+    </>
+  ),
+  pot: (
+    <>
+      <path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" />
+      <path d="M2 10h20M9 6.5c0-1.5 1-1.5 1-3M14 6.5c0-1.5 1-1.5 1-3" />
+    </>
+  ),
+  takeaway: (
+    <>
+      <path d="M5 9h14l-1.5 11h-11z" />
+      <path d="M8 9l1-5h6l1 5" />
+    </>
+  ),
+  calendar: (
+    <>
+      <rect x="3" y="5" width="18" height="16" rx="3" />
+      <path d="M3 10h18M8 3v4M16 3v4" />
+    </>
+  ),
+  today: (
+    <>
+      <rect x="3" y="5" width="18" height="16" rx="3" />
+      <path d="M3 10h18M8 3v4M16 3v4" />
+      <circle cx="12" cy="15.5" r="1.5" />
+    </>
+  ),
+  newspaper: (
+    <>
+      <path d="M4 5h13v13a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2z" />
+      <path d="M17 9h3v9a2 2 0 0 1-4 0M8 9h5M8 13h5M8 16h3" />
+    </>
+  ),
+  repeat: <path d="M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4" />,
+  tag: (
+    <>
+      <path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z" />
+      <circle cx="8" cy="8" r="1.5" />
+    </>
+  ),
+  az: <path d="M3 17l3.5-10L10 17M4.2 13.5h4.6M14 7h6l-6 10h6" />,
+};
+
 export const LIST_ICONS = Object.keys(PATHS);
 export const DEFAULT_LIST_ICON = "list";
 
@@ -65,7 +115,7 @@ export function ListIcon({ icon, size = 22 }: { icon: string; size?: number }) {
       strokeLinejoin="round"
       aria-hidden
     >
-      {PATHS[icon] ?? PATHS[DEFAULT_LIST_ICON]}
+      {PATHS[icon] ?? MORE_PATHS[icon] ?? PATHS[DEFAULT_LIST_ICON]}
     </svg>
   );
 }

@@ -10,6 +10,7 @@ import type { BoughtItem } from "@/lib/lists";
 import { STORES, discountPercent, formatPrice, storeName, type OfferDto } from "@/lib/stores";
 import { StoreIcon } from "@/components/store-icon";
 import { Select } from "@/components/select";
+import { ListIcon } from "@/components/list-icons";
 import { DiscountStar } from "./discount-star";
 import { strings } from "@/lib/strings";
 import { addOfferToShoppingList, refreshAllOffers } from "./actions";
@@ -204,11 +205,11 @@ export function OfferBrowser({
             }}
             aria-labelledby="offers-day-label"
             options={[
-              { value: ALL, label: strings.stores.allDates, icon: "🗓️" },
+              { value: ALL, label: strings.stores.allDates, icon: <ListIcon icon={"calendar"} size={18} /> },
               ...days.map((entry) => ({
                 value: entry,
                 label: dayLabel(entry, today),
-                icon: entry === today ? "📍" : "📅",
+                icon: <ListIcon icon={entry === today ? "today" : "calendar"} size={18} />,
               })),
             ]}
             className={selectClass}
@@ -226,7 +227,7 @@ export function OfferBrowser({
             }}
             aria-labelledby="offers-catalog-label"
             options={[
-              { value: ALL, label: strings.stores.allCatalogs, icon: "📰" },
+              { value: ALL, label: strings.stores.allCatalogs, icon: <ListIcon icon={"newspaper"} size={18} /> },
               ...catalogs.map((entry) => ({
                 value: entry.key,
                 label: `${store ? "" : `${storeName(entry.storeId)} · `}${entry.label}`,
@@ -259,9 +260,9 @@ export function OfferBrowser({
           }}
           aria-label={strings.stores.sortLabel}
           options={[
-            { value: "often", label: strings.stores.sortOften, icon: "🔁" },
-            { value: "discount", label: strings.stores.sortDiscount, icon: "🏷️" },
-            { value: "alpha", label: strings.stores.sortAlpha, icon: "🔤" },
+            { value: "often", label: strings.stores.sortOften, icon: <ListIcon icon={"repeat"} size={18} /> },
+            { value: "discount", label: strings.stores.sortDiscount, icon: <ListIcon icon={"tag"} size={18} /> },
+            { value: "alpha", label: strings.stores.sortAlpha, icon: <ListIcon icon={"az"} size={18} /> },
           ]}
           className={selectClass.replace("w-full", "w-auto shrink-0")}
         />

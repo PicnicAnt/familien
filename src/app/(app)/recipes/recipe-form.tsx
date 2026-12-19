@@ -7,7 +7,8 @@ import { strings } from "@/lib/strings";
 import { reviseRecipeByVoice, saveRecipe } from "./actions";
 import { VoiceButton } from "./voice-button";
 import { Select } from "@/components/select";
-import { COOKING_TIME_EMOJI } from "@/lib/meal-types";
+import { COOKING_TIME_ICON } from "@/lib/meal-types";
+import { ListIcon } from "@/components/list-icons";
 
 const t = strings.recipes.form;
 const TIMES = ["quick", "normal", "long"] as const;
@@ -187,7 +188,7 @@ export function RecipeForm({ id, initial }: { id: string | null; initial: Recipe
             options={TIMES.map((time) => ({
               value: time,
               label: strings.meals.cookingTimes[time],
-              icon: COOKING_TIME_EMOJI[time],
+              icon: <ListIcon icon={COOKING_TIME_ICON[time]} size={18} />,
             }))}
             className={`${input} w-auto`}
           />

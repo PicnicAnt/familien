@@ -2,8 +2,8 @@
 
 export const COOKING_TIMES = ["quick", "normal", "long", "none"] as const;
 export type CookingTime = (typeof COOKING_TIMES)[number];
-/** Shown with each cooking time in its dropdown. */
-export const COOKING_TIME_EMOJI: Record<CookingTime, string> = { quick: "⚡", normal: "🍳", long: "🍲", none: "🥡" };
+/** The icon (from list-icons) shown with each cooking time in its dropdown. */
+export const COOKING_TIME_ICON: Record<CookingTime, string> = { quick: "bolt", normal: "pan", long: "pot", none: "takeaway" };
 
 /** How many minutes each cooking time allows (none = no cooking that day). */
 export const COOKING_MINUTES: Record<CookingTime, number | null> = {

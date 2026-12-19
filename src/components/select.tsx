@@ -182,7 +182,7 @@ export function Select<T extends string>({
         } ${className}`}
       >
         {chosen?.icon && (
-          <span aria-hidden className="flex shrink-0 items-center leading-none">
+          <span aria-hidden className="flex shrink-0 items-center leading-none text-lilac">
             {chosen.icon}
           </span>
         )}
@@ -231,7 +231,7 @@ export function Select<T extends string>({
                   }`}
                 >
                   {options.some((entry) => entry.icon) && (
-                    <span aria-hidden className="flex w-6 shrink-0 items-center justify-center text-lg leading-none">
+                    <span aria-hidden className="flex w-6 shrink-0 items-center justify-center leading-none text-lilac">
                       {option.icon}
                     </span>
                   )}
