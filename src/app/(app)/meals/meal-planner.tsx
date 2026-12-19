@@ -586,6 +586,16 @@ function DayCard({
                 />
                 )}
               </div>
+              {/* Nothing written: choose a saved recipe for the day, beside the field. */}
+              {!dish && (
+                <Link
+                  href={`/recipes?til=${day.date}`}
+                  className="mt-1 flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-stone-700 ring-1 ring-stone-300 hover:bg-stone-100"
+                >
+                  <BookIcon />
+                  {strings.meals.chooseRecipe}
+                </Link>
+              )}
             </div>
             {day.description && (
               <p className="mx-3 -mt-0.5 border-l-2 border-lilac/40 pt-0.5 pb-3 pl-3.5 text-[0.9rem] leading-relaxed text-stone-500 italic">
@@ -683,19 +693,9 @@ function DayCard({
                 </button>
               </div>
             )}
-            {/* Nothing yet: choose a saved recipe for the day. */}
-            {!dish && (
-              <Link
-                href={`/recipes?til=${day.date}`}
-                className="flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-stone-700 ring-1 ring-stone-300 hover:bg-stone-100"
-              >
-                <BookIcon />
-                {strings.meals.chooseRecipe}
-              </Link>
-            )}
             {/* Nothing yet: the time to cook in, and Foreslå ret, which goes by it. */}
             {!dish && (
-              <div className="ml-auto flex items-stretch rounded-lg ring-1 ring-stone-300">
+              <div className="flex items-stretch rounded-lg ring-1 ring-stone-300">
                 {timeSelect}
                 <span aria-hidden className="w-px bg-stone-300" />
                 <button
