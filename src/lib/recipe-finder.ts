@@ -147,7 +147,10 @@ export async function findRecipeOptions(day: MealDayDto, exclude: string[] = [],
 /** The chosen web recipe, read from its page and written for the family. */
 export async function adaptWebRecipe(day: MealDayDto, url: string, offers: OfferDto[]): Promise<RecipeResult | null> {
   const source = await readRecipePage(url);
-  return source ? adapt(day, source, offers) : null;
+  const result = source ? await adapt(day, source, offers) : null;
+  // Named as it was shown in the choice, the page's own title.
+  const title = source?.title.trim().slice(0, 200);
+  return result?.recipe && title ? { ...result, recipe: { ...result.recipe, title } } : result;
 }
 
 function timeFor(day: MealDayDto) {

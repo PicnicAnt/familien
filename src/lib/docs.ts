@@ -55,7 +55,7 @@ export const AI_FLOWS: AiFlowDoc[] = [
       "Er der ingen gemt opskrift (eller du bad om en anden), søger Haiku på nettet efter opskriftssider. Kun adresser fra søgeresultaterne bruges. Haiku får varerne på Inventar med, og af lige gode opskrifter vælges den, der bruger flest af dem.",
       "Serveren henter siden og læser opskriften selv fra sidens strukturerede data (JSON-LD eller microdata): titel, ingredienser, trin og antal personer. Det kræver ingen AI.",
       "Til sidst tilpasser Haiku opskriften: ingredienser knyttes til ugens tilbud, og retten får en kort beskrivelse, hvis den ikke har en.",
-      "Globussen på Opskrifter søger på nettet efter det, der står i søgefeltet (eller dagens ret), og beder om op til 10 sider fra forskellige steder. Serveren læser dem på én gang, og de første 5 med en læsbar opskrift vises, den bedste først, med side, antal personer og ingredienser. Intet gemmes, før du vælger en; først da tilpasser Haiku den, og dagen får retten fra søgefeltet.",
+      "Globussen på Opskrifter søger på nettet efter det, der står i søgefeltet (eller dagens ret), og beder om op til 10 sider fra forskellige steder. Serveren læser dem på én gang, og de første 5 med en læsbar opskrift vises, den bedste først, med side, antal personer og ingredienser. Intet gemmes, før du vælger en; først da tilpasser Haiku den, og dagen får opskriftens navn og beskrivelse.",
     ],
     saved: "Opskriften (link, trin, ingredienser) gemmes altid under Opskrifter, og dagen linker til den.",
     code: "src/lib/recipe-finder.ts, src/lib/recipes.ts (matchSavedRecipe)",

@@ -300,7 +300,7 @@ const webRecipeUrl = z.url({ protocol: /^https?$/ }).refine((value) => {
 
 /**
  * One of the web recipes chosen: read, written for the family (with this week's offers) and saved
- * to the day, with the dish it was searched for.
+ * to the day, named as the recipe chosen (not as what was searched for).
  */
 export async function chooseWebRecipe(date: string, dish: string, url: string, token?: string): Promise<SuggestResult> {
   try {
@@ -317,9 +317,10 @@ export async function chooseWebRecipe(date: string, dish: string, url: string, t
       days: [
         await writeDay({
           ...current,
-          dish: day.dish,
+          dish: found.recipe?.title || day.dish,
           recipe: found.recipe ?? current.recipe,
-          description: day.description || found.description,
+          // Its own description: the old one was for another dish.
+          description: found.description || day.description,
           // A new recipe: its ingredients replace the old recipe's (what is on the list is kept).
           ingredients: found.ingredients ? mergeIngredients(current.ingredients, found.ingredients) : current.ingredients,
         }),
