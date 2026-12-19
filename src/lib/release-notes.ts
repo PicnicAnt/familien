@@ -13,8 +13,11 @@ export type ReleaseNote = {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-19",
-    summary: "5 forslag til en ret",
+    summary: "5 forslag til en ret, 5 opskrifter fra nettet, glattere foldning",
     items: [
+      "Opskrifter: når du vælger opskrift til en dag, har søgefeltet en globus til højre, “Find opskrift på nettet”. Den søger på nettet efter det, der står i feltet, og viser 5 opskrifter, den bedste først, med side, antal personer og ingredienser. Vælg en, så kommer den på dagen.",
+      "Foldning (madplan, personer, dokumentation m.m.) er glattere på mobilen: indholdet toner frem i stedet for at vokse i højden, og det lukker med det samme. Figurerne i græsset bruger også mindre kraft.",
+      "Madplan: bogikonet ved en ret med opskrift står nu på linje med navnet, og hover-farven på de 5 forslag går ikke længere ud over hjørnerne.",
       "Madplan: knapperne under retten skifter med det samme, når du skriver eller sletter en ret, ikke først når feltet mister fokus. “Find opskrift” gemmer det skrevne først. “Vælg opskrift” og “Eksisterende” er erstattet af en søgeknap inde i rettens felt (og Enter i feltet), der åbner jeres gemte opskrifter med det skrevne som søgning. “Foreslå ret | tid” står til venstre på linjen under, og feltet hopper ikke længere, mens du skriver.",
       "Madplan: ved en ret uden opskrift står Claudes “Find opskrift” nu først, og “Eksisterende” (vælg en af jeres gemte opskrifter) ved siden af. Før hed de “Automatisk” og “Find opskrift”.",
       "Madplan: “Foreslå ret” står på linjen under retten, sammen med tiden, i én knap-gruppe.",

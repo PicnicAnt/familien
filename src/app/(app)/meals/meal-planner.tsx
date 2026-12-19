@@ -610,7 +610,7 @@ function DayCard({
                   {strings.meals.closeOptions}
                 </button>
               </div>
-              <ol className="divide-y divide-stone-200 rounded-xl ring-1 ring-stone-300">
+              <ol className="divide-y divide-stone-200 overflow-hidden rounded-xl ring-1 ring-stone-300">
                 {options.map((option, index) => (
                   <li key={option.dish}>
                     <button
@@ -769,7 +769,7 @@ function DayCard({
  */
 function RecipeLink({ recipe, dish }: { recipe: MealRecipe; dish: string }) {
   const icon = (
-    <svg aria-hidden viewBox="0 0 20 20" className="mt-1 size-5 shrink-0 fill-none stroke-current stroke-[1.6] opacity-80">
+    <svg aria-hidden viewBox="0 0 20 20" className="mt-0.5 size-5 shrink-0 fill-none stroke-current stroke-[1.6] opacity-80">
       <path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H16v12H5.5A1.5 1.5 0 0 0 4 16.5v-12ZM4 16.5A1.5 1.5 0 0 0 5.5 18H16" />
     </svg>
   );
@@ -791,7 +791,6 @@ function RecipeLink({ recipe, dish }: { recipe: MealRecipe; dish: string }) {
   );
 }
 
-/** `ai`: in the rainbow, on a button that asks Claude. */
 /** A magnifying glass: search the saved recipes. */
 function SearchIcon() {
   return (
@@ -802,6 +801,7 @@ function SearchIcon() {
   );
 }
 
+/** `ai`: in the rainbow, on a button that asks Claude. */
 function BookIcon({ ai = false }: { ai?: boolean }) {
   return (
     <svg

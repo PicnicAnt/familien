@@ -8,7 +8,7 @@ import { todayIso } from "@/lib/dates";
 import { db, schema } from "@/lib/db";
 import { getMainShoppingListId, insertItems } from "@/lib/list-mutations";
 import { OPTION_COUNT, suggestDinnerOptions, type Person } from "@/lib/meal-planner";
-import { findRecipe } from "@/lib/recipe-finder";
+import { findRecipe, adaptWebRecipe, findRecipeOptions, type WebRecipeOption } from "@/lib/recipe-finder";
 import { getItemInfo } from "@/lib/categorize";
 import { categoryKey } from "@/lib/grocery-sections";
 import { COOKING_TIMES, PLAN_DAYS, isOwnRecipe, type MealDayDto, type MealIngredient } from "@/lib/meal-types";
@@ -258,6 +258,75 @@ export async function findMealRecipe(date: string, another = false, token?: stri
     };
   } catch (error) {
     console.error("Finding a recipe failed:", error);
+    return { ok: false };
+  }
+}
+
+export type WebOptionsResult = { ok: true; options: WebRecipeOption[] } | { ok: false };
+
+/**
+ * "Find opskrift på nettet": up to 5 recipes from the web to choose from, for what is written in
+ * the search field (or the day's dish). Nothing is saved until one is chosen. The day's own
+ * recipe page is left out.
+ */
+export async function findWebRecipeOptions(date: string, dish: string, token?: string): Promise<WebOptionsResult> {
+  try {
+    await requireUser();
+    const workToken = aiToken.parse(token);
+    const day = forDish(await readDay(isoDate.parse(date)), dish);
+    if (!day.dish.trim()) return { ok: true, options: [] };
+    const source = day.recipe && isOwnRecipe(day.recipe.url) ? (await getRecipe(day.recipe.url.split("/").pop() ?? ""))?.recipe?.url : day.recipe?.url;
+    const exclude = source && !isOwnRecipe(source) ? [source] : [];
+    const options = await findRecipeOptions(day, exclude, (await getInventory()).items);
+    if (await wasCancelled(workToken)) return { ok: true, options: [] };
+    return { ok: true, options };
+  } catch (error) {
+    console.error("Finding web recipes failed:", error);
+    return { ok: false };
+  }
+}
+
+/** The day as it would be with this dish: another dish than the day's has none of its description. */
+function forDish(day: MealDayDto, dish: string): MealDayDto {
+  const text = z.string().trim().max(200).parse(dish);
+  return !text || text === day.dish ? day : { ...day, dish: text, description: "" };
+}
+
+/** A public web page: the server reads it, so never a local or private address. */
+const webRecipeUrl = z.url({ protocol: /^https?$/ }).refine((value) => {
+  const host = new URL(value).hostname;
+  return host.includes(".") && !/^[\d.]+$/.test(host) && !host.includes(":") && !/(^|\.)(localhost|local|internal)$/.test(host);
+});
+
+/**
+ * One of the web recipes chosen: read, written for the family (with this week's offers) and saved
+ * to the day, with the dish it was searched for.
+ */
+export async function chooseWebRecipe(date: string, dish: string, url: string, token?: string): Promise<SuggestResult> {
+  try {
+    await requireUser();
+    const workToken = aiToken.parse(token);
+    const saved = await readDay(isoDate.parse(date));
+    const day = forDish(saved, dish);
+    await refreshOffers();
+    const found = await adaptWebRecipe(day, webRecipeUrl.parse(url), await getDinnerOffers(await getOffers()));
+    const current = await readDay(day.date);
+    if (!found || current.dish !== saved.dish || (await wasCancelled(workToken))) return { ok: false };
+    return {
+      ok: true,
+      days: [
+        await writeDay({
+          ...current,
+          dish: day.dish,
+          recipe: found.recipe ?? current.recipe,
+          description: day.description || found.description,
+          // A new recipe: its ingredients replace the old recipe's (what is on the list is kept).
+          ingredients: found.ingredients ? mergeIngredients(current.ingredients, found.ingredients) : current.ingredients,
+        }),
+      ],
+    };
+  } catch (error) {
+    console.error("Choosing a web recipe failed:", error);
     return { ok: false };
   }
 }

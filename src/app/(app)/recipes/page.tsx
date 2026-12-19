@@ -6,7 +6,6 @@ import { getRecipes } from "@/lib/recipes";
 import { requireUser } from "@/lib/session";
 import { strings } from "@/lib/strings";
 import RecipesLoading from "./loading";
-import { FindOnWeb } from "./pick-recipe";
 import { RecipeList } from "./recipe-list";
 import { getMealDay } from "@/lib/meals";
 
@@ -56,12 +55,10 @@ async function RecipesContent({ searchParams }: Pick<PageProps<"/recipes">, "sea
       {pickFor && (
         <div className="space-y-3 rounded-2xl bg-white p-4 text-sm text-stone-800 shadow-sm ring-1 ring-lilac/50">
           <p className="first-letter:uppercase">{t.pickFor(formatWeekday(pickFor))}</p>
-          {/* A dish on the day: or search the web for a recipe for it. */}
-          {day?.dish && <FindOnWeb date={pickFor} dish={day.dish} another={!!day.recipe} />}
         </div>
       )}
 
-      <RecipeList recipes={recipes} pickFor={pickFor} query={search} inventory={inventory.items} />
+      <RecipeList recipes={recipes} pickFor={pickFor} query={search} inventory={inventory.items} dayDish={day?.dish ?? ""} />
     </div>
   );
 }

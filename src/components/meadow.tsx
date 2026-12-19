@@ -522,8 +522,11 @@ export function Family({ members }: { members: MeadowMember[] }) {
             body.style.transformOrigin = "center";
             if (Math.abs(walker.vx) > 30) walker.direction = walker.vx > 0 ? 1 : -1;
           }
-          body.dataset.activity = walker.mode === "walk" ? walker.activity : "idle";
-          body.dataset.direction = walker.direction === 1 ? "right" : "left";
+          // Written only when changed: each write makes the browser work out the styles again.
+          const activity = walker.mode === "walk" ? walker.activity : "idle";
+          const direction = walker.direction === 1 ? "right" : "left";
+          if (body.dataset.activity !== activity) body.dataset.activity = activity;
+          if (body.dataset.direction !== direction) body.dataset.direction = direction;
         });
         // Otherwise a round ends when everyone (and the log) has been still for a while.
         if (points > 0) {

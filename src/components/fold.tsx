@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 
 const ACCORDION_EVENT = "fold-accordion";
 
@@ -23,12 +23,9 @@ export function useAccordion(group: string, id: string, open: boolean, close: ()
   }, [open, group, id]);
 }
 
-/** How long folding takes (ms), as in the .fold animations in globals.css. */
-const DURATION = 90;
-
 /**
- * Content that folds open and shut quickly. It is only rendered while open, and for the
- * moment it takes to fold shut. (A <details> folds by itself, see globals.css.)
+ * Content that folds open: rendered only while open, fading in (the .fold animation in
+ * globals.css, as for a <details>). It folds shut at once.
  */
 export function Fold({
   open,
@@ -41,20 +38,9 @@ export function Fold({
   id?: string;
   children: ReactNode;
 }) {
-  const [shown, setShown] = useState(open);
-  // Opening shows it at once (set while rendering, so there is no empty frame first).
-  if (open && !shown) setShown(true);
-
-  useEffect(() => {
-    if (open || !shown) return;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const timer = setTimeout(() => setShown(false), reduced ? 0 : DURATION);
-    return () => clearTimeout(timer);
-  }, [open, shown]);
-
-  if (!shown) return null;
+  if (!open) return null;
   return (
-    <div id={id} data-open={open} className={`fold ${className}`}>
+    <div id={id} className={`fold ${className}`}>
       {children}
     </div>
   );

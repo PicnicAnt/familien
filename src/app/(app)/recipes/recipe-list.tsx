@@ -6,6 +6,7 @@ import { haveIngredient, inventoryWords } from "@/lib/inventory-match";
 import type { SavedRecipeDto } from "@/lib/recipes";
 import { strings } from "@/lib/strings";
 import { PickRecipe } from "./pick-recipe";
+import { useWebRecipes } from "./web-recipes";
 
 const t = strings.recipes;
 
@@ -38,14 +39,18 @@ export function RecipeList({
   pickFor,
   query: initialQuery,
   inventory,
+  dayDish,
 }: {
   recipes: SavedRecipeDto[];
   pickFor: string | null;
   query: string;
   /** What the family has at home: among equal fits, recipes that use more of it come first. */
   inventory: string[];
+  /** The dish on the day being picked for: what the web is searched for when the field is empty. */
+  dayDish: string;
 }) {
   const [query, setQuery] = useState(initialQuery);
+  const web = useWebRecipes(pickFor ?? "");
   // How many of each recipe's ingredients are at home.
   const have = useMemo(() => {
     const home = inventoryWords(inventory);
@@ -68,7 +73,7 @@ export function RecipeList({
       .map((entry) => entry.recipe);
   }, [recipes, query, have]);
 
-  if (recipes.length === 0) {
+  if (recipes.length === 0 && !pickFor) {
     return <p className="rounded-2xl bg-white p-5 text-stone-600 shadow-sm ring-1 ring-stone-200">{t.empty}</p>;
   }
 
@@ -90,11 +95,16 @@ export function RecipeList({
           placeholder={t.searchPlaceholder}
           aria-label={t.search}
           enterKeyHint="search"
-          className="min-h-11 w-full rounded-xl bg-white py-2 pr-3 pl-10 text-stone-900 shadow-sm ring-1 ring-stone-200 outline-none placeholder:text-stone-400 focus:ring-2 focus:ring-lilac"
+          className={`min-h-11 w-full rounded-xl bg-white py-2 pl-10 text-stone-900 shadow-sm ring-1 ring-stone-200 outline-none placeholder:text-stone-400 focus:ring-2 focus:ring-lilac ${pickFor ? "pr-12" : "pr-3"}`}
         />
+        {/* Picking for a day: the web is searched for what is written (or the day's dish). */}
+        {pickFor && <div className="absolute top-1/2 right-1 -translate-y-1/2">{web.button(query.trim() || dayDish)}</div>}
       </div>
+      {web.choices}
 
-      {shown.length === 0 ? (
+      {recipes.length === 0 ? (
+        <p className="rounded-2xl bg-white p-5 text-stone-600 shadow-sm ring-1 ring-stone-200">{t.empty}</p>
+      ) : shown.length === 0 ? (
         <p className="px-1 text-sm text-stone-500">{t.noMatch(query.trim())}</p>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">

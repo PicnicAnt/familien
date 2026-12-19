@@ -48,8 +48,6 @@
 }
 
 :root {
-  /* Lets heights animate to and from "auto" (folding, below). */
-  interpolate-size: allow-keywords;
   color-scheme: dark;
 }
 
@@ -203,33 +201,18 @@ select {
   }
 }
 
-/* Folding open and shut, quickly: every <details>, and <Fold> (src/components/fold.tsx). */
+/*
+ * Folding open, quickly: every <details>, and <Fold> (src/components/fold.tsx). The content
+ * fades and slides in; its height is not animated, since that lays the whole page out again
+ * every frame, which stutters on phones. Only opacity and transform, which the GPU does alone.
+ * Folding shut is at once.
+ */
 @media (prefers-reduced-motion: no-preference) {
-  details::details-content {
-    transition:
-      block-size 90ms ease-out,
-      opacity 90ms ease-out,
-      content-visibility 90ms allow-discrete;
-  }
-  details:not([open])::details-content {
-    block-size: 0;
-    opacity: 0;
-    overflow: hidden;
-  }
-  /* Clipped while it opens, but not after, so a dropdown inside can reach past it. */
   details[open]::details-content,
-  .fold[data-open="true"] {
-    animation: fold-open 90ms ease-out;
-  }
-  .fold[data-open="false"] {
-    animation: fold-shut 90ms ease-in forwards;
+  .fold {
+    animation: fold-open 120ms ease-out;
   }
 }
 @keyframes fold-open {
-  from { block-size: 0; opacity: 0; overflow: hidden; }
-  to { block-size: auto; overflow: hidden; }
-}
-@keyframes fold-shut {
-  from { block-size: auto; overflow: hidden; }
-  to { block-size: 0; opacity: 0; overflow: hidden; }
+  from { opacity: 0; transform: translateY(-6px); }
 }

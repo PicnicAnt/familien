@@ -18,6 +18,10 @@ const MODEL = "claude-haiku-5-5";
 const MAX_CONTINUATIONS = 2;
 /** Search results tried, best first, until one has a readable recipe. */
 const MAX_CANDIDATES = 4;
+/** Recipes offered to choose from ("Find opskrift på nettet"). */
+export const WEB_OPTION_COUNT = 5;
+/** Pages asked for when offering a choice: some have no readable recipe. */
+const OPTION_CANDIDATES = 10;
 
 const SearchSchema = z.object({
   /** Recipe pages from the search results, best first, copied exactly. Empty if none fit. */
@@ -34,9 +38,9 @@ const RecipeSchema = z.object({
 
 export const SEARCH_PROMPT = `Du finder opskrifter på nettet til en ret, som en dansk familie skal have til aftensmad.
 
-Søg med web_search (højst to søgninger). Foretræk danske opskriftssider (fx valdemarsro.dk, arla.dk, madensverden.dk, dk-kogebogen.dk, alt.dk, nemlig.com) og opskrifter på dansk. Vælg opskrifter, der passer til retten og beskrivelsen (samme hovedingredienser og eventuelle variationer) og kan nås på den tid, der er til rådighed. Kun sider med selve opskriften, ikke samlesider, søgesider eller videoer.
+Søg med web_search (højst to søgninger, medmindre andet er sagt). Foretræk danske opskriftssider (fx valdemarsro.dk, arla.dk, madensverden.dk, dk-kogebogen.dk, alt.dk, nemlig.com) og opskrifter på dansk. Vælg opskrifter, der passer til retten og beskrivelsen (samme hovedingredienser og eventuelle variationer) og kan nås på den tid, der er til rådighed. Kun sider med selve opskriften, ikke samlesider, søgesider eller videoer.
 
-Svar med urls: op til ${MAX_CANDIDATES} adresser fra søgeresultaterne, den bedste først, kopieret nøjagtigt. Find aldrig selv på en adresse. Tom liste, hvis ingen passer.`;
+Svar med urls: op til ${OPTION_CANDIDATES} adresser fra søgeresultaterne, den bedste først, gerne fra forskellige sider, kopieret nøjagtigt. Find aldrig selv på en adresse. Tom liste, hvis ingen passer.`;
 
 export const ADAPT_PROMPT = `Du får en opskrift og skriver den til en dansk families madplan.
 
@@ -99,7 +103,7 @@ export async function findRecipe(
     return adapt(day, source, offers);
   }
 
-  const candidates = await searchRecipes(day, exclude, inventory);
+  const candidates = (await searchRecipes(day, exclude, inventory)).slice(0, MAX_CANDIDATES);
   for (const url of candidates) {
     const source = await readRecipePage(url);
     if (source) return adapt(day, source, offers);
@@ -110,14 +114,59 @@ export async function findRecipe(
   return { recipe: { url: candidates[0], title: day.dish, steps: [], servings: null }, ingredients: null, description: "" };
 }
 
+/** A web recipe to choose from: read from its page, not yet written for the family. */
+export type WebRecipeOption = {
+  url: string;
+  title: string;
+  /** The site's name, e.g. "valdemarsro.dk". */
+  site: string;
+  servings: string | null;
+  ingredientCount: number;
+};
+
+/**
+ * Up to ${WEB_OPTION_COUNT} recipes from the web for the day's dish, best first, each one a page
+ * with a readable recipe. One search; the pages are read by the server, in parallel.
+ */
+export async function findRecipeOptions(day: MealDayDto, exclude: string[] = [], inventory: string[] = []): Promise<WebRecipeOption[]> {
+  const candidates = await searchRecipes(day, exclude, inventory, true);
+  const sources = await Promise.all(candidates.map((url) => readRecipePage(url)));
+  console.info(`Recipe options for "${day.dish}": ${candidates.length} pages, ${sources.filter(Boolean).length} readable`);
+  return sources
+    .filter((source): source is Source & { url: string } => !!source?.url)
+    .slice(0, WEB_OPTION_COUNT)
+    .map((source) => ({
+      url: source.url,
+      title: source.title.slice(0, 200),
+      site: new URL(source.url).hostname.replace(/^www\./, ""),
+      servings: source.servings,
+      ingredientCount: source.ingredients.length,
+    }));
+}
+
+/** The chosen web recipe, read from its page and written for the family. */
+export async function adaptWebRecipe(day: MealDayDto, url: string, offers: OfferDto[]): Promise<RecipeResult | null> {
+  const source = await readRecipePage(url);
+  return source ? adapt(day, source, offers) : null;
+}
+
 function timeFor(day: MealDayDto) {
   return day.cookingTime === "long" ? "god tid" : `højst ${COOKING_MINUTES[day.cookingTime] ?? 45} minutter`;
 }
 
 /** Recipe pages from a web search, best first, each one from the search results. */
-async function searchRecipes(day: MealDayDto, exclude: string[], inventory: string[]): Promise<string[]> {
+async function searchRecipes(
+  day: MealDayDto,
+  exclude: string[],
+  inventory: string[],
+  /** Offering a choice: as many different recipes as can be found, from different sites. */
+  many = false,
+): Promise<string[]> {
   const request = [
     `Ret: ${day.dish}`,
+    many
+      ? `Familien vil vælge selv: find helst ${OPTION_CANDIDATES} forskellige opskrifter, fra forskellige sider. Søg gerne igen for at finde flere.`
+      : null,
     day.description ? `Beskrivelse: ${day.description}` : null,
     `Tid: ${timeFor(day)}`,
     exclude.length > 0
@@ -142,7 +191,7 @@ async function searchRecipes(day: MealDayDto, exclude: string[], inventory: stri
       // The version without dynamic filtering: newer ones run searches through code
       // execution, which takes many more turns and tokens.
       tools: [
-        { type: "web_search_20250305", name: "web_search", max_uses: 2, user_location: { type: "approximate", country: "DK" } },
+        { type: "web_search_20250305", name: "web_search", max_uses: many ? 3 : 2, user_location: { type: "approximate", country: "DK" } },
       ],
       system: SEARCH_PROMPT,
       messages,
@@ -159,7 +208,7 @@ async function searchRecipes(day: MealDayDto, exclude: string[], inventory: stri
       .filter(({ key }) => key && searched.has(key) && !excluded.has(key))
       .map(({ url }) => url);
     if (urls.length === 0) console.warn("Recipe search: none chosen", { dish: day.dish, searched: [...searched] });
-    return [...new Set(urls)].slice(0, MAX_CANDIDATES);
+    return [...new Set(urls)].slice(0, OPTION_CANDIDATES);
   }
   return [];
 }
