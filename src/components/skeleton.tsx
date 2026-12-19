@@ -1,4 +1,4 @@
-import { PageTitle, type PageIconName } from "@/components/page-icons";
+import { PageIcon, PageTitle, type PageIconName } from "@/components/page-icons";
 import type { ReactNode } from "react";
 import { strings } from "@/lib/strings";
 
@@ -11,11 +11,18 @@ export function Bone({ className = "" }: { className?: string }) {
 }
 
 /** A card frame like Card, with a title (text or a bone) and body lines. */
-export function CardSkeleton({ title, lines = 3 }: { title?: string; lines?: number }) {
+export function CardSkeleton({ title, icon, lines = 3 }: { title?: string; icon?: PageIconName; lines?: number }) {
   return (
     <section className="rounded-3xl bg-night/60 p-5 ring-1 ring-[rgba(255,255,255,0.1)] backdrop-blur-md">
       <div className="mb-3 flex h-7 items-center">
-        {title ? <h2 className="text-lg font-bold">{title}</h2> : <Bone className="h-5 w-32" />}
+        {title ? (
+          <h2 className="flex items-center gap-2 text-lg font-bold">
+            {icon && <PageIcon page={icon} size={20} className="shrink-0 text-lilac" />}
+            {title}
+          </h2>
+        ) : (
+          <Bone className="h-5 w-32" />
+        )}
       </div>
       <div className="space-y-2.5">
         {Array.from({ length: lines }, (_, index) => (

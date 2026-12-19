@@ -52,6 +52,7 @@ async function OverviewContent() {
 
       <Card
         title={strings.overview.upcomingEvents}
+        icon="calendar"
         action={
           <Link href="/calendar" className="text-sm font-medium text-lilac hover:underline">
             {strings.overview.seeAll}
@@ -68,6 +69,7 @@ async function OverviewContent() {
 
       <Card
         title={strings.overview.meals}
+        icon="meals"
         action={
           <Link href="/meals" className="text-sm font-medium text-lilac hover:underline">
             {strings.overview.seeMealPlan}

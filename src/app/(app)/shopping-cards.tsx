@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Card } from "@/components/card";
+import { ListIcon } from "@/components/list-icons";
 import { useLiveLists, type ShoppingPreview } from "@/components/live-lists";
 import { strings } from "@/lib/strings";
 
@@ -10,7 +11,7 @@ export function ShoppingCards({ initial }: { initial: ShoppingPreview[] }) {
   const shoppingLists = useLiveLists("shopping", initial);
   if (shoppingLists.length === 0) {
     return (
-      <Card title={strings.overview.shopping}>
+      <Card title={strings.overview.shopping} icon={<ListIcon icon="basket" size={20} />}>
         <p className="text-sm text-stone-500">{strings.overview.noShoppingList}</p>
       </Card>
     );
@@ -19,6 +20,7 @@ export function ShoppingCards({ initial }: { initial: ShoppingPreview[] }) {
     <Card
       key={list.id}
       title={list.name}
+      icon={<ListIcon icon={list.icon} size={20} />}
       action={
         <Link href={`/lists/${list.id}`} className="text-sm font-medium text-lilac hover:underline">
           {strings.overview.openItems(list.openCount)}

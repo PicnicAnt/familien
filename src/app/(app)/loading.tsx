@@ -9,7 +9,7 @@ export default function OverviewLoading() {
         <Bone className="h-9 w-56" />
         <Bone className="h-7 w-28 rounded-full" />
       </div>
-      <CardSkeleton title={strings.overview.upcomingEvents} lines={4} />
+      <CardSkeleton title={strings.overview.upcomingEvents} icon="calendar" lines={4} />
       <CardSkeleton lines={2} />
     </div>
   );
