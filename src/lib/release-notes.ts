@@ -15,6 +15,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     date: "2026-12-19",
     summary: "5 forslag til en ret, 5 opskrifter fra nettet, glattere foldning, bedre træstammespil, ændringer vises med det samme, pæne dropdowns med ikoner",
     items: [
+      "Madplanen: knapperne \"Vælg ny opskrift | Automatisk\" under en valgt opskrift er fjernet.",
       "Lister: hver liste viser sit eget ikon (det, der er valgt under Rediger) i stedet for typen som tekst.",
       "Alle dropdowns er nu appens egne i stedet for telefonens: tid på madplanen og i opskrifter (⚡ 🍳 🍲 🥡), listetype (🛒 ✅ 🎁 📦) og dato, tilbudsavis (med butikkens logo og datoer) og sortering under Tilbud. De åbner opad, når der ikke er plads nedenunder, og kan bruges med tastaturet.",
       "Madplanen: beskrivelsen og Ingredienser flugter med rettens navn, og den lodrette streg står midt under opskriftsikonet.",
