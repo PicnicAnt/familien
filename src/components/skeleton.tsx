@@ -1,3 +1,4 @@
+import { PageTitle, type PageIconName } from "@/components/page-icons";
 import type { ReactNode } from "react";
 import { strings } from "@/lib/strings";
 
@@ -28,11 +29,14 @@ export function CardSkeleton({ title, lines = 3 }: { title?: string; lines?: num
 /** The page title as on the real page, plus whatever skeleton follows. */
 export function PageSkeleton({
   title,
+  icon,
   intro,
   gap = "space-y-4",
   children,
 }: {
   title?: string;
+  /** The page's heading icon, as on the page itself. */
+  icon?: PageIconName | ReactNode;
   intro?: string;
   gap?: string;
   children: ReactNode;
@@ -41,7 +45,7 @@ export function PageSkeleton({
     <div className={gap} role="status" aria-label={strings.loading}>
       <div>
         {title ? (
-          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+          icon ? <PageTitle icon={icon}>{title}</PageTitle> : <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         ) : (
           <Bone className="h-8 w-44" />
         )}

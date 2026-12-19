@@ -2,46 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { ListIcon } from "@/components/list-icons";
+import { PageIcon } from "@/components/page-icons";
 import { strings } from "@/lib/strings";
 
-const icon = (children: ReactNode) => (
-  <svg
-    width="22"
-    height="22"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden
-  >
-    {children}
-  </svg>
-);
-
 const ICONS = {
-  overview: icon(<path d="M3 11l9-8 9 8v10H3z" />),
-  calendar: icon(
-    <>
-      <rect x="3" y="5" width="18" height="16" rx="3" />
-      <path d="M3 10h18M8 3v4M16 3v4" />
-    </>,
-  ),
-  meals: icon(
-    <>
-      <path d="M4 13h16a8 8 0 0 1-16 0z" />
-      <path d="M12 3v5M8 5v3M16 5v3" />
-    </>,
-  ),
-  stores: icon(
-    <>
-      <path d="M20 12l-8 8-9-9V3h8z" />
-      <circle cx="7.5" cy="7.5" r="1.5" />
-    </>,
-  ),
+  overview: <PageIcon page="overview" />,
+  calendar: <PageIcon page="calendar" />,
+  meals: <PageIcon page="meals" />,
+  stores: <PageIcon page="stores" />,
 };
 
 export type MenuList = { id: string; name: string; icon: string };

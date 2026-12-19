@@ -3,7 +3,7 @@ import { strings } from "@/lib/strings";
 
 export default function StoresLoading() {
   return (
-    <PageSkeleton title={strings.stores.title} intro={strings.stores.intro}>
+    <PageSkeleton title={strings.stores.title} icon="stores" intro={strings.stores.intro}>
       <div className="flex flex-wrap gap-2">
         {Array.from({ length: 5 }, (_, index) => (
           <Bone key={index} className="h-10 w-24 rounded-full" />

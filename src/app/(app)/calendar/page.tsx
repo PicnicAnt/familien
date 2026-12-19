@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/page-icons";
 import { Card } from "@/components/card";
 import { Fresh } from "@/components/fresh";
 import { CalendarProblem, EventDays } from "@/components/event-days";
@@ -26,7 +27,7 @@ async function CalendarContent() {
   return (
     <div className="space-y-6">
       <Fresh />
-      <h1 className="text-2xl font-semibold tracking-tight">{strings.calendar.title}</h1>
+      <PageTitle icon="calendar">{strings.calendar.title}</PageTitle>
       <Card title={strings.overview.upcomingEvents}>
         {result.status !== "ok" ? (
           <CalendarProblem result={result} />

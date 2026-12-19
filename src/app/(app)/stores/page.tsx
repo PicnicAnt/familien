@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/page-icons";
 import { getCachedStorePage } from "@/lib/offers";
 import { getBoughtItems } from "@/lib/lists";
 import { Fresh } from "@/components/fresh";
@@ -26,7 +27,7 @@ async function StoresContent() {
       <Fresh />
       <RefreshOffers />
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{strings.stores.title}</h1>
+        <PageTitle icon="stores">{strings.stores.title}</PageTitle>
         <p className="text-sm text-stone-800">{strings.stores.intro}</p>
       </div>
       <OfferBrowser offers={offers} status={status} bought={bought} />

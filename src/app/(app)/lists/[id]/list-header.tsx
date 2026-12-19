@@ -5,6 +5,8 @@ import { MAX_LIST_NAME_LENGTH } from "@/lib/list-types";
 import { strings } from "@/lib/strings";
 import { deleteList, renameList } from "../actions";
 import { Fold } from "@/components/fold";
+import { ListIcon } from "@/components/list-icons";
+import { PageTitle } from "@/components/page-icons";
 
 /** Where ListView puts the list's microphone (beside Rediger) and what it heard (under the name). */
 export const voiceSlotId = (listId: string) => `list-voice-${listId}`;
@@ -18,10 +20,13 @@ export const voiceMessageSlotId = (listId: string) => `list-voice-message-${list
 export function ListHeader({
   listId,
   initialName,
+  icon,
   settings,
 }: {
   listId: string;
   initialName: string;
+  /** The list's own icon (chosen under Rediger), beside its name as in the menu. */
+  icon: string;
   settings: ReactNode;
 }) {
   const [name, setName] = useState(initialName);
@@ -50,7 +55,7 @@ export function ListHeader({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="min-w-0 text-2xl font-semibold tracking-tight break-words">{name}</h1>
+        <PageTitle icon={<ListIcon icon={icon} size={26} />}>{name}</PageTitle>
         <div className="sky-chip flex shrink-0 items-stretch rounded-lg">
         <button
           type="button"

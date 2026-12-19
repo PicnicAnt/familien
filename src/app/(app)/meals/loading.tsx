@@ -3,7 +3,7 @@ import { strings } from "@/lib/strings";
 
 export default function MealsLoading() {
   return (
-    <PageSkeleton title={strings.meals.title}>
+    <PageSkeleton title={strings.meals.title} icon="meals">
       <div className="flex items-center justify-between">
         <Bone className="h-12 w-40 rounded-xl" />
         <Bone className="h-9 w-28" />

@@ -1,8 +1,9 @@
+import { PageTitle, type PageIconName } from "@/components/page-icons";
 import Link from "next/link";
 import { strings } from "@/lib/strings";
 
 /** Title and intro of a page under Indstillinger, with the way back. */
-export function SubpageHeader({ title, intro }: { title: string; intro?: string }) {
+export function SubpageHeader({ title, intro, icon }: { title: string; intro?: string; icon: PageIconName }) {
   return (
     <div>
       <Link
@@ -14,7 +15,7 @@ export function SubpageHeader({ title, intro }: { title: string; intro?: string 
         </svg>
         {strings.settings.back}
       </Link>
-      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+      <PageTitle icon={icon}>{title}</PageTitle>
       {intro && <p className="mt-1 text-sm text-stone-800">{intro}</p>}
     </div>
   );

@@ -13,8 +13,9 @@ export type ReleaseNote = {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-20",
-    summary: "Enklere tilbudskort, Medlemmer",
+    summary: "Enklere tilbudskort, Medlemmer, ikoner ved overskrifterne",
     items: [
+      "Hver sides overskrift har nu et ikon – det samme som i menuen eller på knappen, der fører til siden (en liste viser sit eget ikon). Opskrifter har \"Til madplanen\" som et ikon.",
       "Siden med familiens personer hedder nu Medlemmer, og knappen dertil på Madplan har fået et ikon med to personer.",
       "Tilbud har ikke længere \"Ret tekst\", når et tilbud er lagt på listen – teksten kan rettes på selve listen.",
     ],

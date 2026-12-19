@@ -17,7 +17,7 @@ const small = new Intl.NumberFormat("da-DK", { style: "currency", currency: "USD
 export default function DocsPage() {
   return (
     <div className="space-y-3">
-      <SubpageHeader title={t.docsTitle} intro={t.docsIntro} />
+      <SubpageHeader title={t.docsTitle} intro={t.docsIntro} icon="docs" />
       <OpenFromHash />
 
       {/* One card, like Indstillinger: the AI features first, marked by the rainbow star. */}

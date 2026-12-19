@@ -3,7 +3,7 @@ import { strings } from "@/lib/strings";
 
 export default function RecipesLoading() {
   return (
-    <PageSkeleton title={strings.recipes.title}>
+    <PageSkeleton title={strings.recipes.title} icon="recipes">
       <CardSkeleton lines={2} />
       <CardSkeleton lines={2} />
       <CardSkeleton lines={2} />

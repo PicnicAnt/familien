@@ -31,6 +31,7 @@ async function ListContent({ params }: Pick<PageProps<"/lists/[id]">, "params">)
         key={`header-${list.id}`}
         listId={list.id}
         initialName={list.name}
+        icon={list.icon}
         settings={
           <>
             <ListMenuSettings

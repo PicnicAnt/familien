@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/page-icons";
 import { getFamilyMembers } from "@/lib/family";
 import { Fresh } from "@/components/fresh";
 import { strings } from "@/lib/strings";
@@ -25,7 +26,7 @@ async function FamilyContent() {
     <div className="space-y-4">
       <Fresh />
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{strings.family.title}</h1>
+        <PageTitle icon="members">{strings.family.title}</PageTitle>
         <p className="text-sm text-stone-800">{strings.family.intro}</p>
       </div>
       {/* One card, a row per member, like the documentation page. Not clipped, so a member's

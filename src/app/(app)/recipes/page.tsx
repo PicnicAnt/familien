@@ -1,3 +1,4 @@
+import { PageIcon, PageTitle } from "@/components/page-icons";
 import Link from "next/link";
 import { Suspense } from "react";
 import { formatWeekday } from "@/lib/dates";
@@ -38,10 +39,16 @@ async function RecipesContent({ searchParams }: Pick<PageProps<"/recipes">, "sea
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
+        <PageTitle icon="recipes">{t.title}</PageTitle>
         <div className="flex shrink-0 gap-2">
-          <Link href="/meals" className="sky-chip rounded-lg px-3 py-2 text-sm">
-            {t.toMealPlan}
+          {/* A place to go: the meal plan's own icon, like the icons on Madplan. */}
+          <Link
+            href="/meals"
+            aria-label={t.toMealPlan}
+            title={t.toMealPlan}
+            className="sky-chip flex size-10 items-center justify-center rounded-lg"
+          >
+            <PageIcon page="meals" size={20} />
           </Link>
           <Link href="/recipes/new" className="flex items-center gap-1 rounded-lg bg-lilac px-3 py-2 text-sm font-semibold text-night hover:bg-lilac/90">
             <svg aria-hidden viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-2">

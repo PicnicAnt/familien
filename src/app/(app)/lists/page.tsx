@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/page-icons";
 import { Fresh } from "@/components/fresh";
 import { LIST_TYPE_ICON, MAX_LIST_NAME_LENGTH, type ListType } from "@/lib/list-types";
 import { ListIcon } from "@/components/list-icons";
@@ -26,7 +27,7 @@ async function ListsContent() {
   return (
     <div className="space-y-6">
       <Fresh />
-      <h1 className="text-2xl font-semibold tracking-tight">{strings.lists.title}</h1>
+      <PageTitle icon={<ListIcon icon="list" size={26} />}>{strings.lists.title}</PageTitle>
 
       <ListRows initial={lists} />
 

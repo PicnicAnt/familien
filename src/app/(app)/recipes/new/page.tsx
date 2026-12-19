@@ -1,3 +1,4 @@
+import { PageIcon } from "@/components/page-icons";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/session";
 import { strings } from "@/lib/strings";
@@ -20,7 +21,10 @@ async function NewRecipe() {
     <div className="space-y-4">
       <BackToRecipes href="/recipes" />
       <div className="space-y-5 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-stone-200">
-        <h1 className="font-display text-3xl font-bold tracking-tight">{strings.recipes.form.newTitle}</h1>
+        <h1 className="flex items-center gap-2.5 font-display text-3xl font-bold tracking-tight">
+          <PageIcon page="recipes" size={28} className="shrink-0 text-lilac" />
+          {strings.recipes.form.newTitle}
+        </h1>
         <RecipeForm
           id={null}
           initial={{

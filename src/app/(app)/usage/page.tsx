@@ -43,7 +43,7 @@ export default function UsagePage() {
 
 function UsageLoading() {
   return (
-    <PageSkeleton title={strings.usage.title} intro={strings.usage.intro}>
+    <PageSkeleton title={strings.usage.title} intro={strings.usage.intro} icon="usage">
       <Bone className="h-40 w-full rounded-2xl" />
       <Bone className="h-80 w-full rounded-2xl" />
       <Bone className="h-56 w-full rounded-2xl" />
@@ -74,7 +74,7 @@ async function UsageContent() {
 
   return (
     <div className="space-y-4">
-      <SubpageHeader title={strings.usage.title} intro={strings.usage.intro} />
+      <SubpageHeader title={strings.usage.title} intro={strings.usage.intro} icon="usage" />
 
       {/* What is left: the one hero figure on the page. */}
       <section

@@ -8,7 +8,7 @@ const dateLabel = new Intl.DateTimeFormat("da-DK", { weekday: "long", day: "nume
 export default function ReleasesPage() {
   return (
     <div className="space-y-3">
-      <SubpageHeader title={strings.settings.releasesTitle} intro={strings.settings.releasesIntro} />
+      <SubpageHeader title={strings.settings.releasesTitle} intro={strings.settings.releasesIntro} icon="releases" />
       {/* One card with a row per day, like Dokumentation. */}
       <div className="divide-y divide-stone-200 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-stone-200">
       {RELEASE_NOTES.map((note, index) => (
