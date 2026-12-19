@@ -167,6 +167,16 @@ export function MealPlanner({
     }
   }
 
+  /** A dish typed but not saved yet, and Find opskrift tapped: saved first, then searched. */
+  function saveAndFind(date: string, dish: string) {
+    setDays((current) => current.map((day) => (day.date === date ? { ...day, dish } : day)));
+    void run([date], async () => {
+      const saved = await saveMealDay(date, { dish });
+      findRecipes([saved]);
+      return [saved];
+    });
+  }
+
   function update(date: string, patch: Parameters<typeof saveMealDay>[1]) {
     setDays((current) => current.map((day) => (day.date === date ? { ...day, ...patch } : day)));
     void run([date], async () => [await saveMealDay(date, patch)]);
@@ -343,6 +353,7 @@ export function MealPlanner({
               onStopSuggest={() => stopSuggest([day.date])}
               onStopRecipe={() => stopRecipe(day.date)}
               onFindRecipe={() => findRecipes([day])}
+              onSaveAndFind={(dish) => saveAndFind(day.date, dish)}
               recipeSearch={recipeSearch.get(day.date) ?? null}
               onClear={() => void run([day.date], async () => [await clearMealDay(day.date)])}
               onAddToList={(names) =>
@@ -415,6 +426,7 @@ function DayCard({
   onStopSuggest,
   onStopRecipe,
   onFindRecipe,
+  onSaveAndFind,
   recipeSearch,
   onClear,
   onAddToList,
@@ -442,12 +454,19 @@ function DayCard({
   onStopRecipe: () => void;
   /** Automatisk: Claude finds a recipe for the dish (saved first, then the web). */
   onFindRecipe: () => void;
+  /** A dish typed but not saved yet: save it, then find its recipe. */
+  onSaveAndFind: (dish: string) => void;
   recipeSearch: RecipeSearch | null;
   onClear: () => void;
   onAddToList: (names: string[]) => void;
 }) {
   const id = useId();
   const [open, setOpen] = useState(defaultOpen);
+  // What the dish field says while typing (for the dish it was typed over): the buttons
+  // follow it at once, not only when it is saved.
+  const [typed, setTyped] = useState<{ over: string; text: string } | null>(null);
+  const dish = (typed && typed.over === day.dish ? typed.text : day.dish).trim();
+  const unsaved = dish !== day.dish;
   // One day open at a time.
   useAccordion("meal-days", id, open, useCallback(() => setOpen(false), []));
   const noCooking = day.cookingTime === "none";
@@ -558,7 +577,8 @@ function DayCard({
                   value={day.dish}
                   label={strings.meals.dishLabel(label)}
                   disabled={isBusy}
-                  onSave={(dish) => onChange({ dish })}
+                  onSave={(text) => onChange({ dish: text })}
+                  onDraft={(text) => setTyped({ over: day.dish, text })}
                   // With a recipe found there is more to lose, so it asks first.
                   onClear={() => {
                     if (!day.recipe || window.confirm(strings.meals.confirmClear(day.dish))) onClear();
@@ -638,7 +658,7 @@ function DayCard({
           <div className="flex flex-wrap items-center gap-1">
 
             {/* A recipe chosen: choose another yourself, or let Claude suggest a new dish. */}
-            {day.dish && day.recipe && (
+            {dish && day.recipe && (
               <div className="flex items-stretch rounded-lg ring-1 ring-stone-300">
                 <Link
                   href={`/recipes?til=${day.date}`}
@@ -664,7 +684,7 @@ function DayCard({
               </div>
             )}
             {/* Nothing yet: choose a saved recipe for the day. */}
-            {!day.dish && (
+            {!dish && (
               <Link
                 href={`/recipes?til=${day.date}`}
                 className="flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-stone-700 ring-1 ring-stone-300 hover:bg-stone-100"
@@ -674,8 +694,8 @@ function DayCard({
               </Link>
             )}
             {/* Nothing yet: the time to cook in, and Foreslå ret, which goes by it. */}
-            {!day.dish && (
-              <div className="flex items-stretch rounded-lg ring-1 ring-stone-300">
+            {!dish && (
+              <div className="ml-auto flex items-stretch rounded-lg ring-1 ring-stone-300">
                 {timeSelect}
                 <span aria-hidden className="w-px bg-stone-300" />
                 <button
@@ -693,7 +713,7 @@ function DayCard({
               </div>
             )}
             {/* Right after Foreslå ret: the recipe is still being found, as part of the suggestion. */}
-            {day.dish && !day.recipe && recipeSearch === "afterSuggest" && (
+            {dish && !day.recipe && recipeSearch === "afterSuggest" && (
               <button
                 type="button"
                 onClick={onStopRecipe}
@@ -705,11 +725,13 @@ function DayCard({
               </button>
             )}
             {/* A dish without a recipe: Claude finds one for it, or choose a saved one yourself. */}
-            {day.dish && !day.recipe && recipeSearch !== "afterSuggest" && (
+            {dish && !day.recipe && recipeSearch !== "afterSuggest" && (
               <div className="flex items-stretch rounded-lg ring-1 ring-stone-300">
                 <button
                   type="button"
-                  onClick={recipeSearch === "searching" ? onStopRecipe : onFindRecipe}
+                  // Not via the field's blur: a dish typed but not saved is saved first, then searched.
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={recipeSearch === "searching" ? onStopRecipe : unsaved ? () => onSaveAndFind(dish) : onFindRecipe}
                   disabled={anyBusy && recipeSearch !== "searching"}
                   aria-label={
                     recipeSearch === "searching" ? `${strings.meals.findingRecipe}, ${strings.ai.stopHint}` : strings.meals.findRecipeAuto
@@ -725,11 +747,11 @@ function DayCard({
                 <span aria-hidden className="w-px bg-stone-300" />
                 <Link
                   // To the saved recipes, searching for the dish written here.
-                  href={`/recipes?til=${day.date}&q=${encodeURIComponent(day.dish)}`}
+                  href={`/recipes?til=${day.date}&q=${encodeURIComponent(dish)}`}
                   title={strings.meals.existingRecipeHint}
                   className="flex min-h-10 items-center gap-1.5 rounded-r-lg px-3 text-sm font-medium text-stone-700 hover:bg-stone-100"
                 >
-                  <BookIcon />
+                  <SearchIcon />
                   {strings.meals.existingRecipe}
                 </Link>
               </div>
@@ -787,6 +809,16 @@ function RecipeLink({ recipe, dish }: { recipe: MealRecipe; dish: string }) {
 }
 
 /** `ai`: in the rainbow, on a button that asks Claude. */
+/** A magnifying glass: search the saved recipes. */
+function SearchIcon() {
+  return (
+    <svg aria-hidden viewBox="0 0 20 20" className="size-4 shrink-0 fill-none stroke-current stroke-2" strokeLinecap="round">
+      <circle cx="8.5" cy="8.5" r="5" />
+      <path d="M12.5 12.5L17 17" />
+    </svg>
+  );
+}
+
 function BookIcon({ ai = false }: { ai?: boolean }) {
   return (
     <svg
@@ -1024,6 +1056,7 @@ function DishInput({
   disabled,
   onSave,
   onClear,
+  onDraft,
 }: {
   value: string;
   label: string;
@@ -1031,8 +1064,14 @@ function DishInput({
   onSave: (dish: string) => void;
   /** The small cross in the field: clears the day. */
   onClear: () => void;
+  /** While typing: what the field says, so the buttons under it can follow at once. */
+  onDraft: (text: string) => void;
 }) {
-  const [draft, setDraft] = useState(value);
+  const [draft, setDraftState] = useState(value);
+  const setDraft = (text: string) => {
+    setDraftState(text);
+    onDraft(text);
+  };
   // A textarea that grows with the text, so a long dish wraps instead of being cut off.
   // It is still one line of text: Enter saves.
   return (
