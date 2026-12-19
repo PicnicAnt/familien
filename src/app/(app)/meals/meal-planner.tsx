@@ -693,23 +693,23 @@ function DayCard({
                 </button>
               </div>
             )}
-            {/* Nothing yet: the time to cook in, and Foreslå ret, which goes by it. */}
+            {/* Nothing yet: Foreslå ret, and the time to cook in, which it goes by. */}
             {!dish && (
               <div className="flex items-stretch rounded-lg ring-1 ring-stone-300">
-                {timeSelect}
-                <span aria-hidden className="w-px bg-stone-300" />
                 <button
                   type="button"
                   onClick={isSuggesting ? onStopSuggest : onSuggest}
                   disabled={(anyBusy && !isSuggesting) || homeCount === 0}
                   aria-label={isSuggesting ? `${strings.meals.suggestOne}, ${strings.ai.stopHint}` : undefined}
-                  className={`relative flex min-h-10 items-center gap-1.5 rounded-r-lg px-3 text-sm font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50 ${
+                  className={`relative flex min-h-10 items-center gap-1.5 rounded-l-lg px-3 text-sm font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50 ${
                     isSuggesting ? "ai-busy" : ""
                   }`}
                 >
                   <SparkleIcon />
                   {strings.meals.suggestOne}
                 </button>
+                <span aria-hidden className="w-px bg-stone-300" />
+                {timeSelect}
               </div>
             )}
             {/* Right after Foreslå ret: the recipe is still being found, as part of the suggestion. */}
