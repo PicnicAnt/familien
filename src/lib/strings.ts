@@ -107,9 +107,7 @@ export const strings = {
     count: (count: number) => (count === 1 ? "1 tilbud" : `${count} tilbud`),
     showMore: (count: number) => `Vis ${count} mere`,
     addToList: (heading: string) => `Læg ${heading} på indkøbslisten`,
-    addTextLabel: "Tekst på indkøbslisten",
     add: "Tilføj",
-    cancel: "Annullér",
     added: "På listen",
     sortLabel: "Sortér",
     sortAlpha: "Alfabetisk",
@@ -119,10 +117,6 @@ export const strings = {
       estimated
         ? `Ca. ${percent} % billigere end normalt (skønnet normalpris ${normal})`
         : `${percent} % billigere end normalprisen ${normal}`,
-    editText: "Ret tekst",
-    editTextFor: (heading: string) => `Ret teksten for ${heading} på indkøbslisten`,
-    save: "Gem",
-    saveFailed: "Kunne ikke gemme teksten.",
     addFailed: "Kunne ikke lægge varen på indkøbslisten.",
     noShoppingList: "Der er ingen indkøbsliste.",
   },

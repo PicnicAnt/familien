@@ -3,7 +3,6 @@
 import Image from "next/image";
 import { useMemo, useRef, useState } from "react";
 import { categoryKey } from "@/lib/grocery-sections";
-import { MAX_ITEM_LENGTH } from "@/lib/list-types";
 import { addDaysIso, formatShortDate, formatStamp, formatWeekday, todayIso } from "@/lib/dates";
 import type { StoreStatus } from "@/lib/offers";
 import type { BoughtItem } from "@/lib/lists";
@@ -14,7 +13,6 @@ import { ListIcon } from "@/components/list-icons";
 import { DiscountStar } from "./discount-star";
 import { strings } from "@/lib/strings";
 import { addOfferToShoppingList, refreshAllOffers } from "./actions";
-import { updateItemText } from "../lists/actions";
 
 const PAGE_SIZE = 60;
 /** How many days ahead the date filter offers. */
@@ -346,58 +344,29 @@ function FilterChip({
   );
 }
 
-/**
- * "+" puts the offer on the list at once; then its text can be changed ("editing", "saving").
- * "editFailed": the item is on the list, but the new text was not saved.
- */
-type AddState = "idle" | "adding" | "added" | "editing" | "saving" | "failed" | "editFailed" | "noList";
+/** "+" puts the offer on the list at once; back to "+" with a message if it can't be saved. */
+type AddState = "idle" | "adding" | "added" | "failed" | "noList";
 
 /** `showStore`: mark the image with the store's icon (when offers from several stores show). */
 function OfferCard({ offer, showStore }: { offer: OfferDto; showStore: boolean }) {
   const startsLater = new Date(offer.runFrom) > new Date();
   const discount = discountPercent(offer);
   const [state, setState] = useState<AddState>("idle");
-  const [text, setText] = useState(offer.heading);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  // Shown as added at once; where it was put comes when saved (and is waited for to edit it).
-  const [placed, setPlaced] = useState<{ text: string } | null>(null);
-  const where = useRef<Promise<{ listId: string; itemId: string } | null> | null>(null);
+  // Shown as added at once.
+  const [placed, setPlaced] = useState(false);
 
   async function add() {
-    setText(offer.heading);
-    setPlaced({ text: offer.heading });
+    setPlaced(true);
     setState("added");
-    const saving = addOfferToShoppingList(offer.heading);
-    where.current = saving.catch(() => null);
     try {
-      if (!(await saving)) {
-        setPlaced(null);
+      if (!(await addOfferToShoppingList(offer.heading))) {
+        setPlaced(false);
         setState("noList");
       }
     } catch {
       // Not saved after all: back to the + button, with a message.
-      setPlaced(null);
+      setPlaced(false);
       setState("failed");
-    }
-  }
-
-  async function saveText() {
-    const value = text.trim();
-    if (!placed || !value) return;
-    if (value === placed.text) return setState("added");
-    // The new text shows at once; back to the old one if it can't be saved.
-    const before = placed.text;
-    setPlaced({ text: value });
-    setState("added");
-    try {
-      const item = await where.current;
-      if (!item) throw new Error("Not on the list");
-      await updateItemText(item.listId, item.itemId, value);
-    } catch {
-      setPlaced({ text: before });
-      setText(before);
-      setState("editFailed");
     }
   }
 
@@ -469,74 +438,9 @@ function OfferCard({ offer, showStore }: { offer: OfferDto; showStore: boolean }
           )}
         </div>
 
-        {placed && (state === "added" || state === "editFailed") && (
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="min-w-0 truncate text-stone-500">{placed.text}</span>
-            <button
-              type="button"
-              onClick={() => {
-                setState("editing");
-                // Select the text so it can be replaced by typing (e.g. a shorter name).
-                requestAnimationFrame(() => inputRef.current?.select());
-              }}
-              aria-label={strings.stores.editTextFor(offer.heading)}
-              className="shrink-0 rounded-md px-1.5 py-1 font-medium text-lilac hover:underline"
-            >
-              {strings.stores.editText}
-            </button>
-          </div>
-        )}
-
-        {(state === "editing" || state === "saving") && (
-          <form
-            className="mt-1 space-y-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void saveText();
-            }}
-          >
-            <input
-              ref={inputRef}
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") setState("added");
-              }}
-              maxLength={MAX_ITEM_LENGTH}
-              enterKeyHint="done"
-              aria-label={strings.stores.addTextLabel}
-              disabled={state === "saving"}
-              className="w-full rounded-lg border border-stone-300 px-2 py-1.5 text-base outline-none focus:border-stone-500 focus:ring-2 focus:ring-stone-200"
-            />
-            <div className="flex gap-1">
-              <button
-                type="submit"
-                disabled={!text.trim() || state === "saving"}
-                className="flex-1 rounded-lg bg-stone-900 px-2 py-1.5 text-sm font-medium text-white disabled:opacity-40"
-              >
-                {strings.stores.save}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setText(placed?.text ?? offer.heading);
-                  setState("added");
-                }}
-                className="rounded-lg px-2 py-1.5 text-sm text-stone-500 hover:bg-stone-100"
-              >
-                {strings.stores.cancel}
-              </button>
-            </div>
-          </form>
-        )}
-
-        {(state === "failed" || state === "noList" || state === "editFailed") && (
+        {(state === "failed" || state === "noList") && (
           <p role="alert" className="text-xs text-amber-900">
-            {state === "noList"
-              ? strings.stores.noShoppingList
-              : state === "editFailed"
-                ? strings.stores.saveFailed
-                : strings.stores.addFailed}
+            {state === "noList" ? strings.stores.noShoppingList : strings.stores.addFailed}
           </p>
         )}
       </div>
