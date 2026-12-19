@@ -58,7 +58,9 @@ async function RecipesContent({ searchParams }: Pick<PageProps<"/recipes">, "sea
         </div>
       )}
 
-      <RecipeList recipes={recipes} pickFor={pickFor} query={search} inventory={inventory.items} dayDish={day?.dish ?? ""} />
+      {/* Keyed by the day and the search: coming from the meal plan again (the page is kept on
+          screen) starts the field and the web search afresh, not with the last text. */}
+      <RecipeList key={`${pickFor}|${search}`} recipes={recipes} pickFor={pickFor} query={search} inventory={inventory.items} dayDish={day?.dish ?? ""} />
     </div>
   );
 }
