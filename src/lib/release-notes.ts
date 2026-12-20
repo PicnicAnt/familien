@@ -13,8 +13,9 @@ export type ReleaseNote = {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-20",
-    summary: "Opskrifter fra nettet og fra et link, enklere tilbudskort, Medlemmer, ikoner ved overskrifterne",
+    summary: "Opskrifter fra nettet og fra et link, enklere opskriftskort, enklere tilbudskort, Medlemmer, ikoner ved overskrifterne",
     items: [
+      "Opskriftskortene er enklere: tiden vises som et ikon (lyn, pande, gryde, takeaway), og antal ingredienser, trin, personer og \"Har x af y\" er fjernet.",
       "Opskrifter: indsæt et link til en opskrift i søgefeltet, og tryk på link-knappen eller Enter – opskriften gemmes med ingredienser og trin og åbnes. Skriv i stedet hvad du har lyst til, og tryk på globussen for at få 5 opskrifter fra nettet at vælge imellem; den du vælger, gemmes.",
       "Hver sides overskrift har nu et ikon – det samme som i menuen eller på knappen, der fører til siden (en liste viser sit eget ikon). Kortene på Oversigt har også ikoner. Opskrifter har \"Til madplanen\" som et ikon.",
       "Siden med familiens personer hedder nu Medlemmer, og knappen dertil på Madplan har fået et ikon med to personer.",

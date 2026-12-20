@@ -5,6 +5,8 @@ import { useMemo, useState } from "react";
 import { haveIngredient, inventoryWords } from "@/lib/inventory-match";
 import type { SavedRecipeDto } from "@/lib/recipes";
 import { strings } from "@/lib/strings";
+import { ListIcon } from "@/components/list-icons";
+import { COOKING_TIME_ICON } from "@/lib/meal-types";
 import { PickRecipe } from "./pick-recipe";
 import { isLink, useWebRecipes } from "./web-recipes";
 
@@ -117,8 +119,18 @@ export function RecipeList({
             <li key={recipe.id} className="relative">
               <Link
                 href={`/recipes/${recipe.id}`}
-                className={`flex h-full flex-col gap-1.5 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-stone-200 transition hover:ring-lilac/60 ${pickFor ? "pb-16" : ""}`}
+                className={`flex h-full items-start gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-stone-200 transition hover:ring-lilac/60 ${pickFor ? "pb-16" : ""}`}
               >
+                {/* The time as its icon, in a badge like the lists' (the name is for screen readers). */}
+                <span
+                  role="img"
+                  aria-label={strings.meals.cookingTimes[recipe.cookingTime]}
+                  title={strings.meals.cookingTimes[recipe.cookingTime]}
+                  className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[rgba(255,255,255,0.06)] text-lilac"
+                >
+                  <ListIcon icon={COOKING_TIME_ICON[recipe.cookingTime]} size={20} />
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="flex items-start justify-between gap-2">
                   <span className="font-semibold text-stone-900">{recipe.dish}</span>
                   {recipe.rating && (
@@ -131,14 +143,6 @@ export function RecipeList({
                 {recipe.description && (
                   <span className="line-clamp-2 text-sm leading-relaxed text-stone-500 italic">{recipe.description}</span>
                 )}
-                <span className="mt-auto flex flex-wrap gap-x-3 gap-y-1 pt-1 text-xs text-stone-500">
-                  <span>{strings.meals.cookingTimes[recipe.cookingTime]}</span>
-                  {recipe.ingredients.length > 0 && <span>{t.ingredientCount(recipe.ingredients.length)}</span>}
-                  {(have.get(recipe.id) ?? 0) > 0 && (
-                    <span className="font-medium text-lilac">{t.haveCount(have.get(recipe.id) ?? 0, recipe.ingredients.length)}</span>
-                  )}
-                  {recipe.recipe && recipe.recipe.steps.length > 0 && <span>{t.stepCount(recipe.recipe.steps.length)}</span>}
-                  {recipe.recipe?.servings && <span>{recipe.recipe.servings}</span>}
                 </span>
               </Link>
               {pickFor && <PickRecipe date={pickFor} id={recipe.id} dish={recipe.dish} />}
