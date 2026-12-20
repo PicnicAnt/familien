@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, type ReactNode } from "react";
 
 const ACCORDION_EVENT = "fold-accordion";
 
@@ -18,7 +18,9 @@ export function useAccordion(group: string, id: string, open: boolean, close: ()
     return () => window.removeEventListener(ACCORDION_EVENT, onOpened);
   }, [group, id, close]);
 
-  useEffect(() => {
+  // Before the screen is drawn: the other one shuts in the same frame as this one opens, so two
+  // folds never show open at once, and the page's bottom doesn't jump between two of a size.
+  useLayoutEffect(() => {
     if (open) window.dispatchEvent(new CustomEvent(ACCORDION_EVENT, { detail: { group, id } }));
   }, [open, group, id]);
 }

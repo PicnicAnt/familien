@@ -19,16 +19,21 @@ export function SearchParty({ members }: { members: Searcher[] }) {
   }, [members.length]);
 
   const member = members[turn % members.length];
+  const size = member.scale * 1.6;
   return (
     <div aria-live="polite" className="flex h-56 items-end justify-center">
       {/* A new key each turn: the pop-up animation plays again. */}
       <div key={turn} className="not-found-member flex w-48 flex-col items-center gap-2">
-        <p className="not-found-bubble relative rounded-2xl bg-white px-3 py-2 text-sm leading-snug text-stone-800 shadow-sm ring-1 ring-stone-200">
+        <p className="not-found-bubble relative mb-2 max-w-48 rounded-2xl bg-lilac px-3 py-2 text-sm leading-snug font-medium text-night shadow-md">
           {member.line}
         </p>
-        <div style={{ transform: `scale(${member.scale * 1.6})`, transformOrigin: "bottom center" }} className="mt-4">
-          {/* Standing still: no props (they belong to the meadow's activities). */}
-          <Character name={member.name} color={member.color} activities={[]} looks={member.looks} />
+        {/* The figure is drawn 40 × 58; the slot takes its scaled size, so the bubble sits just
+            above the head, whoever is talking. */}
+        <div className="relative" style={{ width: 40 * size, height: 58 * size }}>
+          <div className="absolute bottom-0 left-1/2" style={{ transform: `translateX(-50%) scale(${size})`, transformOrigin: "bottom center" }}>
+            {/* Standing still: no props (they belong to the meadow's activities). */}
+            <Character name={member.name} color={member.color} activities={[]} looks={member.looks} />
+          </div>
         </div>
         <span className="text-sm font-medium text-stone-600">{member.name}</span>
       </div>
