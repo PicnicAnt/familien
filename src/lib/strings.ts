@@ -170,6 +170,8 @@ export const strings = {
       long: "God tid",
       none: "Ingen madlavning",
     },
+    /** Short, under a recipe's drawing on Opskrifter. */
+    cookingTimesShort: { quick: "20 min", normal: "45 min", long: "God tid", none: "Takeaway" },
     home: "Hjemme",
     everyone: "Alle",
     nobody: "Ingen",

@@ -132,8 +132,9 @@ export function RecipeList({
                 href={`/recipes/${recipe.id}`}
                 className={`flex h-full items-start gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-stone-200 transition hover:ring-lilac/60 ${pickFor ? "pb-16" : ""}`}
               >
-                {/* A small line drawing of the dish, in a badge like the lists' icons. */}
-                <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-full bg-[rgba(255,255,255,0.06)] text-lilac">
+                {/* A small line drawing of the dish, in a badge like the lists' icons, and the time under it. */}
+                <span className="flex w-14 shrink-0 flex-col items-center gap-1.5">
+                <span aria-hidden className="flex size-12 items-center justify-center rounded-full bg-[rgba(255,255,255,0.06)] text-lilac">
                   {recipe.drawing && recipe.drawing.length > 0 ? (
                     <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
                       {recipe.drawing.map((path, index) => (
@@ -146,20 +147,18 @@ export function RecipeList({
                     </span>
                   )}
                 </span>
+                <span
+                  title={strings.meals.cookingTimes[recipe.cookingTime]}
+                  className="flex items-center gap-1 text-[11px] leading-none font-medium whitespace-nowrap text-stone-500"
+                >
+                  <ListIcon icon={COOKING_TIME_ICON[recipe.cookingTime]} size={12} />
+                  <span className="sr-only">{strings.meals.cookingTimes[recipe.cookingTime]}</span>
+                  <span aria-hidden>{strings.meals.cookingTimesShort[recipe.cookingTime]}</span>
+                </span>
+                </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="flex items-start justify-between gap-2">
-                  <span className="font-semibold text-stone-900">
-                    {recipe.dish}
-                    {/* The time, as its icon, right after the name. */}
-                    <span
-                      role="img"
-                      aria-label={strings.meals.cookingTimes[recipe.cookingTime]}
-                      title={strings.meals.cookingTimes[recipe.cookingTime]}
-                      className="ml-1.5 inline-flex translate-y-[2px] text-stone-500"
-                    >
-                      <ListIcon icon={COOKING_TIME_ICON[recipe.cookingTime]} size={15} />
-                    </span>
-                  </span>
+                  <span className="font-semibold text-stone-900">{recipe.dish}</span>
                   {recipe.rating && (
                     <span className="shrink-0 text-sm text-amber-400" aria-label={t.stars(recipe.rating)}>
                       {"★".repeat(recipe.rating)}
