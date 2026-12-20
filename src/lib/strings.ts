@@ -261,6 +261,7 @@ export const strings = {
     noIngredients: "Ingen ingredienser gemt.",
     fewer: "Færre personer",
     more: "Flere personer",
+    servingsCount: "Antal personer",
     servingsOriginal: (servings: string) => `Opskriften er til ${servings}`,
     steps: "Sådan gør du",
     noSteps: "Ingen fremgangsmåde gemt, kun retten og ingredienserne.",

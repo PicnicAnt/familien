@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { servingsLabel } from "@/lib/servings";
 import { strings } from "@/lib/strings";
 
@@ -80,7 +80,8 @@ export function ServingsStepper({
       </button>
       <div className="min-w-[6.5rem] text-center" aria-live="polite">
         <span className={`block font-semibold tabular-nums ${large ? "text-2xl" : "text-lg"}`}>
-          {servingsLabel(count)}
+          <CountField count={count} onChange={onChange} />
+          {count === 1 ? " person" : " personer"}
         </span>
         {count !== base && (
           <button
@@ -103,5 +104,48 @@ export function ServingsStepper({
         </svg>
       </button>
     </div>
+  );
+}
+
+/**
+ * The number itself, to type a new one (100 → 200 without 100 taps). Looks like the text
+ * around it; underlined to show it can be changed. Set on Enter or when left; Escape undoes.
+ */
+function CountField({ count, onChange }: { count: number; onChange: (count: number) => void }) {
+  // What is typed while editing; null when not editing (then the count shows).
+  const [draft, setDraft] = useState<string | null>(null);
+  const shown = draft ?? String(count);
+
+  function commit() {
+    if (draft === null) return;
+    const value = Number.parseInt(draft, 10);
+    if (Number.isInteger(value) && value > 0 && value !== count) onChange(value);
+    setDraft(null);
+  }
+
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      pattern="[0-9]*"
+      enterKeyHint="done"
+      value={shown}
+      aria-label={t.servingsCount}
+      onFocus={(event) => {
+        setDraft(String(count));
+        event.target.select();
+      }}
+      onChange={(event) => setDraft(event.target.value.replace(/\D/g, "").slice(0, 5))}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") event.currentTarget.blur();
+        if (event.key === "Escape") {
+          setDraft(null);
+          event.currentTarget.blur();
+        }
+      }}
+      style={{ width: `${Math.max(shown.length, 1) + 0.6}ch` }}
+      className="rounded-md bg-transparent p-0 text-center font-semibold text-inherit tabular-nums underline decoration-stone-400 decoration-dotted underline-offset-4 outline-none focus:bg-stone-100 focus:no-underline focus:ring-2 focus:ring-lilac"
+    />
   );
 }
