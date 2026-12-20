@@ -202,6 +202,8 @@
 .meadow-walker:is([data-activity="car"], [data-activity="bus"]) .meadow-bob { animation: meadow-bob 0.3s ease-in-out infinite; }
 .meadow-walker:is([data-activity="car"], [data-activity="bus"]) .meadow-shadow { opacity: 0; }
 .meadow-walker[data-activity="bus"] .meadow-figure { transform: translateY(-2px); }
+/* On the bus, looking down at the phone. */
+.meadow-walker[data-activity="bus"] .meadow-face { transform: translateY(1.5px); }
 
 /* Asleep: lying on the grass with closed eyes. */
 .meadow-walker[data-activity="sleep"] .meadow-figure {

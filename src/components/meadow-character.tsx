@@ -124,6 +124,15 @@ export function Character({
               </g>
             )}
             {has("phone") && <circle className="meadow-prop meadow-prop-phone" cx="20" cy="14" r="7" fill="#8fd3ff" opacity="0.2" />}
+            {/* Behind the wheel: sunglasses on. On the bus: the phone's glow on the face. */}
+            {has("car") && (
+              <g className="meadow-prop meadow-prop-car" fill={DARK}>
+                <rect x="13" y="10" width="6.5" height="4.2" rx="2" />
+                <rect x="20.5" y="10" width="6.5" height="4.2" rx="2" />
+                <rect x="18.5" y="10.6" width="3" height="1" />
+              </g>
+            )}
+            {has("bus") && <circle className="meadow-prop meadow-prop-bus" cx="20" cy="15" r="7" fill="#8fd3ff" opacity="0.2" />}
           </g>
           {wears("bow") && hat !== "beanie" && (
             <path d="M24 2 L30 -1 L30 6 Z M30 2.5 L36 -1 L36 6 Z" fill="#ff6fa8" transform="translate(-2 1)" />
@@ -242,6 +251,9 @@ export function Character({
           <rect x="37" y="0" width="17" height="14" rx="2" fill="#bfe6ff" opacity="0.7" />
           <rect x="-16" y="30" width="74" height="3" fill="#d9822b" />
           <rect x="54" y="38" width="4" height="4" rx="1" fill="#ffe08a" />
+          {/* The passenger's phone, held up in the window. */}
+          <rect x="22" y="17" width="6" height="9" rx="1.4" fill={LEG} />
+          <rect className="meadow-screen" x="23.1" y="18.2" width="3.8" height="6.6" rx="0.5" fill="#8fd3ff" />
           {[-5, 45].map((cx) => (
             <g key={cx}>
               <circle cx={cx} cy="51" r="5.5" fill={DARK} />
