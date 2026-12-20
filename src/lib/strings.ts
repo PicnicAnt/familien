@@ -581,7 +581,10 @@ export const strings = {
   roles: { adult: "Voksen", child: "Barn" },
 
   notFound: {
-    title: "Siden findes ikke",
+    title: "Siden er væk",
+    intro: "Hele familien leder, men den er ikke til at finde.",
     backHome: "Gå til oversigten",
+    adultLines: ["Den lå her lige før…", "Har nogen set den?", "Har du prøvet at slukke og tænde?", "Den er nok i vasketøjet."],
+    childLines: ["Det var ikke mig!", "Måske har hunden spist den?", "Jeg har kun kigget lidt på den.", "Er den under sofaen?"],
   },
 } as const;
