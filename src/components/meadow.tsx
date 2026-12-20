@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useSky } from "@/components/sky";
+import { simulatedNow, useSky, type SkySimulation } from "@/components/sky";
 import { Character } from "@/components/meadow-character";
 import { GroundWeather, SnowCover } from "@/components/meadow-weather";
 import { strings } from "@/lib/strings";
@@ -133,6 +133,8 @@ type Walker = {
   /** Hits with the log since they last touched the ground, and when the last one was. */
   chain: number;
   hitAt: number;
+  /** The pretend time they last chose by (simulationVersion). */
+  seen?: number;
 };
 
 const random = (min: number, max: number) => min + Math.random() * (max - min);
@@ -153,9 +155,9 @@ const pick = <T,>(values: readonly T[]) => values[Math.floor(Math.random() * val
  * has something on, the activity is the one it calls for (at work or in a lesson they hardly walk
  * about); otherwise one of their own.
  */
-function nextActivity(walker: Walker, member: MeadowMember): Activity {
+function nextActivity(walker: Walker, member: MeadowMember, now: Date): Activity {
   if (walker.activity !== "idle") return "idle";
-  const block = blockAt(member.schedule, new Date());
+  const block = blockAt(member.schedule, now);
   if (block) {
     const settled = block.kind === "work" || block.kind === "lesson";
     return Math.random() < (settled ? 0.9 : 0.7) ? pick(blockActivities(block)) : "walking";
@@ -190,11 +192,19 @@ const LOG = { width: 80, height: 24, depth: 3, startX: 0.62 };
 export function Family({ members }: { members: MeadowMember[] }) {
   const tracks = useRef<(HTMLDivElement | null)[]>([]);
   const bodies = useRef<(HTMLDivElement | null)[]>([]);
-  const { phase, weather } = useSky();
+  const { phase, weather, simulation } = useSky();
   const conditions = new Set<LookCondition>();
   if (weather?.kind === "rain") conditions.add("rain");
   if (weather?.kind === "clear" && (phase === "morning" || phase === "day")) conditions.add("sun");
   if (weather && (weather.kind === "snow" || weather.temperature <= 2)) conditions.add("cold");
+
+  // The pretend time, for the running animation: a new one makes everyone pick what to do afresh.
+  const simulationRef = useRef<SkySimulation>({});
+  const simulationVersion = useRef(0);
+  useEffect(() => {
+    simulationRef.current = simulation;
+    simulationVersion.current += 1;
+  }, [simulation]);
 
   const meadowRef = useRef<HTMLDivElement>(null);
   const scoreRef = useRef<HTMLDivElement>(null);
@@ -552,8 +562,15 @@ export function Family({ members }: { members: MeadowMember[] }) {
           }
 
           if (walker.mode === "walk") {
+            if (index !== logIndex && walker.seen !== simulationVersion.current) {
+              if (walker.seen !== undefined) {
+                walker.activity = "idle";
+                walker.until = time;
+              }
+              walker.seen = simulationVersion.current;
+            }
             if (time >= walker.until) {
-              walker.activity = nextActivity(walker, members[index]);
+              walker.activity = nextActivity(walker, members[index], simulatedNow(simulationRef.current));
               const [min, max] = PACE[walker.activity].duration;
               walker.until = time + random(min, max);
               // Sometimes set off the other way after a pause.

@@ -412,6 +412,7 @@ export const strings = {
     /** Simulating another time of day or weather (tap the weather pill). */
     simulated: "Simuleret",
     simulateTime: "Tidspunkt",
+    simulateDay: "Dag",
     simulateWeather: "Vejr",
     simulateTemperature: "Temperatur",
     real: "Rigtig",

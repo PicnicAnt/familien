@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { Select, type SelectOption } from "@/components/select";
+import { simulatedNow, useSky } from "@/components/sky";
 import {
   blockAt,
   blockEmoji,
@@ -71,13 +72,17 @@ export function ScheduleEditor({ memberId, initial }: { memberId: string; initia
   const [isSaving, startSaving] = useTransition();
   const [now, setNow] = useState<{ day: number; block: ScheduleBlock | null } | null>(null);
 
-  // What is on now (in the browser: the time is the phone's).
+  // What is on now (in the browser: the phone's time, or the pretend one from the weather pill).
+  const { simulation } = useSky();
   useEffect(() => {
-    const update = () => setNow({ day: (new Date().getDay() + 6) % 7, block: blockAt(schedule, new Date()) });
+    const update = () => {
+      const date = simulatedNow(simulation);
+      setNow({ day: (date.getDay() + 6) % 7, block: blockAt(schedule, date) });
+    };
     update();
     const timer = setInterval(update, 30_000);
     return () => clearInterval(timer);
-  }, [schedule]);
+  }, [schedule, simulation]);
 
   const isDirty = JSON.stringify(schedule) !== JSON.stringify(saved);
   const isValid = valid(schedule);

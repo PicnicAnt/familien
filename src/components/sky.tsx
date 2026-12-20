@@ -12,13 +12,29 @@ import {
 } from "@/lib/sky";
 import { strings } from "@/lib/strings";
 import { Fold } from "@/components/fold";
+import { WEEKDAYS } from "@/lib/schedule";
 
 const WEATHER_API = "https://api.open-meteo.com/v1/forecast";
 const CACHE_KEY = "familien.weather";
 const CACHE_MS = 30 * 60 * 1000;
 
-/** A pretend time of day and/or weather, to see how the app looks then (kept on this device). */
-export type SkySimulation = { phase?: SkyPhase; weather?: WeatherKind; temperature?: number };
+/**
+ * A pretend time of day, day of the week and/or weather, to see how the app looks then: the sky,
+ * and what the family does on the grass by their schedules (kept on this device).
+ * minutes: since midnight; weekday: Monday = 0.
+ */
+export type SkySimulation = { minutes?: number; weekday?: number; weather?: WeatherKind; temperature?: number };
+
+const isSimulated = (value: SkySimulation) =>
+  value.minutes !== undefined || value.weekday !== undefined || Boolean(value.weather) || value.temperature !== undefined;
+
+/** Now, or the pretend time and day of this week. */
+export function simulatedNow(simulation: SkySimulation): Date {
+  const date = new Date();
+  if (simulation.weekday !== undefined) date.setDate(date.getDate() + simulation.weekday - ((date.getDay() + 6) % 7));
+  if (simulation.minutes !== undefined) date.setHours(Math.floor(simulation.minutes / 60), simulation.minutes % 60, 0, 0);
+  return date;
+}
 /** The range of the pretend temperature, in °C. */
 const SIMULATED_MIN = -20;
 const SIMULATED_MAX = 35;
@@ -43,6 +59,10 @@ function readSimulation(): SkySimulation {
     const value = JSON.parse(localStorage.getItem(SIMULATION_KEY) ?? "{}") as SkySimulation;
     if (!value || typeof value !== "object") return {};
     if (typeof value.temperature !== "number") delete value.temperature;
+    if (typeof value.minutes !== "number") delete value.minutes;
+    if (typeof value.weekday !== "number") delete value.weekday;
+    // From before: a pretend part of the day, now a time.
+    delete (value as { phase?: unknown }).phase;
     return value;
   } catch {
     return {};
@@ -105,7 +125,7 @@ export function SkyProvider({ initialPhase, children }: { initialPhase: SkyPhase
     setSimulationState((current) => {
       const value = { ...current, ...change };
       try {
-        if (value.phase || value.weather || value.temperature !== undefined) localStorage.setItem(SIMULATION_KEY, JSON.stringify(value));
+        if (isSimulated(value)) localStorage.setItem(SIMULATION_KEY, JSON.stringify(value));
         else localStorage.removeItem(SIMULATION_KEY);
       } catch {
         // Private mode: the simulation lasts until the page is reloaded.
@@ -159,7 +179,12 @@ export function SkyProvider({ initialPhase, children }: { initialPhase: SkyPhase
 
   return (
     <SkyContext.Provider
-      value={{ phase: simulation.phase ?? phase, weather: shownWeather, simulation, setSimulation }}
+      value={{
+        phase: simulation.minutes !== undefined ? phaseForHour(Math.floor(simulation.minutes / 60)) : phase,
+        weather: shownWeather,
+        simulation,
+        setSimulation,
+      }}
     >
       {children}
     </SkyContext.Provider>
@@ -423,12 +448,6 @@ const WEATHER_TEXT = {
   snow: strings.sky.snow,
 } as const;
 
-const PHASE_TEXT = {
-  morning: strings.sky.morning,
-  day: strings.sky.day,
-  evening: strings.sky.evening,
-  night: strings.sky.night,
-} as const;
 
 /**
  * "Regn, 6° · Aabybro". Hidden until the weather is known. A tap opens a panel that pretends
@@ -438,7 +457,7 @@ export function WeatherPill() {
   const { weather, simulation, setSimulation } = useSky();
   const [open, setOpen] = useState(false);
   if (!weather) return null;
-  const simulated = Boolean(simulation.phase || simulation.weather || simulation.temperature !== undefined);
+  const simulated = isSimulated(simulation);
   const text = `${WEATHER_TEXT[weather.kind]}, ${weather.temperature}°${weather.place ? ` · ${weather.place}` : ""}`;
   return (
     <div className="mt-2">
@@ -455,11 +474,12 @@ export function WeatherPill() {
       </button>
       <Fold open={open}>
         <div className="mt-2 max-w-sm space-y-3 rounded-2xl bg-night/70 p-3 ring-1 ring-[rgba(255,255,255,0.12)] backdrop-blur-md">
+          <TimeRow value={simulation.minutes} onChange={(minutes) => setSimulation({ minutes })} />
           <SimulationRow
-            label={strings.sky.simulateTime}
-            options={(["morning", "day", "evening", "night"] as const).map((key) => [key, PHASE_TEXT[key]])}
-            value={simulation.phase}
-            onChange={(phase) => setSimulation({ phase })}
+            label={strings.sky.simulateDay}
+            options={WEEKDAYS.map((name, index) => [String(index), name])}
+            value={simulation.weekday === undefined ? undefined : String(simulation.weekday)}
+            onChange={(day) => setSimulation({ weekday: day === undefined ? undefined : Number(day) })}
           />
           <SimulationRow
             label={strings.sky.simulateWeather}
@@ -504,6 +524,45 @@ function SimulationRow<T extends string>({
             {text}
           </button>
         ))}
+      </div>
+    </fieldset>
+  );
+}
+
+const clockText = (minutes: number) =>
+  `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+
+/** "Rigtig" or a pretend time of day on a slider, by the quarter hour. */
+function TimeRow({ value, onChange }: { value: number | undefined; onChange: (value: number | undefined) => void }) {
+  const real = value === undefined;
+  const now = new Date();
+  const shown = value ?? now.getHours() * 60 + now.getMinutes();
+  return (
+    <fieldset>
+      <legend className="mb-1.5 text-xs font-medium text-stone-700">{strings.sky.simulateTime}</legend>
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() => onChange(undefined)}
+          aria-pressed={real}
+          className={`shrink-0 rounded-full px-3 py-1 text-sm font-medium ring-1 ${
+            real ? "bg-lilac text-night ring-lilac" : "text-stone-800 ring-[rgba(255,255,255,0.14)] hover:bg-night/60"
+          }`}
+        >
+          {strings.sky.real}
+        </button>
+        <input
+          type="range"
+          min={0}
+          max={24 * 60 - 15}
+          step={15}
+          value={shown}
+          onChange={(event) => onChange(Number(event.target.value))}
+          aria-label={strings.sky.simulateTime}
+          aria-valuetext={clockText(shown)}
+          className={`min-w-0 flex-1 accent-lilac ${real ? "opacity-60" : ""}`}
+        />
+        <span className="w-12 shrink-0 text-right text-sm font-semibold text-stone-800 tabular-nums">{clockText(shown)}</span>
       </div>
     </fieldset>
   );
