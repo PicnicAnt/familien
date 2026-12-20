@@ -18,6 +18,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       "De 5 opskrifter fra nettet står nu som madplanens forslag: nummereret i en lilla cirkel, i en ramme. Mens den valgte læses, kører regnbuen kun rundt om dens nummer.",
       "Går du tilbage til Opskrifter efter at have tilføjet en opskrift fra et link eller fra nettet, står den ikke længere og læser.",
       "Hvert medlem har fået et ugeskema under Medlemmer: arbejde, børnehave, SFO, frikvarter og skoletimer med fag. Figuren i græsset laver det, skemaet siger lige nu – computer på arbejdet, fodbold i idræt og frikvarteret, guitar i musik. Start fra en skabelon (arbejde, børnehave, 0. eller 5. klasse) og ret tiderne til.",
+      "Skemaet har fået søvn, bil og bus: børnene sover 20–7, de voksne 22–6 (23–7 i weekenden). Martin kører i den sorte Touran med soltaget åbent og musik på, og Emilie tager bussen en halv time før og efter arbejde. På arbejdet drikker de kaffe og sidder ved computeren, og der stiger små $ op. Børnene får bogstaver over hovedet i skolen og hjerter i børnehaven.",
       "Tryk på vejret for at simulere et klokkeslæt (i kvarterer) og en ugedag i stedet for bare morgen, dag, aften og nat. Himlen følger tiden, og familien i græsset laver det, deres skema siger på det tidspunkt.",
       "Birka har fået sit rigtige skema fra 5. klasse, med svømning om mandagen. Skabelonen \"5. klasse\" er nu hendes skema.",
       "Dokumentation har fået et sitemap med alle sider og en datamodel med databasens tabeller, kolonner og relationer.",

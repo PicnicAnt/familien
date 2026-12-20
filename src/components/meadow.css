@@ -115,7 +115,18 @@
 .meadow-walker[data-activity="guitar"] .meadow-prop-guitar,
 .meadow-walker[data-activity="bubbles"] .meadow-prop-bubbles,
 .meadow-walker[data-activity="icecream"] .meadow-prop-icecream,
-.meadow-walker[data-activity="sleep"] .meadow-prop-sleep {
+.meadow-walker[data-activity="sleep"] .meadow-prop-sleep,
+.meadow-walker[data-activity="coffee"] .meadow-prop-coffee,
+.meadow-walker[data-activity="car"] .meadow-prop-car,
+.meadow-walker[data-activity="bus"] .meadow-prop-bus {
+  display: inline;
+}
+
+/* Over the head: what the schedule has them at ($, letters, hearts). Not while asleep or driving. */
+.meadow-place { display: none; }
+.meadow-walker[data-place="work"]:not([data-activity="sleep"]) .meadow-place-work,
+.meadow-walker[data-place="school"]:not([data-activity="sleep"]) .meadow-place-school,
+.meadow-walker[data-place="kindergarten"]:not([data-activity="sleep"]) .meadow-place-kindergarten {
   display: inline;
 }
 /* The umbrella only while walking or standing. */
@@ -183,6 +194,14 @@
 
 .meadow-walker[data-activity="bubbles"] .meadow-arm-b { transform: rotate(-20deg); }
 .meadow-walker[data-activity="icecream"] .meadow-arm-b { transform: rotate(-25deg); }
+.meadow-walker[data-activity="coffee"] .meadow-arm-b { transform: rotate(-25deg); }
+
+/* Driving: arms forward to the wheel, wheels turning, a gentle rumble. In the bus: sitting still. */
+.meadow-walker[data-activity="car"] .meadow-arm { transform: rotate(-60deg); }
+.meadow-walker:is([data-activity="car"], [data-activity="bus"]) .meadow-wheel { animation: meadow-spin 0.4s linear infinite; }
+.meadow-walker:is([data-activity="car"], [data-activity="bus"]) .meadow-bob { animation: meadow-bob 0.3s ease-in-out infinite; }
+.meadow-walker:is([data-activity="car"], [data-activity="bus"]) .meadow-shadow { opacity: 0; }
+.meadow-walker[data-activity="bus"] .meadow-figure { transform: translateY(-2px); }
 
 /* Asleep: lying on the grass with closed eyes. */
 .meadow-walker[data-activity="sleep"] .meadow-figure {

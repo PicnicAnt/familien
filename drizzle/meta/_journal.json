@@ -225,6 +225,13 @@
       "when": 1797792140705,
       "tag": "0031_birka_schedule",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797793226560,
+      "tag": "0032_family_week",
+      "breakpoints": true
     }
   ]
 }

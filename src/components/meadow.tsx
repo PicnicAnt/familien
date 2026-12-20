@@ -6,7 +6,7 @@ import { Character } from "@/components/meadow-character";
 import { GroundWeather, SnowCover } from "@/components/meadow-weather";
 import { strings } from "@/lib/strings";
 import type { ActivityId } from "@/lib/activities";
-import { blockActivities, blockAt, scheduleActivities, type Schedule } from "@/lib/schedule";
+import { blockActivities, blockAt, blockFocus, placeOf, scheduleActivities, type Schedule, type SchedulePlace } from "@/lib/schedule";
 import { lookCondition, type LookCondition, type LookId } from "@/lib/looks";
 import type { SkyPhase } from "@/lib/sky";
 import "./meadow.css";
@@ -110,6 +110,9 @@ const PACE: Record<Activity, { speed: number; duration: [number, number] }> = {
   bubbles: { speed: 0, duration: [5000, 10000] },
   icecream: { speed: 0, duration: [5000, 10000] },
   sleep: { speed: 0, duration: [8000, 18000] },
+  coffee: { speed: 0, duration: [5000, 10000] },
+  car: { speed: 3.2, duration: [8000, 16000] },
+  bus: { speed: 2.2, duration: [8000, 16000] },
 };
 
 type Walker = {
@@ -135,6 +138,8 @@ type Walker = {
   hitAt: number;
   /** The pretend time they last chose by (simulationVersion). */
   seen?: number;
+  /** Where their schedule has them: shown over their head ($ at work, letters at school …). */
+  place?: SchedulePlace | null;
 };
 
 const random = (min: number, max: number) => min + Math.random() * (max - min);
@@ -156,12 +161,11 @@ const pick = <T,>(values: readonly T[]) => values[Math.floor(Math.random() * val
  * about); otherwise one of their own.
  */
 function nextActivity(walker: Walker, member: MeadowMember, now: Date): Activity {
-  if (walker.activity !== "idle") return "idle";
   const block = blockAt(member.schedule, now);
-  if (block) {
-    const settled = block.kind === "work" || block.kind === "lesson";
-    return Math.random() < (settled ? 0.9 : 0.7) ? pick(blockActivities(block)) : "walking";
-  }
+  // Asleep or driving: no pauses, they go on until the block ends.
+  if (block && blockFocus(block) === 1) return pick(blockActivities(block));
+  if (walker.activity !== "idle") return "idle";
+  if (block) return Math.random() < blockFocus(block) ? pick(blockActivities(block)) : "walking";
   const own = member.activities;
   return own.length > 0 && Math.random() < 0.55 ? pick(own) : "walking";
 }
@@ -570,7 +574,9 @@ export function Family({ members }: { members: MeadowMember[] }) {
               walker.seen = simulationVersion.current;
             }
             if (time >= walker.until) {
-              walker.activity = nextActivity(walker, members[index], simulatedNow(simulationRef.current));
+              const now = simulatedNow(simulationRef.current);
+              walker.activity = nextActivity(walker, members[index], now);
+              walker.place = placeOf(blockAt(members[index].schedule, now));
               const [min, max] = PACE[walker.activity].duration;
               walker.until = time + random(min, max);
               // Sometimes set off the other way after a pause.
@@ -600,6 +606,8 @@ export function Family({ members }: { members: MeadowMember[] }) {
           const activity = walker.mode === "walk" ? walker.activity : "idle";
           const direction = walker.direction === 1 ? "right" : "left";
           if (body.dataset.activity !== activity) body.dataset.activity = activity;
+          const place = walker.place ?? "";
+          if ((body.dataset.place ?? "") !== place) body.dataset.place = place;
           if (body.dataset.direction !== direction) body.dataset.direction = direction;
         });
         // Otherwise a round ends when everyone (and the log) has been still for a while. Out

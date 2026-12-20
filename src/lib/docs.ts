@@ -281,7 +281,9 @@ export const OTHER_FLOWS: FlowDoc[] = [
     text: [
       "Hvert medlem har et ugeskema under Medlemmer: arbejde, børnehave, SFO, frikvarter og skoletimer med fag, fra et klokkeslæt til et andet.",
       "Figuren i græsset laver det, skemaet siger lige nu, efter telefonens ur: arbejde er computer og telefon, matematik er computer, idræt er fodbold, frikvarter er leg og så videre. Uden for skemaet laver de deres egne aktiviteter.",
-      "Skabelonerne (arbejde, børnehave, 0. og 5. klasse) er et sted at starte. Ret tider og fag til det rigtige skema.",
+      "Søvn, bil og bus står også på skemaet: mens de sover eller kører, holder de ingen pauser. En blok kan ikke gå over midnat, så søvn fra 20 til 7 er 20:00–23:59 og 00:00–07:00.",
+      "Over hovedet stiger små tegn op efter, hvor skemaet har dem: $ på arbejde, bogstaver i skolen og hjerter i børnehaven.",
+      "Skabelonerne (arbejde med bil eller bus, børnehave, 0. og 5. klasse) er et sted at starte, med søvn i. Ret tider og fag til det rigtige skema.",
     ],
     code: "src/lib/schedule.ts, src/app/(app)/family/schedule-editor.tsx, src/components/meadow.tsx",
   },

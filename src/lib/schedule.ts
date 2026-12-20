@@ -9,7 +9,10 @@ import type { ActivityId } from "@/lib/activities";
 
 /** What a block of the day is, and what they do on the grass meanwhile. */
 export const SCHEDULE_KINDS = {
-  work: { label: "Arbejde", emoji: "💼", activities: ["computer", "phone"] },
+  work: { label: "Arbejde", emoji: "💼", activities: ["computer", "coffee"] },
+  car: { label: "Kører bil", emoji: "🚗", activities: ["car"] },
+  bus: { label: "Kører bus", emoji: "🚌", activities: ["bus"] },
+  sleep: { label: "Sover", emoji: "😴", activities: ["sleep"] },
   kindergarten: { label: "Børnehave", emoji: "🧸", activities: ["swing", "bubbles", "jumprope", "dance", "football"] },
   lesson: { label: "Skoletime", emoji: "🏫", activities: ["reading"] },
   break: { label: "Frikvarter", emoji: "🔔", activities: ["football", "jumprope", "swing", "kite"] },
@@ -80,10 +83,34 @@ function weekday(date: Date) {
 const clock = (date: Date) =>
   `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 
-/** The block going on at this moment, if any. */
+/**
+ * The block going on at this moment, if any. A block can't run past midnight: sleep from 20 to 7
+ * is 20:00–23:59 one day and 00:00–07:00 the next, so 23:59 as the end takes in the last minute.
+ */
 export function blockAt(schedule: Schedule, date: Date): ScheduleBlock | null {
   const now = clock(date);
-  return schedule[weekday(date)]?.find((block) => block.start <= now && now < block.end) ?? null;
+  return (
+    schedule[weekday(date)]?.find((block) => block.start <= now && (now < block.end || block.end === "23:59")) ?? null
+  );
+}
+
+/**
+ * What the figure shows over their head while a block is on: money at work, letters at school
+ * (breaks too), hearts in kindergarten. Null: nothing.
+ */
+export type SchedulePlace = "work" | "school" | "kindergarten";
+export function placeOf(block: ScheduleBlock | null): SchedulePlace | null {
+  if (!block) return null;
+  if (block.kind === "work") return "work";
+  if (block.kind === "lesson" || block.kind === "break") return "school";
+  if (block.kind === "kindergarten") return "kindergarten";
+  return null;
+}
+
+/** How sure the figure is to do the block's activity rather than walk about (sleeping and driving: always). */
+export function blockFocus(block: ScheduleBlock): number {
+  if (block.kind === "sleep" || block.kind === "car" || block.kind === "bus") return 1;
+  return block.kind === "work" || block.kind === "lesson" ? 0.9 : 0.7;
 }
 
 /** What they do on the grass during a block: the subject's activities in a lesson, else the kind's. */
@@ -137,18 +164,44 @@ const BREAKS: [string, string][] = [
   ["11:30", "12:00"],
 ];
 
+/** Every day, each day's blocks plus the day's sleep, in order. */
+const withSleep = (schedule: Schedule, sleep: (day: number) => ScheduleBlock[]): Schedule =>
+  schedule.map((blocks, day) => [...blocks, ...sleep(day)].sort((a, b) => a.start.localeCompare(b.start)));
+
+const sleepBlock = (start: string, end: string): ScheduleBlock => ({ start, end, kind: "sleep", subject: null });
+
+/** Children sleep from 20 to 7, every day. */
+export const childSleep = (): ScheduleBlock[] => [sleepBlock("00:00", "07:00"), sleepBlock("20:00", "23:59")];
+
+/** Grown-ups from 22 to 6 on weekdays, from 23 to 7 at the weekend (Friday and Saturday night). */
+export const adultSleep = (day: number): ScheduleBlock[] => [
+  sleepBlock("00:00", day >= 5 ? "07:00" : "06:00"),
+  sleepBlock(day === 4 || day === 5 ? "23:00" : "22:00", "23:59"),
+];
+
+/** Work from 8 to 16, with half an hour in the car or on the bus before and after. */
+const workDay = (by: "car" | "bus"): ScheduleBlock[] => [
+  { start: "07:30", end: "08:00", kind: by, subject: null },
+  { start: "08:00", end: "16:00", kind: "work", subject: null },
+  { start: "16:00", end: "16:30", kind: by, subject: null },
+];
+
 export const SCHEDULE_TEMPLATES = {
-  work: {
-    label: "Arbejde 8–16",
-    schedule: weekdays(() => [{ start: "08:00", end: "16:00", kind: "work", subject: null }]),
+  workCar: {
+    label: "Arbejde, bil",
+    schedule: withSleep(weekdays(() => workDay("car")), adultSleep),
+  },
+  workBus: {
+    label: "Arbejde, bus",
+    schedule: withSleep(weekdays(() => workDay("bus")), adultSleep),
   },
   kindergarten: {
     label: "Børnehave 8–15",
-    schedule: weekdays(() => [{ start: "08:00", end: "15:00", kind: "kindergarten", subject: null }]),
+    schedule: withSleep(weekdays(() => [{ start: "08:00", end: "15:00", kind: "kindergarten", subject: null }]), childSleep),
   },
   class0: {
     label: "0. klasse",
-    schedule: weekdays((day) => {
+    schedule: withSleep(weekdays((day) => {
       const subjects: SubjectId[][] = [
         ["dansk", "dansk", "matematik", "idraet"],
         ["dansk", "matematik", "musik", "natur"],
@@ -160,12 +213,12 @@ export const SCHEDULE_TEMPLATES = {
         ...schoolDay(LESSONS, BREAKS, subjects[day]),
         { start: "11:30", end: "16:00", kind: "sfo", subject: null },
       ];
-    }),
+    }), childSleep),
   },
   /** Birka's own week in 5. klasse, from the timetable on her wall. */
   class5: {
     label: "5. klasse",
-    schedule: weekdays((day) => {
+    schedule: withSleep(weekdays((day) => {
       const subjects: SubjectId[][] = [
         ["dansk", "dansk", "haandvaerk", "haandvaerk", "svoemning", "svoemning"],
         ["matematik", "matematik", "kristendom", "kristendom", "engelsk", "engelsk"],
@@ -174,7 +227,7 @@ export const SCHEDULE_TEMPLATES = {
         ["musik", "musik", "dansk", "dansk", "matematik", "matematik"],
       ];
       return schoolDay(LESSONS, BREAKS, subjects[day]);
-    }),
+    }), childSleep),
   },
 } as const satisfies Record<string, { label: string; schedule: Schedule }>;
 

@@ -185,12 +185,98 @@ export function Character({
             <circle cx="36.5" cy="28" r="2.4" strokeWidth="1" />
           </g>
         )}
+        {has("coffee") && (
+          <g className="meadow-prop meadow-prop-coffee">
+            <path d="M30 33 L37 33 L36.2 40 Q36 41 35 41 L32 41 Q31 41 30.8 40 Z" fill="#f2f2f2" />
+            <path d="M37 34.5 Q40 34.5 40 37 Q40 39.5 36.5 39" stroke="#f2f2f2" strokeWidth="1.2" fill="none" />
+            <rect x="30.6" y="33.6" width="5.8" height="1.4" fill="#6b3e1d" />
+          </g>
+        )}
         {has("icecream") && (
           <g className="meadow-prop meadow-prop-icecream">
             <path d="M30.5 35 L33.5 44 L36.5 35 Z" fill="#d9a066" />
             <circle cx="33.5" cy="33" r="3.4" fill="#ff9fc4" />
           </g>
         )}
+      </g>
+
+      {has("car") && (
+        // The family's car, a black VW Touran: a tall people carrier with a long roof and a short
+        // bonnet. In front of the figure, with the driver's head and shoulders in the side window.
+        <g className="meadow-prop meadow-prop-car meadow-facing">
+          <path
+            fillRule="evenodd"
+            d="M-14 48 L-14 7 Q-14 0 -7 0 L33 0 Q37 0 40 3 L47 17 Q55 19 56 26 L56 46 Q56 48 54 48 Z M5 4 L33 4 L39 21 L5 21 Z M11 0 L29 0 L29 4 L11 4 Z"
+            fill="#1d2027"
+          />
+          {/* The sunroof open: its glass slid back onto the roof, the driver's head out in the air. */}
+          <rect x="-6" y="-2.5" width="17" height="2.5" rx="1" fill="#3b4a63" />
+          {/* Rear windows, tinted, and the line along the side. */}
+          <path d="M-10 4 L1 4 L1 21 L-10 21 Q-11 21 -11 20 L-11 6 Q-11 4 -10 4 Z" fill="#3b4a63" opacity="0.8" />
+          <path d="M-14 31 L56 31" stroke="#3a3f4a" strokeWidth="1.2" />
+          <path d="M3 4 L3 21" stroke="#2c3039" strokeWidth="2" />
+          <rect x="52" y="25" width="4" height="3" rx="1" fill="#ffe08a" />
+          <rect x="-14" y="24" width="2.5" height="4" rx="1" fill="#e05a5a" />
+          <rect x="-14" y="42" width="70" height="3" rx="1.5" fill="#2c3039" />
+          {[-2, 43].map((cx) => (
+            <g key={cx}>
+              <circle cx={cx} cy="49" r="6.5" fill="#0d0f13" />
+              <g className="meadow-wheel">
+                <circle cx={cx} cy="49" r="3" fill="#a6adbd" />
+                <line x1={cx - 5} y1="49" x2={cx + 5} y2="49" stroke="#5b637b" strokeWidth="1" />
+                <line x1={cx} y1="44" x2={cx} y2="54" stroke="#5b637b" strokeWidth="1" />
+              </g>
+            </g>
+          ))}
+        </g>
+      )}
+      {has("bus") && (
+        // A bus with the passenger's head and shoulders in its middle window.
+        <g className="meadow-prop meadow-prop-bus meadow-facing">
+          <path
+            fillRule="evenodd"
+            d="M-16 -4 Q-16 -8 -12 -8 L52 -8 Q58 -8 58 0 L58 50 L-16 50 Z M7 0 L33 0 L33 26 L7 26 Z"
+            fill="#f4a63b"
+          />
+          <rect x="-12" y="0" width="15" height="14" rx="2" fill="#bfe6ff" opacity="0.7" />
+          <rect x="37" y="0" width="17" height="14" rx="2" fill="#bfe6ff" opacity="0.7" />
+          <rect x="-16" y="30" width="74" height="3" fill="#d9822b" />
+          <rect x="54" y="38" width="4" height="4" rx="1" fill="#ffe08a" />
+          {[-5, 45].map((cx) => (
+            <g key={cx}>
+              <circle cx={cx} cy="51" r="5.5" fill={DARK} />
+              <g className="meadow-wheel">
+                <circle cx={cx} cy="51" r="2.2" fill="#9aa3b8" />
+                <line x1={cx - 4.5} y1="51" x2={cx + 4.5} y2="51" stroke="#5b637b" strokeWidth="1" />
+              </g>
+            </g>
+          ))}
+        </g>
+      )}
+      {has("car") && (
+        // Music on, up through the open sunroof.
+        <g className="meadow-prop meadow-prop-car meadow-notes" fill="#ffe08a" fontSize="10">
+          <text x="18" y="-4">♪</text>
+          <text x="24" y="-6">♫</text>
+          <text x="14" y="-6">♪</text>
+        </g>
+      )}
+      {/* Over the head while the schedule has them somewhere: money at work, letters at
+          school, hearts in kindergarten (meadow.css shows the one for [data-place]). */}
+      <g className="meadow-place meadow-place-work meadow-floaters" fill="#7ee0a1" fontWeight="800" fontSize="11">
+        <text x="31" y="2">$</text>
+        <text x="34" y="2">$</text>
+        <text x="29" y="2">$</text>
+      </g>
+      <g className="meadow-place meadow-place-school meadow-floaters" fill="#9fc8ff" fontWeight="800" fontSize="10">
+        <text x="31" y="2">A</text>
+        <text x="34" y="2">B</text>
+        <text x="29" y="2">C</text>
+      </g>
+      <g className="meadow-place meadow-place-kindergarten meadow-floaters" fill="#ff9fc4" fontSize="10">
+        <text x="31" y="2">♥</text>
+        <text x="34" y="2">★</text>
+        <text x="29" y="2">♥</text>
       </g>
 
       {has("football") && (
@@ -222,6 +308,13 @@ export function Character({
           <circle cx="39" cy="24" r="2.5" />
           <circle cx="40" cy="22" r="1.8" />
           <circle cx="38" cy="25" r="3" />
+        </g>
+      )}
+      {has("coffee") && (
+        <g className="meadow-prop meadow-prop-coffee meadow-floaters" stroke="#e8e8e8" strokeWidth="0.8" fill="none" strokeLinecap="round">
+          <path d="M32 30 q-1.5 -2 0 -4" />
+          <path d="M34.5 30 q-1.5 -2 0 -4" />
+          <path d="M33 30 q1.5 -2 0 -4" />
         </g>
       )}
       {has("sleep") && (
