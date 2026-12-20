@@ -113,6 +113,7 @@ const PACE: Record<Activity, { speed: number; duration: [number, number] }> = {
   coffee: { speed: 0, duration: [5000, 10000] },
   car: { speed: 3.2, duration: [8000, 16000] },
   bus: { speed: 2.2, duration: [8000, 16000] },
+  swim: { speed: 0.7, duration: [8000, 16000] },
 };
 
 type Walker = {

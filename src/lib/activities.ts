@@ -22,6 +22,7 @@ export const ACTIVITIES = {
   coffee: { label: "Drikke kaffe", emoji: "☕" },
   car: { label: "Køre bil", emoji: "🚗" },
   bus: { label: "Køre bus", emoji: "🚌" },
+  swim: { label: "Svømme", emoji: "🏊" },
 } as const;
 
 export type ActivityId = keyof typeof ACTIVITIES;

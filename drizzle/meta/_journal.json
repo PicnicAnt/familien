@@ -232,6 +232,13 @@
       "when": 1797793226560,
       "tag": "0032_family_week",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797793796065,
+      "tag": "0033_birka_swimming",
+      "breakpoints": true
     }
   ]
 }

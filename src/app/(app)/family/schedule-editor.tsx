@@ -22,7 +22,7 @@ import { saveSchedule } from "./actions";
 const t = strings.family;
 
 /** One choice for what a block is: a kind, or a lesson in a subject ("lesson:dansk"). */
-type What = "work" | "car" | "bus" | "kindergarten" | "break" | "sfo" | "sleep" | `lesson:${string}`;
+type What = "work" | "car" | "bus" | "kindergarten" | "break" | "sfo" | "swimming" | "sleep" | `lesson:${string}`;
 
 const emoji = (value: string) => (
   <span aria-hidden className="w-5 text-center text-base leading-none">
@@ -31,7 +31,7 @@ const emoji = (value: string) => (
 );
 
 const WHAT_OPTIONS: SelectOption<What>[] = [
-  ...(["work", "car", "bus", "kindergarten", "sfo", "break", "sleep"] as const).map((kind) => ({
+  ...(["work", "car", "bus", "kindergarten", "sfo", "break", "swimming", "sleep"] as const).map((kind) => ({
     value: kind,
     label: SCHEDULE_KINDS[kind].label,
     icon: emoji(SCHEDULE_KINDS[kind].emoji),

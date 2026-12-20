@@ -13,6 +13,7 @@ export const SCHEDULE_KINDS = {
   car: { label: "Kører bil", emoji: "🚗", activities: ["car"] },
   bus: { label: "Kører bus", emoji: "🚌", activities: ["bus"] },
   sleep: { label: "Sover", emoji: "😴", activities: ["sleep"] },
+  swimming: { label: "Svømning (fritid)", emoji: "🏊", activities: ["swim"] },
   kindergarten: { label: "Børnehave", emoji: "🧸", activities: ["swing", "bubbles", "jumprope", "dance", "football"] },
   lesson: { label: "Skoletime", emoji: "🏫", activities: ["reading"] },
   break: { label: "Frikvarter", emoji: "🔔", activities: ["football", "jumprope", "swing", "kite"] },
@@ -32,7 +33,7 @@ export const SUBJECTS = {
   historie: { label: "Historie", emoji: "🏰", activities: ["reading"] },
   kristendom: { label: "Kristendom", emoji: "⛪", activities: ["reading"] },
   idraet: { label: "Idræt", emoji: "⚽", activities: ["football", "jumprope", "bike"] },
-  svoemning: { label: "Svømning", emoji: "🏊", activities: ["bubbles"] },
+  svoemning: { label: "Svømning", emoji: "🏊", activities: ["swim"] },
   musik: { label: "Musik", emoji: "🎵", activities: ["guitar", "dance"] },
   billedkunst: { label: "Billedkunst", emoji: "🎨", activities: ["reading", "bubbles"] },
   haandvaerk: { label: "Håndværk og design", emoji: "🪚", activities: ["reading"] },
@@ -109,7 +110,7 @@ export function placeOf(block: ScheduleBlock | null): SchedulePlace | null {
 
 /** How sure the figure is to do the block's activity rather than walk about (sleeping and driving: always). */
 export function blockFocus(block: ScheduleBlock): number {
-  if (block.kind === "sleep" || block.kind === "car" || block.kind === "bus") return 1;
+  if (block.kind === "sleep" || block.kind === "car" || block.kind === "bus" || block.kind === "swimming") return 1;
   return block.kind === "work" || block.kind === "lesson" ? 0.9 : 0.7;
 }
 
@@ -226,7 +227,9 @@ export const SCHEDULE_TEMPLATES = {
         ["dansk", "dansk", "engelsk", "engelsk", "madkundskab", "madkundskab"],
         ["musik", "musik", "dansk", "dansk", "matematik", "matematik"],
       ];
-      return schoolDay(LESSONS, BREAKS, subjects[day]);
+      // Swimming on Tuesday evenings, after school.
+      const evening: ScheduleBlock[] = day === 1 ? [{ start: "18:00", end: "19:00", kind: "swimming", subject: null }] : [];
+      return [...schoolDay(LESSONS, BREAKS, subjects[day]), ...evening];
     }), childSleep),
   },
 } as const satisfies Record<string, { label: string; schedule: Schedule }>;
