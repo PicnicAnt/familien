@@ -6,7 +6,6 @@ import { strings } from "@/lib/strings";
 
 const t = strings.recipes;
 const CHANGE_EVENT = "familien:servings";
-const MAX = 30;
 
 function storageKey(dish: string) {
   return `familien:servings:${dish.trim().toLocaleLowerCase("da-DK")}`;
@@ -37,7 +36,8 @@ export function useServings(dish: string, base: number | null): [number | null, 
 
   function set(next: number) {
     if (base === null) return;
-    const clamped = Math.min(MAX, Math.max(1, next));
+    // No upper limit: a page's "100" may mean 100 cookies.
+    const clamped = Math.max(1, next);
     try {
       if (clamped === base) localStorage.removeItem(key);
       else localStorage.setItem(key, String(clamped));
@@ -95,7 +95,6 @@ export function ServingsStepper({
       <button
         type="button"
         onClick={() => onChange(count + 1)}
-        disabled={count >= MAX}
         aria-label={t.more}
         className={button}
       >

@@ -15,6 +15,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     date: "2026-12-20",
     summary: "Opskrifter fra nettet og fra et link, opskriftskort med tegninger, enklere tilbudskort, Medlemmer, ikoner ved overskrifterne",
     items: [
+      "Antal personer i en opskrift har ikke længere en øvre grænse (før 30 med + og 100 fra en side) – fx pebernødder, hvor siden skriver 100.",
       "Opskriftskortene er enklere og har en lille tegning af retten i samme stil som appens ikoner (Claude tegner den én gang pr. opskrift). Tiden står som et lille ikon efter navnet, og antal ingredienser, trin, personer og \"Har x af y\" er fjernet.",
       "Opskrifter: indsæt et link til en opskrift i søgefeltet, og tryk på link-knappen eller Enter – opskriften gemmes med ingredienser og trin og åbnes. Skriv i stedet hvad du har lyst til, og tryk på globussen for at få 5 opskrifter fra nettet at vælge imellem; den du vælger, gemmes.",
       "Hver sides overskrift har nu et ikon – det samme som i menuen eller på knappen, der fører til siden (en liste viser sit eget ikon). Kortene på Oversigt har også ikoner. Opskrifter har \"Til madplanen\" som et ikon.",

@@ -170,11 +170,10 @@ export function RecipeForm({ id, initial }: { id: string | null; initial: Recipe
             type="number"
             inputMode="numeric"
             min={1}
-            max={100}
             value={draft.servings ?? ""}
             onChange={(event) => {
               const value = Number(event.target.value);
-              patch({ servings: event.target.value && value > 0 ? Math.min(100, Math.round(value)) : null });
+              patch({ servings: event.target.value && value > 0 ? Math.round(value) : null });
             }}
             className={`${input} w-28`}
           />

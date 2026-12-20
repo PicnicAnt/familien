@@ -7,7 +7,7 @@ export const RecipeDraftSchema = z.object({
   description: z.string().trim().max(1000),
   cookingTime: z.enum(["quick", "normal", "long"]),
   /** How many people, or null when unknown. */
-  servings: z.number().int().min(1).max(100).nullable(),
+  servings: z.number().int().min(1).nullable(),
   ingredients: z
     .array(
       z.object({

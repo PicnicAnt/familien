@@ -42,7 +42,7 @@ export function parseServings(servings: string | null | undefined): number | nul
   if (!servings) return null;
   const match = /\d+/.exec(servings);
   const value = match ? Number(match[0]) : 0;
-  return value > 0 && value <= 100 ? value : null;
+  return value > 0 ? value : null;
 }
 
 /** An amount for `factor` times as many: "400 g" × 1.5 → "600 g"; text without a number stays. */
