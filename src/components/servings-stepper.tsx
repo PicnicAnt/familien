@@ -78,7 +78,8 @@ export function ServingsStepper({
           <path d="M5 10h10" strokeLinecap="round" />
         </svg>
       </button>
-      <div className="min-w-[6.5rem] text-center" aria-live="polite">
+      {/* A fixed width: the buttons stay put however the text under the number changes. */}
+      <div className={`shrink-0 text-center whitespace-nowrap ${large ? "w-48" : "w-36"}`} aria-live="polite">
         <span className={`block font-semibold tabular-nums ${large ? "text-2xl" : "text-lg"}`}>
           <CountField count={count} onChange={onChange} />
           {count === 1 ? " person" : " personer"}
@@ -87,9 +88,10 @@ export function ServingsStepper({
           <button
             type="button"
             onClick={() => onChange(base)}
+            aria-label={t.servingsBack(servingsLabel(base))}
             className={`text-stone-500 underline-offset-2 hover:underline ${large ? "text-base" : "text-xs"}`}
           >
-            {t.servingsOriginal(servingsLabel(base))}
+            {t.servingsOriginal(base)}
           </button>
         )}
       </div>
