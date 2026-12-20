@@ -13,10 +13,11 @@ export type ReleaseNote = {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-20",
-    summary: "Opskrifter fra nettet og fra et link, sjov 404-side, opskriftskort med tegninger, enklere tilbudskort, Medlemmer, ikoner ved overskrifterne",
+    summary: "Opskrifter fra nettet og fra et link, sjov 404-side, sitemap og datamodel, opskriftskort med tegninger, enklere tilbudskort, Medlemmer, ikoner ved overskrifterne",
     items: [
       "De 5 opskrifter fra nettet står nu som madplanens forslag: nummereret i en lilla cirkel, i en ramme. Mens den valgte læses, kører regnbuen kun rundt om dens nummer.",
       "Går du tilbage til Opskrifter efter at have tilføjet en opskrift fra et link eller fra nettet, står den ikke længere og læser.",
+      "Dokumentation har fået et sitemap med alle sider og en datamodel med databasens tabeller, kolonner og relationer.",
       "En side, der ikke findes, viser nu \"4🔍4\" med et forstørrelsesglas, der kigger rundt, og familien, der leder efter den: én ad gangen, hver med sin egen lilla taleboble lige over hovedet.",
       "Fold-ud-områder (dagene i madplanen og medlemmerne) skifter nu i ét hug: den gamle lukker i samme øjeblik, som den nye åbner, så siden ikke flimrer.",
       "Lav mad: når du krydser en ingrediens af, går den videre til den næste (med lilla ramme), ligesom ved trinene. Er alle krydset af, går den til det næste trin.",

@@ -2,7 +2,9 @@ import { cache, Suspense, type ReactNode } from "react";
 import { ListIcon } from "@/components/list-icons";
 import { AI_PROMPTS, type AiPrompt } from "@/lib/ai-prompts";
 import { getUsageOverview } from "@/lib/ai-usage";
-import { AI_FLOWS, OTHER_FLOWS, type AiFlowDoc } from "@/lib/docs";
+import Link from "next/link";
+import { AI_FLOWS, OTHER_FLOWS, SITEMAP, type AiFlowDoc, type SitemapPage } from "@/lib/docs";
+import { ALL_TABLES, DATA_MODEL, describeTable } from "@/lib/docs-data-model";
 import { requireUser } from "@/lib/session";
 import { strings } from "@/lib/strings";
 import { SubpageHeader } from "../subpage-header";
@@ -35,6 +37,14 @@ export default function DocsPage() {
           {flow.code && <Code paths={flow.code} />}
         </Section>
       ))}
+      <Section id="sitemap" title={t.sitemapTitle} icon={OTHER_ICONS.sitemap} note={t.sitemapNote}>
+        <p className="text-[0.95rem] leading-relaxed text-stone-700">{t.sitemapIntro}</p>
+        <Sitemap pages={SITEMAP} />
+        <Code paths="src/app" />
+      </Section>
+      <Section id="datamodel" title={t.dataModelTitle} icon={OTHER_ICONS.datamodel} note={t.dataModelNote(ALL_TABLES.length)}>
+        <DataModel />
+      </Section>
       </div>
     </div>
   );
@@ -119,6 +129,20 @@ const OTHER_ICONS: Record<string, ReactNode> = {
       <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
     </Line>
   ),
+  sitemap: (
+    <Line>
+      <rect x="9" y="3" width="6" height="5" rx="1" />
+      <rect x="3" y="16" width="6" height="5" rx="1" />
+      <rect x="15" y="16" width="6" height="5" rx="1" />
+      <path d="M12 8v4M6 16v-4h12v4" />
+    </Line>
+  ),
+  datamodel: (
+    <Line>
+      <ellipse cx="12" cy="5.5" rx="7.5" ry="2.5" />
+      <path d="M4.5 5.5v13c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5v-13M4.5 12c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5" />
+    </Line>
+  ),
   forbrug: (
     <Line>
       <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
@@ -200,4 +224,69 @@ function Prompt({ prompt }: { prompt: AiPrompt }) {
 
 function Code({ paths }: { paths: string }) {
   return <p className="mt-3 font-mono text-[11px] break-words text-stone-500">{paths}</p>;
+}
+
+/** The pages as a tree: each one under the page it is reached from. */
+function Sitemap({ pages, nested = false }: { pages: SitemapPage[]; nested?: boolean }) {
+  return (
+    <ul className={nested ? "mt-2 space-y-2 border-l-2 border-stone-200 pl-3" : "mt-4 space-y-3"}>
+      {pages.map((page) => (
+        <li key={page.path}>
+          <p className="flex flex-wrap items-baseline gap-x-2">
+            {/* A page without a varying part can be opened from here. */}
+            {page.path.includes("[") || page.path.includes("…") ? (
+              <span className="font-semibold text-stone-900">{page.title}</span>
+            ) : (
+              <Link href={page.path} className="font-semibold text-lilac hover:underline">
+                {page.title}
+              </Link>
+            )}
+            <code className="font-mono text-xs text-stone-500">{page.path}</code>
+          </p>
+          <p className="text-sm leading-snug text-stone-600">{page.text}</p>
+          {page.children && <Sitemap pages={page.children} nested />}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The database's tables by area, each with its columns as the schema has them. */
+function DataModel() {
+  const described = new Set(DATA_MODEL.flatMap((group) => group.tables.map((entry) => entry.table)));
+  const missing = ALL_TABLES.filter((table) => !described.has(table)).map((table) => describeTable(table).name);
+  return (
+    <div className="space-y-5">
+      <p className="text-[0.95rem] leading-relaxed text-stone-700">{t.dataModelIntro}</p>
+      {missing.length > 0 && <p className="text-sm text-amber-600">{t.dataModelMissing(missing.join(", "))}</p>}
+      {DATA_MODEL.map((group) => (
+        <section key={group.group} className="space-y-3">
+          <h3 className="text-sm font-semibold tracking-wide text-stone-500 uppercase">{group.group}</h3>
+          {group.tables.map((entry) => {
+            const table = describeTable(entry.table);
+            return (
+              <div key={table.name} className="rounded-xl bg-stone-100/60 p-3.5 ring-1 ring-stone-200">
+                <p className="font-mono text-sm font-semibold text-stone-900">{table.name}</p>
+                <p className="mt-0.5 text-sm leading-snug text-stone-600">{entry.text}</p>
+                <ul className="mt-2.5 divide-y divide-stone-200/70 font-mono text-xs">
+                  {table.columns.map((column) => (
+                    <li key={column.name} className="flex flex-wrap items-baseline gap-x-2 py-1">
+                      <span className="text-stone-800">
+                        {column.key && <span aria-label="primærnøgle">🔑 </span>}
+                        {column.name}
+                        {column.nullable && <span className="text-stone-500">?</span>}
+                      </span>
+                      <span className="text-stone-500">{column.type}</span>
+                      {column.references && <span className="text-lilac">→ {column.references}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+        </section>
+      ))}
+      <Code paths="src/lib/db/schema.ts, drizzle/" />
+    </div>
+  );
 }

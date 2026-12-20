@@ -294,3 +294,61 @@ export const OTHER_FLOWS: FlowDoc[] = [
     code: "src/lib/ai-usage.ts",
   },
 ];
+
+/** One page of the app, for the sitemap. A path with [brackets] has a part that varies. */
+export type SitemapPage = { path: string; title: string; text: string; children?: SitemapPage[] };
+
+/** Every page, as the menu and links lead to them. Keep it in step with src/app. */
+export const SITEMAP: SitemapPage[] = [
+  {
+    path: "/",
+    title: "Oversigt",
+    text: "Dagens aftaler, aftensmaden og listerne, med familien på græsset i bunden.",
+    children: [
+      {
+        path: "/lists",
+        title: "Lister",
+        text: "Alle lister: indkøb, huskelister, ønskesedler og hvad I har på lager.",
+        children: [
+          { path: "/lists/[id]", title: "En liste", text: "Varerne på listen, sorteret efter afdeling, med “Mangler vi?” og deling." },
+          { path: "/shopping", title: "Indkøb", text: "Fast adresse til standardlisten (appens genvej). Sender videre til den." },
+        ],
+      },
+      { path: "/calendar", title: "Kalender", text: "Familiens Google-kalender." },
+      {
+        path: "/meals",
+        title: "Madplan",
+        text: "Ugens aftensmad: forslag, ingredienser, hvem der er hjemme, og tilbud.",
+        children: [
+          { path: "/meals/[dato]/cook", title: "Lav mad", text: "Dagens ret trin for trin, med timere og antal personer." },
+          {
+            path: "/recipes",
+            title: "Opskrifter",
+            text: "Gemte opskrifter med tegning og tid. Søg på nettet eller indsæt et link.",
+            children: [
+              { path: "/recipes/new", title: "Ny opskrift", text: "Skriv en opskrift selv." },
+              { path: "/recipes/[id]", title: "En opskrift", text: "Ingredienser, trin, stjerner og antal personer." },
+              { path: "/recipes/[id]/edit", title: "Ret opskrift", text: "Ret navn, ingredienser og trin." },
+              { path: "/recipes/[id]/cook", title: "Lav mad", text: "Opskriften trin for trin, som i madplanen." },
+            ],
+          },
+          { path: "/family", title: "Medlemmer", text: "Familien: hvad de kan lide og ikke lide, højde og udseende." },
+        ],
+      },
+      { path: "/stores", title: "Tilbud", text: "Ugens tilbud fra butikkerne. Læg dem på indkøbslisten." },
+      {
+        path: "/settings",
+        title: "Indstillinger",
+        text: "Lister i menuen og links til resten herunder.",
+        children: [
+          { path: "/usage", title: "Forbrug", text: "Hvad kaldene til Claude har kostet, og hvad der er tilbage." },
+          { path: "/settings/releases", title: "Nyheder", text: "Hvad der er lavet om, dag for dag." },
+          { path: "/settings/docs", title: "Dokumentation", text: "Denne side." },
+        ],
+      },
+    ],
+  },
+  { path: "/login", title: "Log ind", text: "Med Google. Kun e-mails i allowed_users kommer ind." },
+  { path: "/del/[token]", title: "Delt liste", text: "En liste delt med et link. Kan ses uden at logge ind; ønsker kan reserveres." },
+  { path: "/api/…", title: "API", text: "Login (Auth.js), listernes varer, annullering af AI-arbejde, og timerne, som en ekstern tjeneste kalder hvert minut." },
+];

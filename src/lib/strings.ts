@@ -36,6 +36,13 @@ export const strings = {
     costNone: "ikke brugt endnu",
     docsLink: "Sådan virker den",
     notInUse: "Ikke i brug lige nu",
+    sitemapTitle: "Sitemap",
+    sitemapNote: "Alle sider, og hvor de ligger",
+    sitemapIntro: "Siderne, som menuen og links fører til. En del i [klammer] skifter, fx en listes id.",
+    dataModelTitle: "Datamodel",
+    dataModelNote: (tables: number) => `Databasen: ${tables} tabeller`,
+    dataModelIntro: "Postgres (Neon) via Drizzle. Kolonnerne læses direkte fra skemaet. 🔑 er primærnøgle, → peger på en anden tabel, og ? betyder, at feltet kan være tomt.",
+    dataModelMissing: (names: string) => `Ikke beskrevet endnu: ${names}`,
   },
   usage: {
     title: "Claude-forbrug",
