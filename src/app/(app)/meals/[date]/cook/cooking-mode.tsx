@@ -153,6 +153,7 @@ export function CookingMode({
 
   const steps = recipe?.steps ?? [];
   const nextStep = steps.findIndex((_, index) => !doneSteps.has(index));
+  const nextIngredient = ingredients.findIndex((item) => !doneIngredients.has(item.name));
   const anyTicked = ticks.steps.length > 0 || ticks.ingredients.length > 0;
 
   const baseServings = parseServings(recipe?.servings);
@@ -189,23 +190,33 @@ export function CookingMode({
     // Ticked off: always bring the next step to the middle of the screen, with focus on it.
     if (!saved.steps.includes(index)) {
       const upcoming = steps.findIndex((_, step) => !next.includes(step));
-      if (upcoming !== -1) {
-        requestAnimationFrame(() => {
-          const item = document.getElementById(`cook-step-${upcoming}`);
-          const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-          item?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
-          item?.querySelector("button")?.focus({ preventScroll: true });
-        });
-      }
+      if (upcoming !== -1) bringUp(`cook-step-${upcoming}`);
     }
   }
 
+  // Like the steps: ticked off, the next ingredient comes to the middle, with focus on it.
+  // The last one ticked off: on to the step that is next.
   function toggleIngredient(name: string) {
     const saved = parseTicks(readRaw(key));
     const next = saved.ingredients.includes(name)
       ? saved.ingredients.filter((entry) => entry !== name)
       : [...saved.ingredients, name];
     writeTicks(key, { ...saved, ingredients: next });
+    if (saved.ingredients.includes(name)) return;
+    const upcoming = ingredients.findIndex((item) => !next.includes(item.name));
+    if (upcoming !== -1) return bringUp(`cook-ingredient-${upcoming}`);
+    const step = steps.findIndex((_, index) => !saved.steps.includes(index));
+    if (step !== -1) bringUp(`cook-step-${step}`);
+  }
+
+  /** An ingredient or step to the middle of the screen, with focus on its button. */
+  function bringUp(id: string) {
+    requestAnimationFrame(() => {
+      const item = document.getElementById(id);
+      const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      item?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+      (item?.tagName === "BUTTON" ? item : item?.querySelector("button"))?.focus({ preventScroll: true });
+    });
   }
 
   function restart() {
@@ -279,18 +290,22 @@ export function CookingMode({
                   {t.ingredients}
                 </h2>
                 <ul className="divide-y divide-stone-200">
-                  {ingredients.map((item) => {
+                  {ingredients.map((item, index) => {
                     const done = doneIngredients.has(item.name);
+                    // The first not ticked off is marked, like the step that is next.
+                    const current = index === nextIngredient;
                     const name = item.name.charAt(0).toLocaleUpperCase("da-DK") + item.name.slice(1);
                     return (
                       <li key={item.name}>
                         <button
                           type="button"
+                          id={`cook-ingredient-${index}`}
                           role="checkbox"
                           aria-checked={done}
+                          aria-current={current ? "step" : undefined}
                           onClick={() => toggleIngredient(item.name)}
-                          className={`flex min-h-16 w-full items-center gap-4 py-3 text-left text-2xl leading-snug transition ${
-                            done ? "opacity-45" : ""
+                          className={`flex min-h-16 w-full items-center gap-4 rounded-2xl py-3 text-left text-2xl leading-snug transition ${
+                            done ? "opacity-45" : current ? "-mx-3 w-[calc(100%+1.5rem)] bg-white px-3 ring-2 ring-lilac" : ""
                           }`}
                         >
                           <Tick done={done} />
