@@ -21,6 +21,8 @@ export type SavedRecipeDto = {
   rating: number | null;
   ingredients: { name: string; amount: string | null; emoji: string | null }[];
   recipe: MealRecipe | null;
+  /** The dish drawn as line paths (24 × 24); null while not drawn yet, empty if it failed. */
+  drawing: string[] | null;
 };
 
 type Row = typeof recipes.$inferSelect;
@@ -41,6 +43,7 @@ function toDto(row: Row): SavedRecipeDto {
       row.recipeUrl && row.recipeTitle
         ? { url: row.recipeUrl, title: row.recipeTitle, steps: row.recipeSteps, servings: row.recipeServings }
         : null,
+    drawing: row.drawing ?? null,
   };
 }
 

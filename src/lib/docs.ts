@@ -63,6 +63,20 @@ export const AI_FLOWS: AiFlowDoc[] = [
     code: "src/lib/recipe-finder.ts, src/lib/recipes.ts (matchSavedRecipe), src/app/(app)/recipes/actions.ts (findRecipesOnWeb, addRecipeFromWeb)",
   },
   {
+    feature: "recipe-drawing",
+    title: "Tegning af retten",
+    where: "Opskrifter: den lille tegning i cirklen på hvert opskriftskort",
+    trigger: "Opskrifter vises, og der er opskrifter, som ikke er tegnet endnu (nye, eller en opskrift, der har fået et nyt navn).",
+    model: "Haiku 5.5",
+    steps: [
+      "Haiku får rettens navn og beskrivelse og tegner den som et par streger på et 24 × 24-gitter, i samme stil som appens andre ikoner. Svaret er kun SVG-stier; serveren tjekker, at de kun indeholder tegnekommandoer og tal, før de gemmes.",
+      "Der tegnes højst 4 ad gangen; resten tegnes, når siden opdateres. Tegningen gemmes på opskriften, så den kun laves én gang. Lykkes den ikke, vises en pande i stedet, og den prøves ikke igen.",
+      "Det koster omkring 0,04 cent pr. opskrift.",
+    ],
+    saved: "Tegningen (stierne) på opskriften.",
+    code: "src/lib/recipe-drawing.ts, src/app/(app)/recipes/recipe-list.tsx",
+  },
+  {
     feature: "voice-recipe",
     title: "Ret opskrift med tale",
     where: "Opskrifter og Lav mad: mikrofonen ved rettens navn, og “Ret med tale”, når du opretter eller redigerer",

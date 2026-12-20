@@ -16,6 +16,7 @@ export const AI_FEATURES = {
   "link-price": "Pris på link (ønskeseddel)",
   "dinner-offers": "Tilbud til aftensmad (sortering)",
   "voice-recipe": "Ret opskrift med tale",
+  "recipe-drawing": "Tegning af retten",
   "voice-list": "Ret liste med tale",
 } as const;
 

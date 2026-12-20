@@ -13,9 +13,21 @@ import { aiToken, wasCancelled } from "@/lib/ai-work";
 import { getRecipes } from "@/lib/recipes";
 import { findRecipeOptions, readWebRecipe, type WebRecipeOption } from "@/lib/recipe-finder";
 import { webRecipeUrl } from "@/lib/web-recipe-url";
+import { drawMissingRecipes } from "@/lib/recipe-drawing";
 
 const { recipes } = schema;
 
+
+/** Draws a few saved recipes that have no drawing yet (Opskrifter asks when it shows one). */
+export async function drawRecipes(): Promise<number> {
+  try {
+    await requireUser();
+    return await drawMissingRecipes();
+  } catch (error) {
+    console.error("Drawing recipes failed:", error);
+    return 0;
+  }
+}
 
 export type WebSearchResult = { ok: true; options: WebRecipeOption[] } | { ok: false };
 
@@ -112,7 +124,11 @@ export async function saveRecipe(id: string | null, input: RecipeDraft): Promise
     let recipeId: string;
     if (id) {
       recipeId = z.uuid().parse(id);
-      await db.update(recipes).set(values).where(eq(recipes.id, recipeId));
+      // A new name is another dish: drawn again.
+      await db
+        .update(recipes)
+        .set({ ...values, drawing: sql`case when ${recipes.dish} = ${draft.dish} then ${recipes.drawing} else null end` })
+        .where(eq(recipes.id, recipeId));
       // Written in the app before it had a link of its own (or the link was lost): give it one.
       await db
         .update(recipes)

@@ -11,6 +11,7 @@ import { PROMPT as LINK_PRICE } from "@/lib/page-price";
 import { ADAPT_PROMPT, SEARCH_PROMPT } from "@/lib/recipe-finder";
 import { PROMPT as VOICE_RECIPE } from "@/lib/recipe-voice";
 import { MATCH_PROMPT } from "@/lib/recipes";
+import { DRAWING_PROMPT } from "@/lib/recipe-drawing";
 import { SYSTEM_PROMPT as SCAN_WISHES } from "@/lib/wish-photo-reader";
 import { SYSTEM_PROMPT as FIND_SHOP } from "@/lib/wish-shop-finder";
 
@@ -41,6 +42,7 @@ export const AI_PROMPTS: Partial<Record<AiFeature, AiPrompt[]>> = {
     { label: "Tilpas opskriften", text: ADAPT_PROMPT, sentWith: "Opskriften fra siden (ingredienser, trin, antal personer) og ugens tilbud." },
   ],
   "voice-recipe": [{ text: VOICE_RECIPE, sentWith: "Opskriften, som den står, og beskeden." }],
+  "recipe-drawing": [{ text: DRAWING_PROMPT, sentWith: "Rettens navn og beskrivelse." }],
   "voice-list": [{ text: VOICE_LIST, sentWith: "Hvilken slags liste det er, punkterne med numre og beskeden." }],
   "dinner-offers": [{ text: DINNER_OFFERS, sentWith: "Ugens tilbud, nummereret." }],
   "find-shop": [{ text: FIND_SHOP, sentWith: "Ønsket og et eventuelt link." }],

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { haveIngredient, inventoryWords } from "@/lib/inventory-match";
 import type { SavedRecipeDto } from "@/lib/recipes";
 import { strings } from "@/lib/strings";
@@ -9,6 +10,7 @@ import { ListIcon } from "@/components/list-icons";
 import { COOKING_TIME_ICON } from "@/lib/meal-types";
 import { PickRecipe } from "./pick-recipe";
 import { isLink, useWebRecipes } from "./web-recipes";
+import { drawRecipes } from "./actions";
 
 const t = strings.recipes;
 
@@ -53,6 +55,15 @@ export function RecipeList({
 }) {
   const [query, setQuery] = useState(initialQuery);
   const web = useWebRecipes(pickFor);
+  const router = useRouter();
+  // Recipes not drawn yet are drawn a few at a time (Haiku), and shown when ready. Once per list.
+  const undrawn = recipes.filter((recipe) => recipe.drawing === null).length;
+  const asked = useRef(-1);
+  useEffect(() => {
+    if (undrawn === 0 || asked.current === undrawn) return;
+    asked.current = undrawn;
+    void drawRecipes().then(() => router.refresh(), () => {});
+  }, [undrawn, router]);
   // On Opskrifter the web is searched for what is written; picking for a day, also the day's dish.
   const webText = query.trim() || (pickFor ? dayDish : "");
   // How many of each recipe's ingredients are at home.
@@ -121,18 +132,34 @@ export function RecipeList({
                 href={`/recipes/${recipe.id}`}
                 className={`flex h-full items-start gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-stone-200 transition hover:ring-lilac/60 ${pickFor ? "pb-16" : ""}`}
               >
-                {/* The time as its icon, in a badge like the lists' (the name is for screen readers). */}
-                <span
-                  role="img"
-                  aria-label={strings.meals.cookingTimes[recipe.cookingTime]}
-                  title={strings.meals.cookingTimes[recipe.cookingTime]}
-                  className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[rgba(255,255,255,0.06)] text-lilac"
-                >
-                  <ListIcon icon={COOKING_TIME_ICON[recipe.cookingTime]} size={20} />
+                {/* A small line drawing of the dish, in a badge like the lists' icons. */}
+                <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-full bg-[rgba(255,255,255,0.06)] text-lilac">
+                  {recipe.drawing && recipe.drawing.length > 0 ? (
+                    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                      {recipe.drawing.map((path, index) => (
+                        <path key={index} d={path} />
+                      ))}
+                    </svg>
+                  ) : (
+                    <span className={recipe.drawing === null ? "animate-pulse opacity-60" : ""}>
+                      <ListIcon icon="pan" size={22} />
+                    </span>
+                  )}
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="flex items-start justify-between gap-2">
-                  <span className="font-semibold text-stone-900">{recipe.dish}</span>
+                  <span className="font-semibold text-stone-900">
+                    {recipe.dish}
+                    {/* The time, as its icon, right after the name. */}
+                    <span
+                      role="img"
+                      aria-label={strings.meals.cookingTimes[recipe.cookingTime]}
+                      title={strings.meals.cookingTimes[recipe.cookingTime]}
+                      className="ml-1.5 inline-flex translate-y-[2px] text-stone-500"
+                    >
+                      <ListIcon icon={COOKING_TIME_ICON[recipe.cookingTime]} size={15} />
+                    </span>
+                  </span>
                   {recipe.rating && (
                     <span className="shrink-0 text-sm text-amber-400" aria-label={t.stars(recipe.rating)}>
                       {"★".repeat(recipe.rating)}

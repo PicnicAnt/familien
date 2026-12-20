@@ -301,6 +301,11 @@ export const recipes = pgTable(
     recipeServings: text("recipe_servings"),
     /** The family's stars, 1-5, or null when not rated. Used by "Foreslå retter". */
     rating: integer("rating"),
+    /**
+     * A small line drawing of the dish (SVG path data on a 24 × 24 grid), drawn by Haiku.
+     * Null: not drawn yet. Empty: drawing failed (the time icon shows instead).
+     */
+    drawing: jsonb("drawing").$type<string[]>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("recipes_dish_idx").on(table.dish)],
