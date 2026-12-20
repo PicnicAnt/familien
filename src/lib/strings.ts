@@ -586,6 +586,6 @@ export const strings = {
     intro: "Hele familien leder, men den er ikke til at finde.",
     backHome: "Gå til oversigten",
     adultLines: ["Den lå her lige før…", "Har nogen set den?", "Har du prøvet at slukke og tænde?", "Den er nok i vasketøjet."],
-    childLines: ["Det var ikke mig!", "Måske har hunden spist den?", "Jeg har kun kigget lidt på den.", "Er den under sofaen?"],
+    childLines: ["Det var ikke mig!", "Måske har Trico eller Pjuske spist den?", "Jeg har kun kigget lidt på den.", "Er den under sofaen?"],
   },
 } as const;
