@@ -240,17 +240,13 @@ export function Character({
         </g>
       )}
       {has("swim") && (
-        // In the water up to the chin, a wave in front, and splashes from the strokes.
-        <g className="meadow-prop meadow-prop-swim">
-          <g className="meadow-water">
-            <path d="M-22 34 q4 -3 8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 L50 58 L-22 58 Z" fill="#3aa0d8" opacity="0.88" />
-            <path d="M-22 34 q4 -3 8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0" stroke="#bfe6ff" strokeWidth="1.2" fill="none" />
-          </g>
-          <g className="meadow-floaters" fill="#e6f6ff">
-            <circle cx="6" cy="32" r="1.3" />
-            <circle cx="34" cy="31" r="1.1" />
-            <circle cx="30" cy="33" r="1.5" />
-          </g>
+        // Swimming on the grass, lying flat: a little water splashes up from the strokes and kicks.
+        <g className="meadow-prop meadow-prop-swim meadow-splash" fill="#8fd3ff">
+          <circle cx="2" cy="46" r="1.6" />
+          <circle cx="20" cy="44" r="1.3" />
+          <circle cx="36" cy="45" r="1.7" />
+          <circle cx="10" cy="47" r="1.2" />
+          <circle cx="28" cy="46" r="1.4" />
         </g>
       )}
       {has("bus") && (

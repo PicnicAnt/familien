@@ -203,21 +203,37 @@
 .meadow-walker:is([data-activity="car"], [data-activity="bus"]) .meadow-bob { animation: meadow-bob 0.3s ease-in-out infinite; }
 .meadow-walker:is([data-activity="car"], [data-activity="bus"]) .meadow-shadow { opacity: 0; }
 .meadow-walker[data-activity="bus"] .meadow-figure { transform: translateY(-2px); }
-/* Swimming: low in the water, bobbing, arms going round in a crawl; the water ripples along. */
-.meadow-walker[data-activity="swim"] .meadow-figure { transform: translateY(12px); }
-.meadow-walker[data-activity="swim"] .meadow-bob { animation: meadow-bob 0.6s ease-in-out infinite; }
+/*
+ * Swimming on the grass: lying flat, head first the way they go, arms going round in a crawl,
+ * legs kicking, and a little water splashing up.
+ */
+.meadow-walker[data-activity="swim"] .meadow-figure {
+  transform-origin: 20px 52px;
+  transform: translate(-18px, -12px) rotate(90deg);
+}
+.meadow-walker[data-activity="swim"][data-direction="left"] .meadow-figure {
+  transform: translate(18px, -12px) rotate(-90deg);
+}
+.meadow-walker[data-activity="swim"] .meadow-bob { animation: meadow-bob 0.5s ease-in-out infinite; }
 .meadow-walker[data-activity="swim"] .meadow-arm { animation: meadow-crawl 1s linear infinite; }
 .meadow-walker[data-activity="swim"] .meadow-arm-b { animation-delay: -0.5s; }
-.meadow-walker[data-activity="swim"] .meadow-shadow { opacity: 0; }
-.meadow-water { animation: meadow-ripple-x 1.2s linear infinite; }
+.meadow-walker[data-activity="swim"] .meadow-leg { animation: meadow-swing 0.3s ease-in-out infinite; }
+.meadow-walker[data-activity="swim"] .meadow-leg-b { animation-delay: -0.15s; }
+.meadow-splash > * { animation: meadow-splash 0.9s ease-out infinite; }
+.meadow-splash > :nth-child(2) { animation-delay: -0.2s; }
+.meadow-splash > :nth-child(3) { animation-delay: -0.45s; }
+.meadow-splash > :nth-child(4) { animation-delay: -0.6s; }
+.meadow-splash > :nth-child(5) { animation-delay: -0.75s; }
 @keyframes meadow-crawl {
   from { transform: rotate(0deg); }
   to { transform: rotate(-360deg); }
 }
-@keyframes meadow-ripple-x {
-  from { transform: translateX(0); }
-  to { transform: translateX(8px); }
+@keyframes meadow-splash {
+  0% { transform: translate(0, 0); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translate(var(--splash-x, 3px), -10px); opacity: 0; }
 }
+.meadow-splash > :nth-child(even) { --splash-x: -3px; }
 
 /* On the bus, looking down at the phone. */
 .meadow-walker[data-activity="bus"] .meadow-face { transform: translateY(1.5px); }
