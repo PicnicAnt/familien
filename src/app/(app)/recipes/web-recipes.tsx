@@ -143,7 +143,7 @@ export function useWebRecipes(date: string | null) {
         {state.failed ? t.linkFailed : t.linkReading}
       </p>
     ) : (
-      <div className="space-y-2 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-lilac/50">
+      <div className="space-y-2 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-stone-200">
         <div className="flex items-start justify-between gap-2 px-1">
           <div>
             <p className="font-semibold text-stone-900">{t.webTitle(state.dish)}</p>
@@ -166,21 +166,28 @@ export function useWebRecipes(date: string | null) {
             </a>
           </p>
         ) : (
-          <ol className="divide-y divide-stone-200">
+          // Like the meal plan's 5 dishes: a numbered list in a frame, the number in a lilac circle.
+          <ol className="divide-y divide-stone-200 overflow-hidden rounded-xl ring-1 ring-stone-300">
             {state.options.map((option, index) => {
               const busy = state.choosing === option.url;
               return (
-                <li key={option.url} className="flex items-center gap-2">
+                <li key={option.url} className="flex items-center gap-1 pr-1">
                   <button
                     type="button"
                     onClick={() => void choose(option)}
                     disabled={!!state.choosing}
-                    className={`relative flex min-h-12 flex-1 items-start gap-2.5 rounded-lg px-1 py-2 text-left hover:bg-stone-100 disabled:cursor-default ${busy ? "ai-busy" : state.choosing ? "opacity-50" : ""}`}
+                    className={`flex flex-1 items-start gap-3 px-3 py-2.5 text-left hover:bg-stone-100 disabled:cursor-default disabled:hover:bg-transparent ${state.choosing && !busy ? "opacity-50" : ""}`}
                   >
-                    <span className="w-4 shrink-0 pt-px text-sm font-semibold text-lilac tabular-nums">{index + 1}</span>
+                    {/* While this one is read, the rainbow goes round its number. */}
+                    <span
+                      aria-hidden
+                      className={`relative mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-lilac/15 text-xs font-semibold text-lilac ${busy ? "ai-busy" : ""}`}
+                    >
+                      {index + 1}
+                    </span>
                     <span className="min-w-0 flex-1">
                       <span className="block font-medium text-stone-900">{option.title}</span>
-                      <span className="block text-xs text-stone-500">
+                      <span className={`block text-sm leading-snug text-stone-500 ${busy ? "animate-pulse" : ""}`}>
                         {busy
                           ? date
                             ? t.webChoosing

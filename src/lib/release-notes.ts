@@ -15,6 +15,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     date: "2026-12-20",
     summary: "Opskrifter fra nettet og fra et link, opskriftskort med tegninger, enklere tilbudskort, Medlemmer, ikoner ved overskrifterne",
     items: [
+      "De 5 opskrifter fra nettet står nu som madplanens forslag: nummereret i en lilla cirkel, i en ramme. Mens den valgte læses, kører regnbuen kun rundt om dens nummer.",
       "Går du tilbage til Opskrifter efter at have tilføjet en opskrift fra et link eller fra nettet, står den ikke længere og læser.",
       "Antal personer i en opskrift har ikke længere en øvre grænse (før 30 med + og 100 fra en side) – fx pebernødder, hvor siden skriver 100.",
       "Opskriftskortene er enklere og har en lille tegning af retten i samme stil som appens ikoner (Claude tegner den én gang pr. opskrift). Tiden står under tegningen som et lille ikon med tekst (fx \"20 min\" eller \"God tid\"), og antal ingredienser, trin, personer og \"Har x af y\" er fjernet.",
