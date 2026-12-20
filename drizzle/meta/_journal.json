@@ -211,6 +211,13 @@
       "when": 1797761317780,
       "tag": "0029_recipe_drawing",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797791853826,
+      "tag": "0030_member_schedule",
+      "breakpoints": true
     }
   ]
 }

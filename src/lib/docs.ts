@@ -276,6 +276,16 @@ export const OTHER_FLOWS: FlowDoc[] = [
     code: "src/app/(app)/meals/[date]/cook/step-timer.tsx, src/lib/push.ts, public/sw.js",
   },
   {
+    id: "skema",
+    title: "Skema og figurerne i græsset",
+    text: [
+      "Hvert medlem har et ugeskema under Medlemmer: arbejde, børnehave, SFO, frikvarter og skoletimer med fag, fra et klokkeslæt til et andet.",
+      "Figuren i græsset laver det, skemaet siger lige nu, efter telefonens ur: arbejde er computer og telefon, matematik er computer, idræt er fodbold, frikvarter er leg og så videre. Uden for skemaet laver de deres egne aktiviteter.",
+      "Skabelonerne (arbejde, børnehave, 0. og 5. klasse) er et sted at starte. Ret tider og fag til det rigtige skema.",
+    ],
+    code: "src/lib/schedule.ts, src/app/(app)/family/schedule-editor.tsx, src/components/meadow.tsx",
+  },
+  {
     id: "himmel",
     title: "Himmel og vejr",
     text: [

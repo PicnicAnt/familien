@@ -22,6 +22,8 @@ import {
 } from "@/lib/looks";
 import { strings } from "@/lib/strings";
 import { saveMember } from "./actions";
+import { ScheduleEditor } from "./schedule-editor";
+import type { Schedule } from "@/lib/schedule";
 import { Fold, useAccordion } from "@/components/fold";
 
 type Member = {
@@ -34,6 +36,7 @@ type Member = {
   activities: ActivityId[];
   looks: LookId[];
   heightCm: number | null;
+  schedule: Schedule;
 };
 
 /** Colours to pick from with one tap; any other through the colour picker. */
@@ -222,6 +225,10 @@ export function PreferencesForm({ member }: { member: Member }) {
             />
           </div>
         ))}
+        </Section>
+
+        <Section title={strings.family.schedule} group={`${id}-sections`}>
+          <ScheduleEditor memberId={member.id} initial={member.schedule} />
         </Section>
 
         {/* How they look and what they do on the grass. */}

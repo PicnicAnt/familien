@@ -2,6 +2,7 @@ import { PageTitle } from "@/components/page-icons";
 import { getFamilyMembers } from "@/lib/family";
 import { Fresh } from "@/components/fresh";
 import { strings } from "@/lib/strings";
+import { readSchedule } from "@/lib/schedule";
 import { PreferencesForm } from "./preferences-form";
 import { Suspense } from "react";
 import FamilyLoading from "./loading";
@@ -46,6 +47,7 @@ async function FamilyContent() {
               activities: member.activities.filter(isActivityId),
               looks: member.looks.filter(isLookId),
               heightCm: member.heightCm,
+              schedule: readSchedule(member.schedule),
             }}
           />
         ))}

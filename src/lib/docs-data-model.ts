@@ -11,7 +11,7 @@ export const DATA_MODEL: { group: string; tables: TableDoc[] }[] = [
     group: "Familien",
     tables: [
       { table: schema.allowedUsers, text: "De e-mails, der må logge ind." },
-      { table: schema.familyMembers, text: "Familiens medlemmer: rolle, farve, mad de kan lide og ikke lide, højde og udseende." },
+      { table: schema.familyMembers, text: "Familiens medlemmer: rolle, farve, mad de kan lide og ikke lide, højde, udseende og ugeskema (JSON, mandag først)." },
     ],
   },
   {

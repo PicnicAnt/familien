@@ -1,0 +1,1 @@
+ALTER TABLE "family_members" ADD COLUMN "schedule" jsonb DEFAULT '[]'::jsonb NOT NULL;

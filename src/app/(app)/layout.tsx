@@ -10,6 +10,7 @@ import { isActivityId } from "@/lib/activities";
 import { TIME_ZONE } from "@/lib/dates";
 import { getFamilyMembers } from "@/lib/family";
 import { isLookId } from "@/lib/looks";
+import { readSchedule } from "@/lib/schedule";
 import { phaseForHour } from "@/lib/sky";
 import { getListLinks } from "@/lib/lists";
 import { requireUser } from "@/lib/session";
@@ -117,6 +118,7 @@ async function Meadow() {
         activities: member.activities.filter(isActivityId),
         looks: member.looks.filter(isLookId),
         heightCm: member.heightCm,
+        schedule: readSchedule(member.schedule),
       }))}
     />
   );

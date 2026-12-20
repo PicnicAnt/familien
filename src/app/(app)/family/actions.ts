@@ -8,6 +8,7 @@ import { ACTIVITY_IDS } from "@/lib/activities";
 import { db, schema } from "@/lib/db";
 import { LOOK_IDS } from "@/lib/looks";
 import { MAX_HEIGHT_CM, MIN_HEIGHT_CM } from "@/lib/family-limits";
+import { scheduleSchema } from "@/lib/schedule";
 import { requireUser } from "@/lib/session";
 
 const settings = z.object({
@@ -29,6 +30,16 @@ export async function saveMember(input: z.input<typeof settings>): Promise<void>
     .update(schema.familyMembers)
     .set({ ...values, activities: [...new Set(activities)], looks: [...new Set(looks)] })
     .where(eq(schema.familyMembers.id, memberId));
+  changed("family");
+  revalidatePath("/family");
+}
+
+/** Saves one family member's week (src/lib/schedule.ts): each day sorted by start. */
+export async function saveSchedule(memberId: string, schedule: unknown): Promise<void> {
+  await requireUser();
+  const id = z.uuid().parse(memberId);
+  const days = scheduleSchema.parse(schedule).map((day) => [...day].sort((a, b) => a.start.localeCompare(b.start)));
+  await db.update(schema.familyMembers).set({ schedule: days }).where(eq(schema.familyMembers.id, id));
   changed("family");
   revalidatePath("/family");
 }

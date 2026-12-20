@@ -6,6 +6,7 @@ import { Character } from "@/components/meadow-character";
 import { GroundWeather, SnowCover } from "@/components/meadow-weather";
 import { strings } from "@/lib/strings";
 import type { ActivityId } from "@/lib/activities";
+import { blockActivities, blockAt, scheduleActivities, type Schedule } from "@/lib/schedule";
 import { lookCondition, type LookCondition, type LookId } from "@/lib/looks";
 import type { SkyPhase } from "@/lib/sky";
 import "./meadow.css";
@@ -74,6 +75,8 @@ export type MeadowMember = {
   looks: LookId[];
   /** How tall they are (cm); null: a usual height for an adult or a child. */
   heightCm: number | null;
+  /** Their week: while something is on, it decides what they do (src/lib/schedule.ts). */
+  schedule: Schedule;
 };
 
 /** The character is drawn for 175 cm; everyone is scaled from that by their height. */
@@ -145,9 +148,19 @@ const MAX_THROW = 4500;
 const COLLISION_BOUNCE = 0.7;
 const pick = <T,>(values: readonly T[]) => values[Math.floor(Math.random() * values.length)];
 
-/** After anything comes a short pause; after a pause, a walk or one of the member's own activities. */
-function nextActivity(walker: Walker, own: ActivityId[]): Activity {
+/**
+ * After anything comes a short pause; after a pause, a walk or an activity. While their schedule
+ * has something on, the activity is the one it calls for (at work or in a lesson they hardly walk
+ * about); otherwise one of their own.
+ */
+function nextActivity(walker: Walker, member: MeadowMember): Activity {
   if (walker.activity !== "idle") return "idle";
+  const block = blockAt(member.schedule, new Date());
+  if (block) {
+    const settled = block.kind === "work" || block.kind === "lesson";
+    return Math.random() < (settled ? 0.9 : 0.7) ? pick(blockActivities(block)) : "walking";
+  }
+  const own = member.activities;
   return own.length > 0 && Math.random() < 0.55 ? pick(own) : "walking";
 }
 
@@ -540,7 +553,7 @@ export function Family({ members }: { members: MeadowMember[] }) {
 
           if (walker.mode === "walk") {
             if (time >= walker.until) {
-              walker.activity = nextActivity(walker, members[index].activities);
+              walker.activity = nextActivity(walker, members[index]);
               const [min, max] = PACE[walker.activity].duration;
               walker.until = time + random(min, max);
               // Sometimes set off the other way after a pause.
@@ -650,7 +663,8 @@ export function Family({ members }: { members: MeadowMember[] }) {
             <Character
               name={member.name}
               color={member.color}
-              activities={member.activities}
+              // Their own activities and all their schedule may call for: the figure carries the props.
+              activities={[...new Set([...member.activities, ...scheduleActivities(member.schedule)])]}
               looks={member.looks.filter((look) => {
                 const when = lookCondition(look);
                 return !when || conditions.has(when);

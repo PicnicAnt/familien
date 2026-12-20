@@ -44,6 +44,14 @@ export const familyMembers = pgTable("family_members", {
   looks: text("looks").array().notNull().default([]),
   /** Height in cm: how tall they are on the grass. Null: a usual height for an adult or a child. */
   heightCm: integer("height_cm"),
+  /**
+   * The week, Monday first: per day the blocks of work, kindergarten, lessons, breaks and SFO
+   * (ScheduleBlock in src/lib/schedule.ts). What is on decides what they do on the grass.
+   */
+  schedule: jsonb("schedule")
+    .$type<{ start: string; end: string; kind: string; subject?: string | null }[][]>()
+    .notNull()
+    .default([]),
 });
 
 export const todoLists = pgTable("todo_lists", {
