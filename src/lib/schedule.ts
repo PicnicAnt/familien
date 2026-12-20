@@ -29,6 +29,7 @@ export const SUBJECTS = {
   historie: { label: "Historie", emoji: "🏰", activities: ["reading"] },
   kristendom: { label: "Kristendom", emoji: "⛪", activities: ["reading"] },
   idraet: { label: "Idræt", emoji: "⚽", activities: ["football", "jumprope", "bike"] },
+  svoemning: { label: "Svømning", emoji: "🏊", activities: ["bubbles"] },
   musik: { label: "Musik", emoji: "🎵", activities: ["guitar", "dance"] },
   billedkunst: { label: "Billedkunst", emoji: "🎨", activities: ["reading", "bubbles"] },
   haandvaerk: { label: "Håndværk og design", emoji: "🪚", activities: ["reading"] },
@@ -161,15 +162,16 @@ export const SCHEDULE_TEMPLATES = {
       ];
     }),
   },
+  /** Birka's own week in 5. klasse, from the timetable on her wall. */
   class5: {
     label: "5. klasse",
     schedule: weekdays((day) => {
       const subjects: SubjectId[][] = [
-        ["dansk", "dansk", "matematik", "engelsk", "historie", "idraet"],
-        ["matematik", "matematik", "dansk", "natur", "musik", "tysk"],
-        ["dansk", "engelsk", "haandvaerk", "haandvaerk", "kristendom", "idraet"],
-        ["matematik", "dansk", "natur", "tysk", "billedkunst", "billedkunst"],
-        ["dansk", "matematik", "engelsk", "madkundskab", "madkundskab", "klassenstid"],
+        ["dansk", "dansk", "haandvaerk", "haandvaerk", "svoemning", "svoemning"],
+        ["matematik", "matematik", "kristendom", "kristendom", "engelsk", "engelsk"],
+        ["natur", "natur", "dansk", "matematik", "historie", "historie"],
+        ["dansk", "dansk", "engelsk", "engelsk", "madkundskab", "madkundskab"],
+        ["musik", "musik", "dansk", "dansk", "matematik", "matematik"],
       ];
       return schoolDay(LESSONS, BREAKS, subjects[day]);
     }),

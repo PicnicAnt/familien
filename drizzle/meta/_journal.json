@@ -218,6 +218,13 @@
       "when": 1797791853826,
       "tag": "0030_member_schedule",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797792140705,
+      "tag": "0031_birka_schedule",
+      "breakpoints": true
     }
   ]
 }
