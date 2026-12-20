@@ -45,7 +45,7 @@ export const AI_FLOWS: AiFlowDoc[] = [
     feature: "find-recipe",
     title: "Find opskrift",
     where: "Madplanen (“Find opskrift” ved en ret uden opskrift, og af sig selv, når du har valgt et af Claudes forslag), og Opskrifter, når du kommer fra søgeknappen i rettens felt på madplanen (eller trykker Enter i feltet)",
-    trigger: "du trykker “Find opskrift” ved en ret på madplanen, eller globussen (“Find opskrift på nettet”) i søgefeltet på Opskrifter, når du vælger opskrift til en dag.",
+    trigger: "du trykker “Find opskrift” ved en ret på madplanen, globussen (“Find opskrift på nettet”) i søgefeltet på Opskrifter, eller indsætter et link til en opskrift i søgefeltet på Opskrifter.",
     model: "Haiku 5.5",
     tools: "websøgning (højst 2 søgninger, 3 med globussen)",
     steps: [
@@ -56,9 +56,11 @@ export const AI_FLOWS: AiFlowDoc[] = [
       "Serveren henter siden og læser opskriften selv fra sidens strukturerede data (JSON-LD eller microdata): titel, ingredienser, trin og antal personer. Det kræver ingen AI.",
       "Til sidst tilpasser Haiku opskriften: ingredienser knyttes til ugens tilbud, og retten får en kort beskrivelse, hvis den ikke har en.",
       "Globussen på Opskrifter søger på nettet efter det, der står i søgefeltet (eller dagens ret), og beder om op til 10 sider fra forskellige steder. Serveren læser dem på én gang, og de første 5 med en læsbar opskrift vises, den bedste først, med side, antal personer og ingredienser. Intet gemmes, før du vælger en; først da tilpasser Haiku den, og dagen får opskriftens navn og beskrivelse.",
+      "Åbner du Opskrifter fra menuen (ikke til en bestemt dag), søger globussen på samme måde efter det, der står i feltet, uden en tidsgrænse. Den valgte gemmes som en ny opskrift og åbnes: Haiku skriver ingredienser, trin og en almindelig beskrivelse af retten (uden tilbud), og tiden sættes ud fra sidens egen tid (op til 30 min. er Hurtig, op til en time Normal, ellers God tid).",
+      "Står der et link i søgefeltet, bliver globussen til et link-ikon: et tryk eller Enter gemmer sidens opskrift på samme måde, uden websøgning (kun Haikus tilpasning, under en halv cent). Et link, der allerede er gemt, gemmes ikke igen. Har siden ingen læsbar opskrift, står der det.",
     ],
     saved: "Opskriften (link, trin, ingredienser) gemmes altid under Opskrifter, og dagen linker til den.",
-    code: "src/lib/recipe-finder.ts, src/lib/recipes.ts (matchSavedRecipe)",
+    code: "src/lib/recipe-finder.ts, src/lib/recipes.ts (matchSavedRecipe), src/app/(app)/recipes/actions.ts (findRecipesOnWeb, addRecipeFromWeb)",
   },
   {
     feature: "voice-recipe",

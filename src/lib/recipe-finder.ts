@@ -4,7 +4,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { getClaude } from "@/lib/claude";
 import { describeOffers, toIngredients } from "@/lib/meal-planner";
-import { COOKING_MINUTES, type MealDayDto, type MealIngredient, type MealRecipe } from "@/lib/meal-types";
+import { COOKING_MINUTES, type CookingTime, type MealDayDto, type MealIngredient, type MealRecipe } from "@/lib/meal-types";
 import type { SavedRecipeDto } from "@/lib/recipes";
 import type { OfferDto } from "@/lib/stores";
 import { recordAiUsage } from "@/lib/ai-usage";
@@ -73,6 +73,8 @@ type Source = {
   ingredients: string[];
   steps: string[];
   servings: string | null;
+  /** How long it takes in all, from the page's totalTime (or cook + prep time), when it says. */
+  minutes?: number | null;
 };
 
 /**
@@ -144,6 +146,59 @@ export async function findRecipeOptions(day: MealDayDto, exclude: string[] = [],
     }));
 }
 
+/** A recipe from the web as a saved recipe: what "Tilføj fra link" and the web search on Opskrifter save. */
+export type WebRecipe = {
+  dish: string;
+  description: string;
+  cookingTime: CookingTime;
+  ingredients: MealIngredient[];
+  recipe: MealRecipe;
+};
+
+/**
+ * A page's recipe, read by the server and written for the family (own words, Danish), to be
+ * saved under Opskrifter. Null when the page has no readable recipe.
+ */
+export async function readWebRecipe(url: string): Promise<WebRecipe | null> {
+  const source = await readRecipePage(url);
+  if (!source?.url) return null;
+  const day: MealDayDto = {
+    date: "",
+    dish: source.title,
+    description: "",
+    cookingTime: "normal",
+    absentMemberIds: [],
+    ingredients: [],
+    recipe: null,
+  };
+  const result = await adapt(day, source, [], true);
+  if (!result?.recipe) return null;
+  const title = source.title.trim().slice(0, 200) || result.recipe.title;
+  return {
+    dish: title,
+    description: result.description,
+    cookingTime: cookingTimeFor(source.minutes ?? null),
+    ingredients: result.ingredients ?? [],
+    recipe: { ...result.recipe, title },
+  };
+}
+
+/** The page's time as one of the app's cooking times; "Normal" when it doesn't say. */
+function cookingTimeFor(minutes: number | null): CookingTime {
+  if (!minutes) return "normal";
+  return minutes <= 30 ? "quick" : minutes <= 60 ? "normal" : "long";
+}
+
+/** Minutes in an ISO 8601 duration ("PT1H30M" is 90), or null. */
+function minutesOf(value: unknown): number | null {
+  const match = typeof value === "string" ? value.match(/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:[\d.]+S)?)?$/i) : null;
+  if (!match) return null;
+  const total = Number(match[1] ?? 0) * 1440 + Number(match[2] ?? 0) * 60 + Number(match[3] ?? 0);
+  return total > 0 ? total : null;
+}
+
+const sumMinutes = (a: number | null, b: number | null) => (a || b ? (a ?? 0) + (b ?? 0) : null);
+
 /** The chosen web recipe, read from its page and written for the family. */
 export async function adaptWebRecipe(day: MealDayDto, url: string, offers: OfferDto[]): Promise<RecipeResult | null> {
   const source = await readRecipePage(url);
@@ -171,7 +226,8 @@ async function searchRecipes(
       ? `Familien vil vælge selv: find helst ${OPTION_CANDIDATES} forskellige opskrifter, fra forskellige sider. Søg gerne igen for at finde flere.`
       : null,
     day.description ? `Beskrivelse: ${day.description}` : null,
-    `Tid: ${timeFor(day)}`,
+    // A search from Opskrifter is for no day: any time will do.
+    day.date ? `Tid: ${timeFor(day)}` : null,
     exclude.length > 0
       ? `Familien vil have en anden opskrift end disse, så vælg ikke dem eller andre fra samme side:\n${exclude.join("\n")}`
       : null,
@@ -217,9 +273,17 @@ async function searchRecipes(
 }
 
 /** Writes the recipe for the family (variation, own words) and ties its ingredients to offers. */
-async function adapt(day: MealDayDto, source: Source, offers: OfferDto[]): Promise<RecipeResult | null> {
+async function adapt(
+  day: MealDayDto,
+  source: Source,
+  offers: OfferDto[],
+  /** Saved under Opskrifter, for no day: a plain description, without offers or variations. */
+  forRecipes = false,
+): Promise<RecipeResult | null> {
   const request = [
-    `Ret i madplanen: ${day.dish}`,
+    forRecipes
+      ? "Opskriften gemmes i familiens opskrifter, ikke til en bestemt dag. description: én-to sætninger om retten (hvad det er, hvad den smager af, hvad den serveres med). Nævn ikke tilbud, variationer eller madplanen."
+      : `Ret i madplanen: ${day.dish}`,
     day.description ? `Beskrivelse: ${day.description}` : null,
     "",
     `Opskrift: ${source.title}`,
@@ -291,6 +355,7 @@ function fromJsonLd(html: string, url: string): Source | null {
     return {
       ...source(url, text(recipe.name), ingredients, instructions(recipe.recipeInstructions), asArray(recipe.recipeYield).map(text).find(Boolean) ?? null),
       description: text(recipe.description).slice(0, 600),
+      minutes: minutesOf(recipe.totalTime) ?? sumMinutes(minutesOf(recipe.prepTime), minutesOf(recipe.cookTime)),
     };
   }
   return null;

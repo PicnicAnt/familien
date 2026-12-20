@@ -9,9 +9,79 @@ import { db, schema } from "@/lib/db";
 import { CookingChangeSchema, RecipeDraftSchema, servingsText, type CookingChange, type RecipeDraft } from "@/lib/recipe-draft";
 import { reviseRecipe } from "@/lib/recipe-voice";
 import { requireUser } from "@/lib/session";
+import { aiToken, wasCancelled } from "@/lib/ai-work";
+import { getRecipes } from "@/lib/recipes";
+import { findRecipeOptions, readWebRecipe, type WebRecipeOption } from "@/lib/recipe-finder";
+import { webRecipeUrl } from "@/lib/web-recipe-url";
 
 const { recipes } = schema;
 
+
+export type WebSearchResult = { ok: true; options: WebRecipeOption[] } | { ok: false };
+
+/**
+ * The web search on Opskrifter: up to 5 recipes on the web for what is written in the search
+ * field, best first. Nothing is saved until one is chosen.
+ */
+export async function findRecipesOnWeb(query: string, token?: string): Promise<WebSearchResult> {
+  try {
+    await requireUser();
+    const workToken = aiToken.parse(token);
+    const text = z.string().trim().min(2).max(200).parse(query);
+    const options = await findRecipeOptions({
+      date: "",
+      dish: text,
+      description: "",
+      cookingTime: "normal",
+      absentMemberIds: [],
+      ingredients: [],
+      recipe: null,
+    });
+    if (await wasCancelled(workToken)) return { ok: true, options: [] };
+    return { ok: true, options };
+  } catch (error) {
+    console.error("Searching the web for recipes failed:", error);
+    return { ok: false };
+  }
+}
+
+/**
+ * A recipe from a page on the web saved under Opskrifter ("Tilføj fra link", or one chosen from
+ * the web search): read by the server, written for the family. A page saved before is not saved
+ * again. Returns the recipe's id.
+ */
+export async function addRecipeFromWeb(url: string, token?: string): Promise<{ id: string } | { error: true }> {
+  try {
+    await requireUser();
+    const workToken = aiToken.parse(token);
+    const address = webRecipeUrl.parse(url.trim());
+    const before = (await getRecipes()).find((recipe) => recipe.recipe?.url === address);
+    if (before) return { id: before.id };
+    const found = await readWebRecipe(address);
+    if (!found || (await wasCancelled(workToken))) return { error: true };
+    const ingredients = await withEmojis(
+      found.ingredients.map((item) => ({ name: item.name, amount: item.amount ?? "", emoji: item.emoji ?? null })),
+    );
+    const [row] = await db
+      .insert(recipes)
+      .values({
+        dish: found.dish,
+        description: found.description,
+        cookingTime: found.cookingTime,
+        ingredients: ingredients.map((item) => ({ name: item.name, amount: item.amount || null, emoji: item.emoji })),
+        recipeUrl: found.recipe.url,
+        recipeTitle: found.recipe.title,
+        recipeSteps: found.recipe.steps,
+        recipeServings: found.recipe.servings,
+      })
+      .returning({ id: recipes.id });
+    changed("recipes");
+    return { id: row.id };
+  } catch (error) {
+    console.error("Adding a recipe from the web failed:", error);
+    return { error: true };
+  }
+}
 
 /** Gives a saved recipe 1-5 stars, or takes them away (null). */
 export async function rateRecipe(id: string, rating: number | null): Promise<void> {

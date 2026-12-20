@@ -19,6 +19,7 @@ import { getRatedRecipes, getRecipe, keepDayAsRecipe, matchSavedRecipe, sameDish
 import { requireUser } from "@/lib/session";
 import { CookingChangeSchema, servingsText, type CookingChange } from "@/lib/recipe-draft";
 import { aiToken, wasCancelled } from "@/lib/ai-work";
+import { webRecipeUrl } from "@/lib/web-recipe-url";
 
 const { familyMembers, mealPlanDays } = schema;
 
@@ -291,12 +292,6 @@ function forDish(day: MealDayDto, dish: string): MealDayDto {
   const text = z.string().trim().max(200).parse(dish);
   return !text || text === day.dish ? day : { ...day, dish: text, description: "" };
 }
-
-/** A public web page: the server reads it, so never a local or private address. */
-const webRecipeUrl = z.url({ protocol: /^https?$/ }).refine((value) => {
-  const host = new URL(value).hostname;
-  return host.includes(".") && !/^[\d.]+$/.test(host) && !host.includes(":") && !/(^|\.)(localhost|local|internal)$/.test(host);
-});
 
 /**
  * One of the web recipes chosen: read, written for the family (with this week's offers) and saved

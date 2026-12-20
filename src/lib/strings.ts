@@ -264,7 +264,7 @@ export const strings = {
     noSteps: "Ingen fremgangsmåde gemt, kun retten og ingredienserne.",
     source: (site: string) => `Original opskrift på ${site}`,
     search: "Søg i opskrifter",
-    searchPlaceholder: "Søg efter ret eller ingrediens",
+    searchPlaceholder: "Søg, eller indsæt et link til en opskrift",
     noMatch: (query: string) => `Ingen opskrifter passer på “${query}”.`,
     findOnWeb: "Find opskrift på nettet",
     findOnWebFor: (dish: string) => `Find opskrift på nettet: ${dish}`,
@@ -275,6 +275,9 @@ export const strings = {
     webNone: "Fandt ingen opskrifter på nettet.",
     webFailed: "Kunne ikke hente opskriften. Prøv en anden.",
     webClose: "Luk",
+    addFromLink: "Tilføj opskrift fra link",
+    linkReading: "Læser og gemmer opskriften…",
+    linkFailed: "Kunne ikke finde en opskrift på siden. Prøv et andet link.",
     ingredientCount: (count: number) => (count === 1 ? "1 ingrediens" : `${count} ingredienser`),
     /** On a recipe card: how many of its ingredients are on Inventar. */
     haveCount: (have: number, of: number) => `Har ${have} af ${of}`,

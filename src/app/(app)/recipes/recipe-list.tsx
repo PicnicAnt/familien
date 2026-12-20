@@ -6,7 +6,7 @@ import { haveIngredient, inventoryWords } from "@/lib/inventory-match";
 import type { SavedRecipeDto } from "@/lib/recipes";
 import { strings } from "@/lib/strings";
 import { PickRecipe } from "./pick-recipe";
-import { useWebRecipes } from "./web-recipes";
+import { isLink, useWebRecipes } from "./web-recipes";
 
 const t = strings.recipes;
 
@@ -50,7 +50,9 @@ export function RecipeList({
   dayDish: string;
 }) {
   const [query, setQuery] = useState(initialQuery);
-  const web = useWebRecipes(pickFor ?? "");
+  const web = useWebRecipes(pickFor);
+  // On Opskrifter the web is searched for what is written; picking for a day, also the day's dish.
+  const webText = query.trim() || (pickFor ? dayDish : "");
   // How many of each recipe's ingredients are at home.
   const have = useMemo(() => {
     const home = inventoryWords(inventory);
@@ -73,10 +75,6 @@ export function RecipeList({
       .map((entry) => entry.recipe);
   }, [recipes, query, have]);
 
-  if (recipes.length === 0 && !pickFor) {
-    return <p className="rounded-2xl bg-white p-5 text-stone-600 shadow-sm ring-1 ring-stone-200">{t.empty}</p>;
-  }
-
   return (
     <div className="space-y-3">
       <div className="relative">
@@ -92,20 +90,27 @@ export function RecipeList({
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            // Enter with a link saves its recipe (a search stays in the saved recipes).
+            if (event.key === "Enter" && !pickFor && isLink(query)) {
+              event.preventDefault();
+              web.run(query);
+            }
+          }}
           placeholder={t.searchPlaceholder}
           aria-label={t.search}
           enterKeyHint="search"
-          className={`min-h-11 w-full rounded-xl bg-white py-2 pl-10 text-stone-900 shadow-sm ring-1 ring-stone-200 outline-none placeholder:text-stone-400 focus:ring-2 focus:ring-lilac ${pickFor ? "pr-12" : "pr-3"}`}
+          className="min-h-11 w-full rounded-xl bg-white py-2 pr-12 pl-10 text-stone-900 shadow-sm ring-1 ring-stone-200 outline-none placeholder:text-stone-400 focus:ring-2 focus:ring-lilac"
         />
-        {/* Picking for a day: the web is searched for what is written (or the day's dish). */}
-        {pickFor && <div className="absolute top-1/2 right-1 -translate-y-1/2">{web.button(query.trim() || dayDish)}</div>}
+        {/* The web is searched for what is written (picking for a day: or the day's dish); a link is saved. */}
+        <div className="absolute top-1/2 right-1 -translate-y-1/2">{web.button(webText)}</div>
       </div>
       {web.choices}
 
       {recipes.length === 0 ? (
         <p className="rounded-2xl bg-white p-5 text-stone-600 shadow-sm ring-1 ring-stone-200">{t.empty}</p>
       ) : shown.length === 0 ? (
-        <p className="px-1 text-sm text-stone-500">{t.noMatch(query.trim())}</p>
+        !isLink(query) && <p className="px-1 text-sm text-stone-500">{t.noMatch(query.trim())}</p>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
           {shown.map((recipe) => (
