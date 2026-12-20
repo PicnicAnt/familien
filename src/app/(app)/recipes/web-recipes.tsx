@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { startTransition, useState } from "react";
 import { cancelAiWork } from "@/lib/ai-cancel";
 import type { WebRecipeOption } from "@/lib/recipe-finder";
 import { strings } from "@/lib/strings";
@@ -31,6 +31,17 @@ export function useWebRecipes(date: string | null) {
   const router = useRouter();
   const [state, setState] = useState<State>({ step: "idle" });
 
+  /**
+   * To the page that was chosen. Back to idle in the same transition: "Læser…" stays until the
+   * page shows, and is gone when going back (the page is kept as it was).
+   */
+  function go(href: string) {
+    startTransition(() => {
+      router.push(href);
+      setState({ step: "idle" });
+    });
+  }
+
   async function search(dish: string) {
     const token = crypto.randomUUID();
     setState({ step: "searching", token, dish });
@@ -51,11 +62,11 @@ export function useWebRecipes(date: string | null) {
     setState({ ...state, choosing: option.url, token, failed: false });
     if (!date) {
       const saved = await addRecipeFromWeb(option.url, token).catch(() => ({ error: true }) as const);
-      if ("id" in saved) return router.push(`/recipes/${saved.id}`);
+      if ("id" in saved) return go(`/recipes/${saved.id}`);
     } else {
       const result = await chooseWebRecipe(date, dish, option.url, token).catch(() => ({ ok: false }) as const);
       if (result.ok) {
-        router.push("/meals");
+        go("/meals");
         return;
       }
     }
@@ -69,7 +80,7 @@ export function useWebRecipes(date: string | null) {
     const token = crypto.randomUUID();
     setState({ step: "importing", token, url, failed: false });
     const saved = await addRecipeFromWeb(url, token).catch(() => ({ error: true }) as const);
-    if ("id" in saved) return router.push(`/recipes/${saved.id}`);
+    if ("id" in saved) return go(`/recipes/${saved.id}`);
     setState((current) => (current.step === "importing" && current.token === token ? { ...current, failed: true } : current));
   }
 
