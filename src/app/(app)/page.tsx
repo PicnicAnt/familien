@@ -98,20 +98,36 @@ async function OverviewContent() {
         </ul>
       </Card>
 
+      {family.length > 0 && (
+        <Card
+          title={strings.family.title}
+          icon="members"
+          action={
+            <Link href="/family" className="text-sm font-medium text-lilac hover:underline">
+              {strings.overview.seeAll}
+            </Link>
+          }
+        >
+          <nav aria-label={strings.family.edit}>
+            <ul className="flex flex-wrap gap-2">
+              {family.map((member) => (
+                <li key={member.id}>
+                  <Link
+                    href={`/family#member-${member.id}`}
+                    aria-label={strings.family.preferencesFor(member.name)}
+                    className="flex min-h-11 items-center gap-2 rounded-full bg-stone-100 py-1 pr-4 pl-1 text-sm font-medium hover:bg-stone-200"
+                  >
+                    <Avatar name={member.name} color={member.color} size="lg" />
+                    {member.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </Card>
+      )}
+
       <Fresh />
-      <nav aria-label={strings.family.edit} className="flex flex-wrap gap-2">
-        {family.map((member) => (
-          <Link
-            key={member.id}
-            href={`/family#member-${member.id}`}
-            aria-label={strings.family.preferencesFor(member.name)}
-            className="flex min-h-11 items-center gap-2 rounded-full border border-[rgba(255,255,255,0.12)] bg-night/50 py-1 pr-4 pl-1 text-sm font-medium backdrop-blur-md hover:bg-night/80"
-          >
-            <Avatar name={member.name} color={member.color} size="lg" />
-            {member.name}
-          </Link>
-        ))}
-      </nav>
     </div>
   );
 }
