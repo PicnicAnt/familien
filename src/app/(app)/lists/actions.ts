@@ -317,6 +317,58 @@ export async function reorderItems(listId: string, orderedIds: string[]): Promis
   return withList(listId, (list) => writeOrder(list, ids));
 }
 
+/**
+ * Ticked items on a shopping or inventory list, moved by hand: saves their new order and gives the
+ * moved item as many tick days as fits between its neighbours (the ★ count they are sorted by).
+ * Missing days are added before its first tick, at its usual interval (a week if it has one), and
+ * extra days are taken from the oldest end, so the recent rhythm for "Mangler vi?" stays the same.
+ */
+export async function placeDoneItem(
+  listId: string,
+  orderedIds: string[],
+  text: string,
+  days: number,
+): Promise<ListItemDto[]> {
+  const ids = z.array(uuid).min(1).max(500).parse(orderedIds);
+  const key = categoryKey(itemText.parse(text));
+  const wanted = z.number().int().min(1).max(500).parse(days);
+  return withList(listId, async (list) => {
+    if (!(await isGroceryList(list))) throw new Error("Only shopping and inventory lists count ticks");
+    await writeOrder(list, ids);
+    if (!key) return;
+    const rows = await db
+      .select({ day: listItemTicks.day })
+      .from(listItemTicks)
+      .where(and(eq(listItemTicks.listId, list), eq(listItemTicks.key, key)))
+      .orderBy(listItemTicks.day);
+    const have = rows.map((row) => row.day);
+    if (have.length > wanted) {
+      await db
+        .delete(listItemTicks)
+        .where(
+          and(
+            eq(listItemTicks.listId, list),
+            eq(listItemTicks.key, key),
+            inArray(listItemTicks.day, have.slice(0, have.length - wanted)),
+          ),
+        );
+    } else if (have.length < wanted) {
+      const dayMs = 86_400_000;
+      const time = (day: string) => Date.parse(`${day}T00:00:00Z`);
+      const first = have.length > 0 ? time(have[0]) : Date.parse(new Date().toISOString().slice(0, 10));
+      const step =
+        have.length >= 2 ? Math.max(1, Math.round((time(have.at(-1)!) - first) / dayMs / (have.length - 1))) : 7;
+      const added = Array.from({ length: wanted - have.length }, (_, index) =>
+        new Date(first - (index + 1) * step * dayMs).toISOString().slice(0, 10),
+      );
+      await db
+        .insert(listItemTicks)
+        .values(added.map((day) => ({ listId: list, key, day })))
+        .onConflictDoNothing();
+    }
+  });
+}
+
 export type AutoSortResult = { ok: true; items: ListItemDto[] } | { ok: false };
 
 /**

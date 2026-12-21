@@ -56,6 +56,7 @@ import {
   clearDoneItems,
   deleteItem,
   getListOffers,
+  placeDoneItem,
   reorderItems,
   setItemDone,
   setItemLink,
@@ -135,9 +136,13 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
   const matches = matchSuggestions(suggestions, draft, openItems);
   const timesTicked = new Map(suggestions.map((suggestion) => [suggestion.key, suggestion.daysTicked]));
   const ticksOf = (text: string) => timesTicked.get(categoryKey(text)) ?? 0;
-  // On the shopping list, what is bought most often comes first among the ticked off items.
-  const shownDone =
-    type === "shopping" ? [...doneItems].sort((a, b) => ticksOf(b.text) - ticksOf(a.text)) : doneItems;
+  // Shopping and inventory: what is ticked most often (★) comes first among the ticked off items,
+  // and they can be moved by hand (the moved item's ★ count is adjusted to fit).
+  const sortsDone = type === "shopping" || type === "inventory";
+  const shownDone = sortsDone
+    ? [...doneItems].sort((a, b) => ticksOf(b.text) - ticksOf(a.text) || a.sortOrder - b.sortOrder)
+    : doneItems;
+  const canReorder = openItems.length >= 2 || (sortsDone && doneItems.length >= 2);
   // Look up offers again only when the set of open item texts changes.
   const openKeys = type === "shopping" ? [...new Set(openItems.map((item) => categoryKey(item.text)))].sort().join("\n") : "";
 
@@ -550,9 +555,38 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
     );
   }
 
+  /**
+   * A ticked item dropped somewhere else: it gets a ★ count between its new neighbours' (as close to
+   * its own as fits), and the ticked items keep the order they were dropped in among equal counts.
+   */
+  function onDoneDragEnd(event: DragEndEvent) {
+    draggingRef.current = false;
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const from = shownDone.findIndex((item) => item.id === active.id);
+    const to = shownDone.findIndex((item) => item.id === over.id);
+    if (from < 0 || to < 0) return;
+    const moved = arrayMove(shownDone, from, to);
+    const item = moved[to];
+    const above = moved[to - 1];
+    const below = moved[to + 1];
+    const highest = above ? ticksOf(above.text) : Infinity;
+    const lowest = Math.max(1, below ? ticksOf(below.text) : 1);
+    const days = Math.min(highest, Math.max(lowest, ticksOf(item.text)));
+    const key = categoryKey(item.text);
+    setSuggestions((current) =>
+      current.map((suggestion) => (suggestion.key === key ? { ...suggestion, daysTicked: days } : suggestion)),
+    );
+    const order = new Map(moved.map((done, index) => [done.id, index]));
+    void mutate(
+      (current) => current.map((done) => (order.has(done.id) ? { ...done, sortOrder: order.get(done.id)! } : done)),
+      () => placeDoneItem(listId, moved.map((done) => done.id), item.text, days),
+    );
+  }
+
   /** "Sortér": shows the drag handles; "Færdig" hides them again. */
   function reorderButton(rounding: string) {
-    const on = reordering && openItems.length >= 2;
+    const on = reordering && canReorder;
     return (
       <button
         type="button"
@@ -684,7 +718,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
               onStop={() => setOfferStores(null)}
             />
           )}
-          {openItems.length >= 2 && sortGroup}
+          {canReorder && sortGroup}
         </div>
       )}
 
@@ -700,7 +734,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
               else void refetch();
             }}
           />
-          {openItems.length >= 2 && sortGroup}
+          {canReorder && sortGroup}
         </div>
       )}
 
@@ -803,24 +837,62 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
             </button>
           </div>
           <Fold open={showDone}>
-            <ul className="divide-y divide-stone-100 border-t border-stone-100">
-              {shownDone.map((item) => (
-                <li key={item.id}>
-                  <ItemRow
-                    item={item}
-                    // Wishes are not bought again, so no count.
-                    timesTicked={type === "wishlist" ? 0 : ticksOf(item.text)}
-                    // The same narrow spacer as the open items, so the checkboxes line up; wishes: none, so the put-back arrow lines up with the search button.
-                    handle={type === "wishlist" ? <></> : <span aria-hidden className="w-2 shrink-0" />}
-                    reservation={reservationOf(item)}
-                    isEditing={false}
-                    onToggle={() => toggle(item)}
-                    onDelete={() => remove(item)}
-                    noCheckbox={type === "wishlist"}
-                  />
-                </li>
-              ))}
-            </ul>
+            {sortsDone ? (
+              <DndContext
+                id={`done-${listId}`}
+                accessibility={{ screenReaderInstructions: { draggable: strings.lists.dragInstructions } }}
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                modifiers={[restrictToVerticalAxis, restrictToParentElement]}
+                onDragStart={() => {
+                  draggingRef.current = true;
+                }}
+                onDragCancel={() => {
+                  draggingRef.current = false;
+                }}
+                onDragEnd={onDoneDragEnd}
+              >
+                <SortableContext items={shownDone} strategy={verticalListSortingStrategy}>
+                  <ul className="divide-y divide-stone-100 border-t border-stone-100">
+                    {shownDone.map((item) => (
+                      <SortableRow key={item.id} id={item.id} label={strings.lists.moveItem(item.text)}>
+                        {(handle) => (
+                          <ItemRow
+                            item={item}
+                            timesTicked={ticksOf(item.text)}
+                            // As the open items: the handle with "Sortér" on, else a small gap, so the checkboxes line up.
+                            handle={reordering ? handle : <span aria-hidden className="w-2 shrink-0" />}
+                            reservation={reservationOf(item)}
+                            isEditing={false}
+                            onToggle={() => toggle(item)}
+                            onDelete={() => remove(item)}
+                          />
+                        )}
+                      </SortableRow>
+                    ))}
+                  </ul>
+                </SortableContext>
+              </DndContext>
+            ) : (
+              <ul className="divide-y divide-stone-100 border-t border-stone-100">
+                {shownDone.map((item) => (
+                  <li key={item.id}>
+                    <ItemRow
+                      item={item}
+                      // Wishes are not bought again, so no count.
+                      timesTicked={type === "wishlist" ? 0 : ticksOf(item.text)}
+                      // The same narrow spacer as the open items, so the checkboxes line up; wishes: none, so the put-back arrow lines up with the search button.
+                      handle={type === "wishlist" ? <></> : <span aria-hidden className="w-2 shrink-0" />}
+                      reservation={reservationOf(item)}
+                      isEditing={false}
+                      onToggle={() => toggle(item)}
+                      onDelete={() => remove(item)}
+                      noCheckbox={type === "wishlist"}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
           </Fold>
         </section>
       )}
