@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 import { strings } from "@/lib/strings";
-import { addAccess, removeAccess, setAdmin, type AccessEntry } from "./actions";
+import { addAccess, removeAccess, updateAccess, type AccessEntry } from "./actions";
 
 const t = strings.settings;
 
 /**
- * The people with access. An admin can remove each (not themself), make them admin or not, and
- * give someone access; the others only see who has it.
+ * The people with access. An admin can rename each and make them admin or not (not their own
+ * admin role), remove them (not themself), and give someone access.
  */
 export function AccessManager({ initial, canManage }: { initial: AccessEntry[]; canManage: boolean }) {
   const [entries, setEntries] = useState(initial);
@@ -31,14 +31,18 @@ export function AccessManager({ initial, canManage }: { initial: AccessEntry[]; 
     setAdminChecked(false);
   }
 
-  async function toggleAdmin(entry: AccessEntry) {
-    if (busy) return;
+  // The user being edited: their new name and role.
+  const [editing, setEditing] = useState<{ id: string; name: string; isAdmin: boolean } | null>(null);
+
+  async function save() {
+    if (busy || !editing) return;
     setBusy(true);
     setFailed(false);
-    const result = await setAdmin(entry.id, !entry.isAdmin).catch(() => ({ ok: false }) as const);
+    const result = await updateAccess(editing.id, editing.name, editing.isAdmin).catch(() => ({ ok: false }) as const);
     setBusy(false);
-    if (result.ok) setEntries(result.entries);
-    else setFailed(true);
+    if (!result.ok) return setFailed(true);
+    setEntries(result.entries);
+    setEditing(null);
   }
 
   async function remove(entry: AccessEntry) {
@@ -54,7 +58,62 @@ export function AccessManager({ initial, canManage }: { initial: AccessEntry[]; 
   return (
     <div className="space-y-3">
       <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-stone-200">
-        {entries.map((entry) => (
+        {entries.map((entry) =>
+          editing?.id === entry.id ? (
+            <li key={entry.id}>
+              <form
+                className="space-y-3 px-5 py-4"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void save();
+                }}
+              >
+                <label className="block">
+                  <span className="mb-1 block text-sm text-stone-600">{t.accessName}</span>
+                  <input
+                    autoFocus
+                    value={editing.name}
+                    onChange={(event) => setEditing({ ...editing, name: event.target.value })}
+                    required
+                    maxLength={60}
+                    autoComplete="off"
+                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-base outline-none focus:border-stone-500"
+                  />
+                  <span className="mt-1 block truncate text-xs text-stone-500">{entry.email}</span>
+                </label>
+                <label className={`flex min-h-11 items-center gap-3 ${entry.isYou ? "opacity-60" : ""}`}>
+                  <input
+                    type="checkbox"
+                    checked={editing.isAdmin}
+                    // Your own admin role stays: there is always an admin left.
+                    disabled={entry.isYou}
+                    onChange={(event) => setEditing({ ...editing, isAdmin: event.target.checked })}
+                    className="size-5 accent-[var(--color-lilac)]"
+                  />
+                  <span>
+                    <span className="block text-sm font-medium text-stone-900">{t.accessAdmin}</span>
+                    <span className="block text-xs text-stone-500">{entry.isYou ? t.accessOwnAdmin : t.accessAdminHint}</span>
+                  </span>
+                </label>
+                <div className="flex gap-2">
+                  <button
+                    type="submit"
+                    disabled={busy || !editing.name.trim()}
+                    className="min-h-11 rounded-lg bg-lilac px-4 text-sm font-semibold text-night disabled:opacity-50"
+                  >
+                    {t.accessSave}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditing(null)}
+                    className="min-h-11 rounded-lg px-4 text-sm font-medium text-stone-700 hover:bg-stone-100"
+                  >
+                    {t.accessCancel}
+                  </button>
+                </div>
+              </form>
+            </li>
+          ) : (
           <li key={entry.id} className="flex min-h-14 items-center gap-3 py-2 pr-2 pl-5">
             <span className="min-w-0 flex-1">
               <span className="block font-semibold text-stone-900">
@@ -63,25 +122,25 @@ export function AccessManager({ initial, canManage }: { initial: AccessEntry[]; 
               </span>
               <span className="block truncate text-xs text-stone-500">{entry.email}</span>
             </span>
-            {/* The role: an admin can change the others' (not their own, so one is always left). */}
-            {canManage && !entry.isYou ? (
+            {entry.isAdmin && (
+              <span className="shrink-0 rounded-full bg-lilac/15 px-3 py-1.5 text-xs font-medium text-lilac">{t.accessAdmin}</span>
+            )}
+            {canManage && (
               <button
                 type="button"
-                onClick={() => void toggleAdmin(entry)}
+                onClick={() => {
+                  setFailed(false);
+                  setEditing({ id: entry.id, name: entry.name, isAdmin: entry.isAdmin });
+                }}
                 disabled={busy}
-                aria-pressed={entry.isAdmin}
-                aria-label={entry.isAdmin ? t.accessUnmakeAdmin(entry.name) : t.accessMakeAdmin(entry.name)}
-                title={entry.isAdmin ? t.accessUnmakeAdmin(entry.name) : t.accessMakeAdmin(entry.name)}
-                className={`min-h-8 shrink-0 rounded-full px-3 text-xs font-medium disabled:opacity-50 ${
-                  entry.isAdmin ? "bg-lilac/15 text-lilac" : "text-stone-400 ring-1 ring-stone-300 hover:text-stone-700"
-                }`}
+                aria-label={t.accessEdit(entry.name)}
+                title={t.accessEdit(entry.name)}
+                className="flex size-10 shrink-0 items-center justify-center rounded-lg text-stone-500 hover:bg-stone-100 hover:text-stone-900 disabled:opacity-50"
               >
-                {t.accessAdmin}
+                <svg aria-hidden viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M13.5 3.5l3 3L7 16l-4 1 1-4z" />
+                </svg>
               </button>
-            ) : (
-              entry.isAdmin && (
-                <span className="shrink-0 rounded-full bg-lilac/15 px-3 py-1.5 text-xs font-medium text-lilac">{t.accessAdmin}</span>
-              )
             )}
             {canManage && !entry.isYou && (
               <button
@@ -98,7 +157,8 @@ export function AccessManager({ initial, canManage }: { initial: AccessEntry[]; 
               </button>
             )}
           </li>
-        ))}
+          ),
+        )}
       </ul>
 
       {!canManage ? (

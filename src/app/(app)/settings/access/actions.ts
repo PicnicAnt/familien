@@ -62,12 +62,21 @@ export async function removeAccess(id: string): Promise<AccessResult> {
   return { ok: true, entries: await listAccess() };
 }
 
-/** Makes someone admin, or not. Not yourself, so there is always an admin left. */
-export async function setAdmin(id: string, isAdmin: boolean): Promise<AccessResult> {
+/**
+ * Renames someone, and makes them admin or not. Your own admin role can't be taken away (so there
+ * is always an admin left); your own name can be changed.
+ */
+export async function updateAccess(id: string, name: string, isAdmin: boolean): Promise<AccessResult> {
   const user = await requireAdmin();
-  const target = z.uuid().parse(id);
-  if (target === user.id) return { ok: false };
-  await db.update(allowedUsers).set({ isAdmin: z.boolean().parse(isAdmin) }).where(eq(allowedUsers.id, target));
+  const parsed = z
+    .object({ id: z.uuid(), name: z.string().trim().min(1).max(60), isAdmin: z.boolean() })
+    .safeParse({ id, name, isAdmin });
+  if (!parsed.success) return { ok: false };
+  const self = parsed.data.id === user.id;
+  await db
+    .update(allowedUsers)
+    .set({ displayName: parsed.data.name, isAdmin: self ? true : parsed.data.isAdmin })
+    .where(eq(allowedUsers.id, parsed.data.id));
   revalidatePath("/settings/access");
   return { ok: true, entries: await listAccess() };
 }
