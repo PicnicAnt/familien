@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { Bone, PageSkeleton } from "@/components/skeleton";
 import { AI_FEATURES, getDailyFeatureUsage, getDailyUsage, getUsageOverview, type AiFeature } from "@/lib/ai-usage";
-import { requireUser } from "@/lib/session";
+import { requireAdmin } from "@/lib/session";
 import { strings } from "@/lib/strings";
 import { forecastMonth, runsOutOn } from "@/lib/usage-forecast";
 import { saveAiBalance } from "./actions";
@@ -52,7 +52,7 @@ function UsageLoading() {
 }
 
 async function UsageContent() {
-  await requireUser();
+  await requireAdmin();
   // Today's date and the forecast are worked out per request.
   await connection();
   const [{ features, totalUsd, balance }, { today, daily }, perDayFeature] = await Promise.all([

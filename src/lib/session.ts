@@ -7,6 +7,8 @@ export type CurrentUser = {
   id: string;
   name: string;
   email: string;
+  /** Can give and take access (Indstillinger → Adgang). */
+  isAdmin: boolean;
 };
 
 /**
@@ -27,7 +29,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   if (!email) return null;
   const allowed = await findAllowedUser(email);
   if (!allowed) return null;
-  return { id: allowed.id, name: allowed.displayName, email: allowed.email };
+  return { id: allowed.id, name: allowed.displayName, email: allowed.email, isAdmin: allowed.isAdmin };
 }
 
 /**
@@ -39,5 +41,15 @@ export async function requireUser(): Promise<CurrentUser> {
   if (!user) {
     redirect("/login");
   }
+  return user;
+}
+
+/**
+ * Returns the logged-in user if they are an admin; others go to the front page. Indstillinger
+ * (Adgang, Forbrug, release notes, Dokumentation) is for admins only.
+ */
+export async function requireAdmin(): Promise<CurrentUser> {
+  const user = await requireUser();
+  if (!user.isAdmin) redirect("/");
   return user;
 }

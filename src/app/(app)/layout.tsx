@@ -62,14 +62,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
               <Suspense>
                 <UserName />
               </Suspense>
-              <Link
-                href="/settings"
-                aria-label={strings.settings.title}
-                title={strings.settings.title}
-                className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-[rgba(255,255,255,0.16)] bg-night/40 text-stone-700 hover:bg-night/70"
-              >
-                <PageIcon page="settings" size={18} />
-              </Link>
+              <Suspense>
+                <SettingsLink />
+              </Suspense>
               <form action={logOut}>
                 <button
                   type="submit"
@@ -91,6 +86,22 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         </Suspense>
       </div>
     </SkyProvider>
+  );
+}
+
+/** Indstillinger, for admins only. */
+async function SettingsLink() {
+  const user = await requireUser();
+  if (!user.isAdmin) return null;
+  return (
+    <Link
+      href="/settings"
+      aria-label={strings.settings.title}
+      title={strings.settings.title}
+      className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-[rgba(255,255,255,0.16)] bg-night/40 text-stone-700 hover:bg-night/70"
+    >
+      <PageIcon page="settings" size={18} />
+    </Link>
   );
 }
 

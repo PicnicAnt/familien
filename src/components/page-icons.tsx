@@ -42,6 +42,12 @@ const PATHS = {
   usage: <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,
   releases: <path d="M12 3l2.4 5 5.6.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.6-.8z" />,
   docs: <path d="M4 4h10l6 6v10H4zM14 4v6h6M8 13h8M8 17h6" />,
+  access: (
+    <>
+      <circle cx="8" cy="15" r="4" />
+      <path d="M11 12l9-9M17 6l3 3M15 8l2 2" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type PageIconName = keyof typeof PATHS;

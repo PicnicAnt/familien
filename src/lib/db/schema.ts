@@ -24,6 +24,8 @@ export const allowedUsers = pgTable("allowed_users", {
   email: text("email").notNull().unique(),
   displayName: text("display_name").notNull(),
   isActive: boolean("is_active").notNull().default(true),
+  /** Admins give and take access (Indstillinger → Adgang). Martin and Emilie are, from the start. */
+  isAdmin: boolean("is_admin").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

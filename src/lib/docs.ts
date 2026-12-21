@@ -352,8 +352,9 @@ export const SITEMAP: SitemapPage[] = [
       {
         path: "/settings",
         title: "Indstillinger",
-        text: "Lister i menuen og links til resten herunder.",
+        text: "Kun for admins (tandhjulet vises ikke for andre). Links til resten herunder.",
         children: [
+          { path: "/settings/access", title: "Adgang", text: "Hvem der kan logge ind. Admins giver og fjerner adgang og gør andre til admin." },
           { path: "/usage", title: "Forbrug", text: "Hvad kaldene til Claude har kostet, og hvad der er tilbage." },
           { path: "/settings/releases", title: "Nyheder", text: "Hvad der er lavet om, dag for dag." },
           { path: "/settings/docs", title: "Dokumentation", text: "Denne side." },

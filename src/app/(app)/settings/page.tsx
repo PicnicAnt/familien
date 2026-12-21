@@ -20,6 +20,7 @@ export default function SettingsPage() {
           detail={t.releasesDetail}
           icon="releases"
         />
+        <Entry href="/settings/access" title={t.accessTitle} detail={t.accessDetail} icon="access" />
         <Entry
           href="/settings/docs"
           title={t.docsTitle}
