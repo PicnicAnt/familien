@@ -8,9 +8,16 @@ import { todayIso } from "@/lib/dates";
 import { db, schema } from "@/lib/db";
 import { getMainShoppingListId, insertItems } from "@/lib/list-mutations";
 import { OPTION_COUNT, suggestDinnerOptions, type Person } from "@/lib/meal-planner";
-import { findRecipe, adaptWebRecipe, findRecipeOptions, type WebRecipeOption } from "@/lib/recipe-finder";
+import {
+  findRecipe,
+  adaptWebRecipe,
+  findFridgeRecipeOptions,
+  findRecipeOptions,
+  type FridgeRecipeOption,
+  type WebRecipeOption,
+} from "@/lib/recipe-finder";
 import { getItemInfo } from "@/lib/categorize";
-import { categoryKey } from "@/lib/grocery-sections";
+import { categoryKey, type GrocerySection } from "@/lib/grocery-sections";
 import { COOKING_TIMES, PLAN_DAYS, isOwnRecipe, type MealDayDto, type MealIngredient } from "@/lib/meal-types";
 import { getMealDay, getMealPlan, getRecentDishes, toDto } from "@/lib/meals";
 import { getOffers, refreshOffers } from "@/lib/offers";
@@ -283,6 +290,39 @@ export async function findWebRecipeOptions(date: string, dish: string, token?: s
     return { ok: true, options };
   } catch (error) {
     console.error("Finding web recipes failed:", error);
+    return { ok: false };
+  }
+}
+
+export type FridgeResult = { ok: true; fresh: string[]; options: FridgeRecipeOption[] } | { ok: false };
+
+/** Sections whose things keep only a short while: fruit and vegetables, bread, meat and fish, the chilled. */
+const SHORT_SHELF_LIFE: GrocerySection[] = ["produce", "bakery", "meat_fish", "dairy_chilled"];
+
+/**
+ * "Tøm køleskabet": recipes from the web for the day that use what is at home and keeps only a
+ * short while (the things on Inventar in those sections; tins, pasta and the like don't count).
+ * Each recipe shows which of its ingredients are on Inventar. Nothing is saved until one is
+ * chosen (chooseWebRecipe, which puts it on the day).
+ */
+export async function findFridgeRecipes(date: string, token?: string): Promise<FridgeResult> {
+  try {
+    await requireUser();
+    const workToken = aiToken.parse(token);
+    const day = await readDay(isoDate.parse(date));
+    const { items } = await getInventory();
+    // Sections are cached per text; only things never seen before are asked about (Haiku).
+    const info = await getItemInfo(items);
+    const fresh = items.filter((item) => {
+      const section = info.get(categoryKey(item))?.section;
+      return section !== undefined && SHORT_SHELF_LIFE.includes(section);
+    });
+    if (fresh.length === 0 || (await wasCancelled(workToken))) return { ok: true, fresh, options: [] };
+    const options = await findFridgeRecipeOptions(day, fresh, items);
+    if (await wasCancelled(workToken)) return { ok: true, fresh, options: [] };
+    return { ok: true, fresh, options };
+  } catch (error) {
+    console.error("Tøm køleskabet failed:", error);
     return { ok: false };
   }
 }

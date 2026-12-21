@@ -9,6 +9,7 @@ import type { SavedRecipeDto } from "@/lib/recipes";
 import type { OfferDto } from "@/lib/stores";
 import { recordAiUsage } from "@/lib/ai-usage";
 import { asArray, findNode, jsonBlocks, text } from "@/lib/structured-data";
+import { haveIngredient, inventoryWords } from "@/lib/inventory-match";
 
 // Finding a recipe page and rewriting a recipe are easy tasks: Haiku costs a fortieth of Opus.
 // The recipe itself is read by the server from the page's structured data, so Claude never
@@ -146,6 +147,60 @@ export async function findRecipeOptions(day: MealDayDto, exclude: string[] = [],
     }));
 }
 
+/** An ingredient of a "Tøm køleskabet" recipe, and whether the family has it. */
+export type FridgeIngredient = { name: string; have: boolean; fresh: boolean };
+
+/** A recipe found by "Tøm køleskabet": a web recipe, with its ingredients checked against Inventar. */
+export type FridgeRecipeOption = WebRecipeOption & { ingredients: FridgeIngredient[]; freshUsed: number; haveCount: number };
+
+/**
+ * "Tøm køleskabet": recipes from the web for the day that use as many as possible of the fresh
+ * things at home (`fresh`: what keeps only a short while). Each recipe's ingredients are checked
+ * against everything on Inventar; those using the most fresh things come first, then those the
+ * family has the most for.
+ */
+export async function findFridgeRecipeOptions(day: MealDayDto, fresh: string[], inventory: string[]): Promise<FridgeRecipeOption[]> {
+  const candidates = await searchRecipes({ ...day, dish: "", description: "" }, [], inventory, true, fresh);
+  const sources = await Promise.all(candidates.map((url) => readRecipePage(url)));
+  console.info(`Fridge recipes: ${candidates.length} pages, ${sources.filter(Boolean).length} readable`);
+  const freshWords = inventoryWords(fresh);
+  const haveWords = inventoryWords(inventory);
+  return sources
+    .filter((source): source is Source & { url: string } => !!source?.url)
+    .map((source) => {
+      const ingredients = source.ingredients.map((line) => {
+        const name = ingredientName(line);
+        return { name, have: haveIngredient(name, haveWords), fresh: haveIngredient(name, freshWords) };
+      });
+      return {
+        url: source.url,
+        title: source.title.slice(0, 200),
+        site: new URL(source.url).hostname.replace(/^www\./, ""),
+        servings: source.servings,
+        ingredientCount: ingredients.length,
+        ingredients,
+        freshUsed: ingredients.filter((item) => item.fresh).length,
+        haveCount: ingredients.filter((item) => item.have).length,
+      };
+    })
+    .sort((a, b) => b.freshUsed - a.freshUsed || b.haveCount / b.ingredientCount - a.haveCount / a.ingredientCount)
+    .slice(0, WEB_OPTION_COUNT);
+}
+
+/**
+ * An ingredient line without its amount and notes: "500 g hakket oksekød" is "hakket oksekød",
+ * "2 fed hvidløg, finthakket" is "fed hvidløg", "Æg til pensling" is "Æg" … close enough to compare with Inventar.
+ */
+function ingredientName(line: string): string {
+  const name = line
+    .replace(/\(.*?\)/g, " ")
+    .split(/[,;:]| - |\s(?:til|eller|evt\.?)\s/i)[0]
+    .replace(/^[\d½¼¾⅓⅔.,/\-–\s]+/, "")
+    .replace(/^(ca\.?|g|gram|kg|dl|l|ml|cl|stk\.?|spsk\.?|tsk\.?|dåser?|bundt|knivspids|pk\.?|pakker?|skiver?|håndfuld)\s+/i, "")
+    .trim();
+  return (name || line.trim()).slice(0, 80);
+}
+
 /** A recipe from the web as a saved recipe: what "Tilføj fra link" and the web search on Opskrifter save. */
 export type WebRecipe = {
   dish: string;
@@ -219,9 +274,13 @@ async function searchRecipes(
   inventory: string[],
   /** Offering a choice: as many different recipes as can be found, from different sites. */
   many = false,
+  /** "Tøm køleskabet": no dish yet; recipes that use these fresh things. */
+  use: string[] = [],
 ): Promise<string[]> {
   const request = [
-    `Ret: ${day.dish}`,
+    use.length > 0
+      ? `Ret: vælg selv. Familien vil tømme køleskabet: find aftensretter, der bruger så mange som muligt af disse friske varer, som skal bruges snart: ${use.join("; ")}. Søg efter de vigtigste af dem sammen (fx kødet eller fisken med noget af grøntsagerne), og find forskellige slags retter.`
+      : `Ret: ${day.dish}`,
     many
       ? `Familien vil vælge selv: find helst ${OPTION_CANDIDATES} forskellige opskrifter, fra forskellige sider. Søg gerne igen for at finde flere.`
       : null,

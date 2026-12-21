@@ -34,6 +34,7 @@ import {
 import { Fold, useAccordion } from "@/components/fold";
 import { Select } from "@/components/select";
 import { ListIcon } from "@/components/list-icons";
+import { useFridgeRecipes } from "./fridge-recipes";
 
 type Member = { id: string; name: string; color: string };
 
@@ -399,6 +400,7 @@ export function MealPlanner({
               onStopRecipe={() => stopRecipe(day.date)}
               onFindRecipe={() => findRecipes([day])}
               onSaveAndFind={(dish) => saveAndFind(day.date, dish)}
+              onFridgeChosen={replace}
               recipeSearch={recipeSearch.get(day.date) ?? null}
               onClear={() =>
                 void persist(
@@ -483,6 +485,7 @@ function DayCard({
   onStopRecipe,
   onFindRecipe,
   onSaveAndFind,
+  onFridgeChosen,
   recipeSearch,
   onClear,
   onAddToList,
@@ -512,6 +515,8 @@ function DayCard({
   onFindRecipe: () => void;
   /** A dish typed but not saved yet: save it, then find its recipe. */
   onSaveAndFind: (dish: string) => void;
+  /** "Tøm køleskabet": a recipe was chosen and put on the day. */
+  onFridgeChosen: (days: MealDayDto[]) => void;
   recipeSearch: RecipeSearch | null;
   onClear: () => void;
   onAddToList: (names: string[]) => void;
@@ -526,6 +531,7 @@ function DayCard({
   // One day open at a time.
   useAccordion("meal-days", id, open, useCallback(() => setOpen(false), []));
   const noCooking = day.cookingTime === "none";
+  const fridge = useFridgeRecipes(day.date, onFridgeChosen);
   const homeCount = family.filter((member) => !day.absentMemberIds.includes(member.id)).length;
 
   function toggleMember(memberId: string) {
@@ -768,7 +774,10 @@ function DayCard({
                 </button>
               </div>
             )}
+            {/* No recipe yet: recipes that use the fresh things at home, chosen for the day. */}
+            {!day.recipe && recipeSearch !== "afterSuggest" && fridge.button(anyBusy || isSuggesting || recipeSearch === "searching")}
           </div>
+          {fridge.choices}
           {day.dish && !day.recipe && recipeSearch === "notFound" && (
             <p className="-mt-2 text-right text-xs text-stone-500">
               {strings.meals.noRecipe}{" "}

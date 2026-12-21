@@ -45,7 +45,7 @@ export const AI_FLOWS: AiFlowDoc[] = [
     feature: "find-recipe",
     title: "Find opskrift",
     where: "Madplanen (“Find opskrift” ved en ret uden opskrift, og af sig selv, når du har valgt et af Claudes forslag), og Opskrifter, når du kommer fra søgeknappen i rettens felt på madplanen (eller trykker Enter i feltet)",
-    trigger: "du trykker “Find opskrift” ved en ret på madplanen, globussen (“Find opskrift på nettet”) i søgefeltet på Opskrifter, eller indsætter et link til en opskrift i søgefeltet på Opskrifter.",
+    trigger: "du trykker “Find opskrift” ved en ret på madplanen, “Tøm køleskabet” ved en dag uden opskrift, globussen (“Find opskrift på nettet”) i søgefeltet på Opskrifter, eller indsætter et link til en opskrift i søgefeltet på Opskrifter.",
     model: "Haiku 5.5",
     tools: "websøgning (højst 2 søgninger, 3 med globussen)",
     steps: [
@@ -53,6 +53,7 @@ export const AI_FLOWS: AiFlowDoc[] = [
       "Først gemte opskrifter med stjerner (dem uden stjerner springes over): har en af dem de samme ord (fx “spaghetti kødsovs” og “Spaghetti med kødsovs”), eller er retten ét ord, som en gemt opskrift starter med (“Flæskesteg”), bruges den. Det er gratis.",
       "Ellers vurderer Haiku, om retten er en af de gemte under et andet navn (“spagetti bolognese”). Tilbehør gør ikke en ret til en anden. Det koster ca. 0,01 cent.",
       "Er der ingen gemt opskrift (eller du bad om en anden), søger Haiku på nettet efter opskriftssider. Kun adresser fra søgeresultaterne bruges. Haiku får varerne på Inventar med, og af lige gode opskrifter vælges den, der bruger flest af dem.",
+      "“Tøm køleskabet” (ved en dag uden opskrift): serveren finder det friske på Inventar ud fra varernes afdeling (frugt og grønt, brød, kød og fisk, mejeri og køl; konserves, pasta og andet holdbart tæller ikke). Afdelingerne er gemt fra sorteringen; kun nye varer spørges Haiku om. Haiku søger så efter aftensretter, der bruger flest af de friske varer, og der vises op til 5 opskrifter med alle deres ingredienser, hvor dem I har på Inventar er markeret (de friske med fed). Den, der bruger flest friske varer, står først. Den valgte lægges på dagen som med “Find opskrift på nettet”.",
       "Serveren henter siden og læser opskriften selv fra sidens strukturerede data (JSON-LD eller microdata): titel, ingredienser, trin og antal personer. Det kræver ingen AI.",
       "Til sidst tilpasser Haiku opskriften: ingredienser knyttes til ugens tilbud, og retten får en kort beskrivelse, hvis den ikke har en.",
       "Globussen på Opskrifter søger på nettet efter det, der står i søgefeltet (eller dagens ret), og beder om op til 10 sider fra forskellige steder. Serveren læser dem på én gang, og de første 5 med en læsbar opskrift vises, den bedste først, med side, antal personer og ingredienser. Intet gemmes, før du vælger en; først da tilpasser Haiku den, og dagen får opskriftens navn og beskrivelse.",
