@@ -160,13 +160,21 @@ export type FridgeRecipeOption = WebRecipeOption & { ingredients: FridgeIngredie
  * family has the most for.
  */
 export async function findFridgeRecipeOptions(day: MealDayDto, fresh: string[], inventory: string[]): Promise<FridgeRecipeOption[]> {
-  const candidates = await searchRecipes({ ...day, dish: "", description: "" }, [], inventory, true, fresh);
-  const sources = await Promise.all(candidates.map((url) => readRecipePage(url)));
-  console.info(`Fridge recipes: ${candidates.length} pages, ${sources.filter(Boolean).length} readable`);
+  // Five to choose from, as elsewhere: many pages have no readable recipe, so one more
+  // search (for other pages) when the first gives too few.
+  const tried: string[] = [];
+  const sources: (Source & { url: string })[] = [];
+  for (let round = 0; round < 2 && sources.length < WEB_OPTION_COUNT; round++) {
+    const candidates = await searchRecipes({ ...day, dish: "", description: "" }, tried, inventory, true, fresh);
+    if (candidates.length === 0) break;
+    tried.push(...candidates);
+    const read = await Promise.all(candidates.map((url) => readRecipePage(url)));
+    sources.push(...read.filter((source): source is Source & { url: string } => !!source?.url));
+  }
+  console.info(`Fridge recipes: ${tried.length} pages, ${sources.length} readable`);
   const freshWords = inventoryWords(fresh);
   const haveWords = inventoryWords(inventory);
   return sources
-    .filter((source): source is Source & { url: string } => !!source?.url)
     .map((source) => {
       const ingredients = source.ingredients.map((line) => {
         const name = ingredientName(line);

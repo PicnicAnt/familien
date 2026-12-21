@@ -18,7 +18,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       "De 5 opskrifter fra nettet står nu som madplanens forslag: nummereret i en lilla cirkel, i en ramme. Mens den valgte læses, kører regnbuen kun rundt om dens nummer.",
       "Går du tilbage til Opskrifter efter at have tilføjet en opskrift fra et link eller fra nettet, står den ikke længere og læser.",
       "Hvert medlem har fået et ugeskema under Medlemmer: arbejde, børnehave, SFO, frikvarter og skoletimer med fag. Figuren i græsset laver det, skemaet siger lige nu – computer på arbejdet, fodbold i idræt og frikvarteret, guitar i musik. Start fra en skabelon (arbejde, børnehave, 0. eller 5. klasse) og ret tiderne til.",
-      "Tøm køleskabet: ved en dag på madplanen uden opskrift finder Claude opskrifter, der bruger det friske, I har på Inventar (mælk, kød, grønt og lignende, ikke konserves). Hver opskrift viser alle sine ingredienser, og dem I har, er markeret. Tryk på en, så lægges den på dagen.",
+      "Tøm køleskabet: ved en dag på madplanen uden opskrift finder Claude opskrifter, der bruger det friske, I har på Inventar (mælk, kød, grønt og lignende, ikke konserves). Der vises 5 opskrifter, som andre steder, og hver viser alle sine ingredienser, og dem I har, er markeret. Tryk på en, så lægges den på dagen.",
       "På Overblik har medlemmerne fået deres eget kort, Medlemmer, med et link til Se alle.",
       "På Indkøb og Inventar kan de afkrydsede også sorteres: tryk Sortér og træk et punkt op eller ned. Det får så mange stjerner, at det passer mellem naboerne, og bliver stående der.",
       "Under Afkrydset står stjernen med antal gange nu til højre for checkboksen, så checkboksene flugter med de åbne punkter.",
