@@ -810,8 +810,8 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
                     item={item}
                     // Wishes are not bought again, so no count.
                     timesTicked={type === "wishlist" ? 0 : ticksOf(item.text)}
-                    // Wishes: no empty slot, so the put-back arrow lines up with the open wishes' search button.
-                    handle={type === "wishlist" ? <></> : undefined}
+                    // The same narrow spacer as the open items, so the checkboxes line up; wishes: none, so the put-back arrow lines up with the search button.
+                    handle={type === "wishlist" ? <></> : <span aria-hidden className="w-2 shrink-0" />}
                     reservation={reservationOf(item)}
                     isEditing={false}
                     onToggle={() => toggle(item)}
@@ -977,19 +977,7 @@ function ItemRow({
   return (
     // Wishes: the icons line up with the wish's first line (the link has a line of its own).
     <div className={`flex min-h-12 gap-1 pr-2 pl-1 ${noCheckbox ? "items-start py-1" : "items-center"}`}>
-      {handle ??
-        (timesTicked > 0 ? (
-          <span
-            title={strings.lists.timesTicked(timesTicked)}
-            className="flex size-10 shrink-0 items-center justify-center gap-0.5 text-xs text-stone-400 tabular-nums opacity-70"
-          >
-            <span aria-hidden>★</span>
-            <span aria-hidden>{timesTicked}</span>
-            <span className="sr-only">{strings.lists.timesTicked(timesTicked)}</span>
-          </span>
-        ) : (
-          <span className="size-10 shrink-0" />
-        ))}
+      {handle}
 
       {noCheckbox ? (
         item.isDone && (
@@ -1027,6 +1015,21 @@ function ItemRow({
         </span>
       </button>
       )}
+
+      {/* Ticked items: how many days it has been ticked, right of the checkbox so the checkboxes line up with the open items'. */}
+      {item.isDone && !noCheckbox &&
+        (timesTicked > 0 ? (
+          <span
+            title={strings.lists.timesTicked(timesTicked)}
+            className="flex size-10 shrink-0 items-center justify-center gap-0.5 text-xs text-stone-400 tabular-nums opacity-70"
+          >
+            <span aria-hidden>★</span>
+            <span aria-hidden>{timesTicked}</span>
+            <span className="sr-only">{strings.lists.timesTicked(timesTicked)}</span>
+          </span>
+        ) : (
+          <span className="size-10 shrink-0" />
+        ))}
 
       {/* Wish lists: find a shop left of the text, the link button right of it. */}
       {wish.findButton}
