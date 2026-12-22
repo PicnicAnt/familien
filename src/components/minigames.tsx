@@ -19,6 +19,8 @@ export type MinigameMember = { id: string; name: string; color: string; looks?: 
 
 export type MinigameProps = {
   member: MinigameMember;
+  /** The whole family, the member included: a game may bring the others in. */
+  family: MinigameMember[];
   /** Back to the meadow: the member climbs out of the hole again. */
   onExit: () => void;
 };
@@ -59,7 +61,7 @@ function PlaceholderGame({ member, onExit }: MinigameProps) {
  * The game a member fell into, over the whole screen: it opens out from the hole. Escape
  * also leads back.
  */
-export function Minigame({ member, onExit }: MinigameProps) {
+export function Minigame({ member, family, onExit }: MinigameProps) {
   useEffect(() => {
     const key = (event: KeyboardEvent) => event.key === "Escape" && onExit();
     window.addEventListener("keydown", key);
@@ -67,7 +69,7 @@ export function Minigame({ member, onExit }: MinigameProps) {
   }, [onExit]);
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label={strings.minigame.fell(member.name)} className="minigame fixed inset-0 z-[100] overflow-y-auto overscroll-contain bg-night text-stone-900">
-      {createElement(gameFor(member), { member, onExit })}
+      {createElement(gameFor(member), { member, family, onExit })}
     </div>,
     document.body,
   );

@@ -7,12 +7,12 @@ import { strings } from "@/lib/strings";
 
 /*
  * Erik's minigame: a hedge maze on the meadow. Erik gathers the little sweets along its paths
- * while toothbrushes hunt him; a carrot makes the toothbrushes timid for a while, and then he can chase them
+ * while the rest of the family comes after him; a carrot makes them timid for a while, and then he can chase them
  * back to their den. Three lives; clear the maze to win. Swipe, tap the arrows or use the
  * arrow keys; a turn asked for early is taken at the next opening.
  */
 
-/** # hedge, . sweet, o carrot, D the brushes' den (closed to Erik), P where Erik starts. */
+/** # hedge, . sweet, o carrot, D the chasers' den (closed to Erik), P where Erik starts. */
 const MAZE = [
   "###############",
   "#o.....#.....o#",
@@ -36,13 +36,13 @@ const WIDTH = MAZE[0].length;
 const HEIGHT = MAZE.length;
 /** Canvas px per cell (drawn at twice that, for sharp edges). */
 const CELL = 24;
-/** Where the brushes come out: the den's door, then the path above it. */
+/** Where the chasers come out: the den's door, then the path above it. */
 const DOOR = { x: 7, y: 6 };
 const OUTSIDE = { x: 7, y: 5 };
 /** Cells per second. */
-const SPEED = { erik: 5, brush: 4.2, timid: 2.6, home: 8 };
+const SPEED = { erik: 5, chaser: 4.2, timid: 2.6, home: 8 };
 const TIMID_MS = 7000;
-const POINTS = { sweet: 10, carrot: 50, brush: 200 };
+const POINTS = { sweet: 10, carrot: 50, chaser: 200 };
 /** The colour of the sweets' wrappers, the same for all. */
 const SWEET = "#f472b6";
 const BEST_KEY = "minigame-maze-best";
@@ -53,12 +53,13 @@ const DIRS = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 },
 type DirName = keyof typeof DIRS;
 
 type Mover = { x: number; y: number; dir: Dir };
-type Brush = Mover & {
+type Chaser = Mover & {
   /** den: waiting inside; leaving: on the way out; roam: in the maze; home: caught, running back. */
   state: "den" | "leaving" | "roam" | "home";
   releaseAt: number;
   home: { x: number; y: number };
-  color: string;
+  /** Which of the family it is. */
+  who: MinigameMember;
 };
 
 const wall = (x: number, y: number) => MAZE[y]?.[x] === undefined || MAZE[y][x] === "#";
@@ -110,7 +111,7 @@ function glide(m: Mover, to: { x: number; y: number }, distance: number) {
 
 type Status = "ready" | "playing" | "caught" | "won" | "over";
 
-export function MazeGame({ member, onExit }: MinigameProps) {
+export function MazeGame({ member, family, onExit }: MinigameProps) {
   const t = strings.minigame.maze;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wantRef = useRef<Dir>(NONE);
@@ -118,6 +119,8 @@ export function MazeGame({ member, onExit }: MinigameProps) {
   const [score, setScore] = useState(0);
   const [lives, setLives] = useState(3);
   const [status, setStatus] = useState<Status>("ready");
+  /** Who caught Erik last, for the message. */
+  const [caughtBy, setCaughtBy] = useState("");
   // Only ever drawn in the browser (the game opens on a tap), so the device's record can be read at once.
   const [best, setBest] = useState(() => Number(localStorage.getItem(BEST_KEY)) || 0);
 
@@ -153,13 +156,18 @@ export function MazeGame({ member, onExit }: MinigameProps) {
     const start = { x: MAZE[startRow].indexOf("P"), y: startRow };
     /** face: the way he last went, which his mouth keeps pointing after he stops. */
     const erik: Mover & { face: Dir } = { x: start.x, y: start.y, dir: NONE, face: DIRS.left };
-    // Each toothbrush in its own colour.
-    const brushHomes = [
-      { x: 7, y: 7, color: "#ef4444" },
-      { x: 6, y: 7, color: "#3b82f6" },
-      { x: 8, y: 7, color: "#22c55e" },
+    // The rest of the family (up to four) wait in the den: three side by side, one in its door.
+    const chaserHomes = [
+      { x: 7, y: 7 },
+      { x: 6, y: 7 },
+      { x: 8, y: 7 },
+      { x: 7, y: 6 },
     ];
-    const brushes: Brush[] = brushHomes.map((home) => ({ ...home, home, dir: NONE, state: "den", releaseAt: 0 }));
+    const others = family.filter((one) => one.id !== member.id).slice(0, chaserHomes.length);
+    const chasers: Chaser[] = others.map((who, index) => {
+      const home = chaserHomes[index];
+      return { ...home, home, who, dir: NONE, state: "den", releaseAt: 0 };
+    });
     let points = 0;
     let livesLeft = 3;
     let state: Status = "ready";
@@ -179,12 +187,12 @@ export function MazeGame({ member, onExit }: MinigameProps) {
       erik.y = start.y;
       erik.dir = NONE;
       wantRef.current = NONE;
-      brushes.forEach((brush, index) => {
-        brush.x = brush.home.x;
-        brush.y = brush.home.y;
-        brush.dir = NONE;
-        brush.state = "den";
-        brush.releaseAt = now + 1500 + index * 3500;
+      chasers.forEach((chaser, index) => {
+        chaser.x = chaser.home.x;
+        chaser.y = chaser.home.y;
+        chaser.dir = NONE;
+        chaser.state = "den";
+        chaser.releaseAt = now + 1500 + index * 3500;
       });
       timidUntil = 0;
     };
@@ -206,15 +214,15 @@ export function MazeGame({ member, onExit }: MinigameProps) {
       const want = wantRef.current;
       if (!same(want, NONE) && open(m.x + want.x, m.y + want.y)) m.dir = want;
     };
-    /** A brush at a crossing: towards its target (away from Erik when timid), never straight back. */
-    const chooseBrush = (brush: Brush, index: number) => (m: Mover) => {
+    /** A chaser at a crossing: towards its target (away from Erik when timid), never straight back. */
+    const chooseChaser = (chaser: Chaser, index: number) => (m: Mover) => {
       const options = Object.values(DIRS).filter((dir) => open(m.x + dir.x, m.y + dir.y) && !reverse(dir, m.dir));
       if (options.length === 0) {
         m.dir = { x: -m.dir.x, y: -m.dir.y };
         return;
       }
       const timid = now < timidUntil;
-      // Each brush has its own way of hunting: straight at Erik, at where he is going, or now and then at random.
+      // Each chaser has its own way of hunting: straight at Erik, at where he is going, or now and then at random.
       let target = { x: erik.x, y: erik.y };
       if (index === 1) target = { x: erik.x + erik.dir.x * 4, y: erik.y + erik.dir.y * 4 };
       if ((index === 2 && Math.random() < 0.35) || (timid && Math.random() < 0.3)) {
@@ -253,51 +261,52 @@ export function MazeGame({ member, onExit }: MinigameProps) {
           timidUntil = now + TIMID_MS;
           caughtInARow = 0;
           // They turn tail.
-          brushes.forEach((brush) => brush.state === "roam" && (brush.dir = { x: -brush.dir.x, y: -brush.dir.y }));
+          chasers.forEach((chaser) => chaser.state === "roam" && (chaser.dir = { x: -chaser.dir.x, y: -chaser.dir.y }));
         }
         if (itemsLeft === 0) return finish("won");
       }
 
       const timid = now < timidUntil;
-      for (const [index, brush] of brushes.entries()) {
-        if (brush.state === "den") {
-          if (now >= brush.releaseAt) brush.state = "leaving";
+      for (const [index, chaser] of chasers.entries()) {
+        if (chaser.state === "den") {
+          if (now >= chaser.releaseAt) chaser.state = "leaving";
           continue;
         }
-        if (brush.state === "leaving") {
-          const target = brush.x === DOOR.x && brush.y <= DOOR.y ? OUTSIDE : brush.x === DOOR.x ? DOOR : { x: DOOR.x, y: brush.y };
-          if (glide(brush, target, SPEED.brush * 0.6 * seconds) && target === OUTSIDE) {
-            brush.state = "roam";
-            brush.dir = Math.random() < 0.5 ? DIRS.left : DIRS.right;
+        if (chaser.state === "leaving") {
+          const target = chaser.x === DOOR.x && chaser.y <= DOOR.y ? OUTSIDE : chaser.x === DOOR.x ? DOOR : { x: DOOR.x, y: chaser.y };
+          if (glide(chaser, target, SPEED.chaser * 0.6 * seconds) && target === OUTSIDE) {
+            chaser.state = "roam";
+            chaser.dir = Math.random() < 0.5 ? DIRS.left : DIRS.right;
           }
           continue;
         }
-        if (brush.state === "home") {
+        if (chaser.state === "home") {
           // Back to the den the quick way (through the hedges, as a streak), then out again later.
-          const dx = brush.home.x - brush.x;
-          const dy = brush.home.y - brush.y;
+          const dx = chaser.home.x - chaser.x;
+          const dy = chaser.home.y - chaser.y;
           const length = Math.hypot(dx, dy);
           const step = SPEED.home * seconds;
           if (length <= step) {
-            brush.x = brush.home.x;
-            brush.y = brush.home.y;
-            brush.state = "den";
-            brush.releaseAt = now + 2500;
+            chaser.x = chaser.home.x;
+            chaser.y = chaser.home.y;
+            chaser.state = "den";
+            chaser.releaseAt = now + 2500;
           } else {
-            brush.x += (dx / length) * step;
-            brush.y += (dy / length) * step;
+            chaser.x += (dx / length) * step;
+            chaser.y += (dy / length) * step;
           }
           continue;
         }
-        advance(brush, (timid ? SPEED.timid : SPEED.brush) * seconds, chooseBrush(brush, index));
-        if (Math.hypot(brush.x - erik.x, brush.y - erik.y) < 0.6) {
+        advance(chaser, (timid ? SPEED.timid : SPEED.chaser) * seconds, chooseChaser(chaser, index));
+        if (Math.hypot(chaser.x - erik.x, chaser.y - erik.y) < 0.6) {
           if (timid) {
             caughtInARow += 1;
-            addPoints(POINTS.brush * 2 ** (caughtInARow - 1));
-            brush.state = "home";
+            addPoints(POINTS.chaser * 2 ** (caughtInARow - 1));
+            chaser.state = "home";
           } else {
             livesLeft -= 1;
             setLives(livesLeft);
+            setCaughtBy(chaser.who.name);
             if (livesLeft <= 0) return finish("over");
             setState("caught", 1600);
             return;
@@ -334,7 +343,7 @@ export function MazeGame({ member, onExit }: MinigameProps) {
 
       const timid = now < timidUntil;
       const blinking = timid && timidUntil - now < 2000 && Math.floor(now / 200) % 2 === 0;
-      for (const brush of brushes) drawBrush(context, brush, timid && brush.state !== "home" && brush.state !== "den" ? (blinking ? "blink" : "timid") : brush.state === "home" ? "home" : "hunt", now);
+      for (const chaser of chasers) drawChaser(context, chaser, timid && chaser.state !== "home" && chaser.state !== "den" ? (blinking ? "blink" : "timid") : chaser.state === "home" ? "home" : "hunt", now);
       if (!(state === "caught" && Math.floor(now / 150) % 2 === 0)) drawErik(context, erik, member, now);
     };
 
@@ -353,7 +362,7 @@ export function MazeGame({ member, onExit }: MinigameProps) {
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [round, member]);
+  }, [round, member, family]);
 
   const again = () => {
     setScore(0);
@@ -450,7 +459,7 @@ export function MazeGame({ member, onExit }: MinigameProps) {
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
             <div className="pointer-events-auto rounded-2xl bg-night/85 px-5 py-4 text-center shadow-xl ring-1 ring-white/15 backdrop-blur">
               {status === "ready" && <p className="text-xl font-semibold">{t.ready}</p>}
-              {status === "caught" && <p className="text-lg font-semibold">{t.caught}</p>}
+              {status === "caught" && <p className="text-lg font-semibold">{t.caught(caughtBy)}</p>}
               {(status === "won" || status === "over") && (
                 <div className="space-y-3">
                   <p className="text-xl font-semibold">{status === "won" ? t.won : t.over}</p>
@@ -611,7 +620,7 @@ function paintGarden() {
 }
 
 /**
- * The brushes' den in the middle: earth with a faint texture. Towards a hedge it reaches a few px into the hedge's
+ * The chasers' den in the middle: earth with a faint texture. Towards a hedge it reaches a few px into the hedge's
  * cell, under the gap the hedge leaves at its edge, so the hedge (painted over it afterwards) sits
  * right on the earth with no grass between them. Towards the path it fades softly into the grass.
  */
@@ -670,30 +679,37 @@ function skinOf(color: string) {
   return `rgb(${channel(0)}, ${channel(2)}, ${channel(4)})`;
 }
 
+type HeadLook = {
+  /** Where the face looks (and the mouth points). */
+  face: Dir;
+  /** Erik's wedge mouth: how far open (radians each side); null for an ordinary mouth. */
+  mouth: number | null;
+  /** keen: chasing; worried: scared off by a carrot. */
+  mood?: "keen" | "worried";
+  /** A tint over the face (pale blue when scared). */
+  tint?: string;
+};
+
 /**
- * Erik's head, as on the meadow (skin, hair, beard, glasses, rosy cheeks), with a wedge of a mouth
- * cut out of it towards the way he goes. It opens and shuts as he walks, and stays a little open
- * when he stands still.
+ * A family member's head as on the meadow (skin, hair, beard, glasses, rosy cheeks), seen from the
+ * front. Erik's has a wedge of a mouth cut out towards where he goes; the others have a face that
+ * shows whether they are chasing or scared.
  */
-function drawErik(context: CanvasRenderingContext2D, erik: Mover & { face: Dir }, member: MinigameMember, now: number) {
-  const s = CELL;
-  const r = s * 0.44;
-  const cx = erik.x * s + s / 2;
-  const moving = !same(erik.dir, NONE);
-  const cy = erik.y * s + s / 2 + (moving ? Math.sin(now / 70) * 0.6 : 0);
-  const looks: LookId[] = member.looks ?? [];
-  const wears = (look: LookId) => looks.includes(look);
-  const hair = looks.map((look) => HAIR_COLORS[look]).find(Boolean);
-  // The head is drawn from the meadow figure's own shapes: a circle of radius 11 at (20, 13).
+function drawHead(context: CanvasRenderingContext2D, cx: number, cy: number, who: MinigameMember, look: HeadLook) {
+  const r = CELL * 0.44;
+  const looks: LookId[] = who.looks ?? [];
+  const wears = (id: LookId) => looks.includes(id);
+  const hair = looks.map((id) => HAIR_COLORS[id]).find(Boolean);
+  const brown = HAIR_COLORS.brown ?? "#7a4a2a";
+  // Drawn from the meadow figure's own shapes: a head of radius 11 at (20, 13).
   const k = r / 11;
   const at = (x: number, y: number): [number, number] => [cx + (x - 20) * k, cy + (y - 13) * k];
-  const path = (commands: [string, ...number[]][]) => {
+  const shape = (commands: [string, ...number[]][]) => {
     context.beginPath();
     for (const [command, ...n] of commands) {
       const points = [];
       for (let i = 0; i < n.length; i += 2) points.push(...at(n[i], n[i + 1]));
       if (command === "M") context.moveTo(points[0], points[1]);
-      else if (command === "L") context.lineTo(points[0], points[1]);
       else context.quadraticCurveTo(points[0], points[1], points[2], points[3]);
     }
     context.closePath();
@@ -702,50 +718,50 @@ function drawErik(context: CanvasRenderingContext2D, erik: Mover & { face: Dir }
   // The shadow on the grass.
   context.fillStyle = "rgba(0,0,0,0.25)";
   context.beginPath();
-  context.ellipse(cx, erik.y * s + s * 0.9, r * 0.8, r * 0.22, 0, 0, Math.PI * 2);
+  context.ellipse(cx, cy + r * 0.95, r * 0.8, r * 0.22, 0, 0, Math.PI * 2);
   context.fill();
 
-  // The mouth: a wedge cut out towards where he is going, opening and shutting as he walks.
-  const towards = Math.atan2(erik.face.y, erik.face.x);
-  const open = moving ? 0.06 + 0.62 * Math.abs(Math.sin(now / 95)) : 0.22;
+  const towards = Math.atan2(look.face.y, look.face.x);
   context.save();
-  context.beginPath();
-  context.moveTo(cx, cy);
-  context.arc(cx, cy, r * 1.3, towards + open, towards - open + Math.PI * 2);
-  context.closePath();
-  context.clip();
-
+  if (look.mouth !== null) {
+    // The wedge: everything but it is drawn.
+    context.beginPath();
+    context.moveTo(cx, cy);
+    context.arc(cx, cy, r * 1.3, towards + look.mouth, towards - look.mouth + Math.PI * 2);
+    context.closePath();
+    context.clip();
+  }
   if (wears("long")) {
-    context.fillStyle = hair ?? HAIR_COLORS.brown ?? "#7a4a2a";
+    context.fillStyle = hair ?? brown;
     context.beginPath();
     context.arc(cx, cy + r * 0.08, r * 1.12, 0, Math.PI * 2);
     context.fill();
   }
-  context.fillStyle = skinOf(member.color);
+  context.fillStyle = skinOf(who.color);
   context.beginPath();
   context.arc(cx, cy, r, 0, Math.PI * 2);
   context.fill();
   if (hair) {
     context.fillStyle = hair;
-    path([["M", 9, 12], ["Q", 9, 1, 20, 1.5], ["Q", 31, 1, 31, 12], ["Q", 26, 6, 20, 7], ["Q", 14, 6, 9, 12]]);
+    shape([["M", 9, 12], ["Q", 9, 1, 20, 1.5], ["Q", 31, 1, 31, 12], ["Q", 26, 6, 20, 7], ["Q", 14, 6, 9, 12]]);
     context.fill();
   }
   if (wears("beard")) {
-    context.fillStyle = hair ?? HAIR_COLORS.brown ?? "#7a4a2a";
-    path([["M", 10, 14], ["Q", 11, 25, 20, 25], ["Q", 29, 25, 30, 14], ["Q", 27, 19.5, 20, 19.5], ["Q", 13, 19.5, 10, 14]]);
+    context.fillStyle = hair ?? brown;
+    shape([["M", 10, 14], ["Q", 11, 25, 20, 25], ["Q", 29, 25, 30, 14], ["Q", 27, 19.5, 20, 19.5], ["Q", 13, 19.5, 10, 14]]);
     context.fill();
   }
-  // Cheeks and eyes. Going sideways, the eyes sit higher, clear of the mouth.
-  const sideways = erik.face.x !== 0;
-  const eyeY = sideways ? 10 : 12;
-  const glance = { x: erik.face.x * 0.8, y: erik.face.y * 0.8 };
+  // Cheeks and eyes. With a wedge mouth going sideways, the eyes sit higher, clear of it.
+  const eyeY = look.mouth !== null && look.face.x !== 0 ? 10 : 12;
+  const glance = { x: look.face.x * 0.8, y: look.face.y * 0.8 };
   context.fillStyle = "rgba(255,154,168,0.55)";
   for (const x of [13.5, 26.5]) {
     context.beginPath();
     context.arc(...at(x, 15.5), 1.6 * k, 0, Math.PI * 2);
     context.fill();
   }
-  context.fillStyle = "#1f2937";
+  const dark = "#1f2937";
+  context.fillStyle = dark;
   for (const x of [16.5, 23.5]) {
     context.beginPath();
     context.arc(...at(x + glance.x, eyeY + glance.y), 1.6 * k, 0, Math.PI * 2);
@@ -758,7 +774,7 @@ function drawErik(context: CanvasRenderingContext2D, erik: Mover & { face: Dir }
       context.fill();
     }
   } else if (wears("glasses")) {
-    context.strokeStyle = "#1f2937";
+    context.strokeStyle = dark;
     context.lineWidth = k;
     context.fillStyle = "rgba(255,255,255,0.25)";
     for (const x of [16.5, 23.5]) {
@@ -768,105 +784,77 @@ function drawErik(context: CanvasRenderingContext2D, erik: Mover & { face: Dir }
       context.stroke();
     }
   }
+  context.strokeStyle = dark;
+  context.lineWidth = 1.3 * k;
+  context.lineCap = "round";
+  if (look.mood) {
+    // Brows: down towards the middle when chasing, up when worried.
+    for (const side of [-1, 1]) {
+      const outer = at(20 + side * 6, look.mood === "keen" ? 7.6 : 9.2);
+      const inner = at(20 + side * 1.6, look.mood === "keen" ? 9.2 : 7.6);
+      context.beginPath();
+      context.moveTo(...outer);
+      context.lineTo(...inner);
+      context.stroke();
+    }
+  }
+  if (look.mouth === null) {
+    context.beginPath();
+    if (look.mood === "worried") context.arc(...at(20, 18), 1.6 * k, 0, Math.PI * 2);
+    else context.arc(...at(20, 15.5), 3.6 * k, 0.15 * Math.PI, 0.85 * Math.PI);
+    context.stroke();
+  }
+  if (look.tint) {
+    context.fillStyle = look.tint;
+    context.beginPath();
+    context.arc(cx, cy, r * (wears("long") ? 1.12 : 1), 0, Math.PI * 2);
+    context.fill();
+  }
   context.restore();
 
-  // A dark line along the lips, so the mouth reads clearly against the grass.
-  context.strokeStyle = "rgba(90,30,40,0.6)";
-  context.lineWidth = 1;
-  context.beginPath();
-  context.moveTo(cx + Math.cos(towards + open) * r, cy + Math.sin(towards + open) * r);
-  context.lineTo(cx, cy);
-  context.lineTo(cx + Math.cos(towards - open) * r, cy + Math.sin(towards - open) * r);
-  context.stroke();
+  if (look.mouth !== null) {
+    // A dark line along the lips, so the mouth reads clearly against the grass.
+    context.strokeStyle = "rgba(90,30,40,0.6)";
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(cx + Math.cos(towards + look.mouth) * r, cy + Math.sin(towards + look.mouth) * r);
+    context.lineTo(cx, cy);
+    context.lineTo(cx + Math.cos(towards - look.mouth) * r, cy + Math.sin(towards - look.mouth) * r);
+    context.stroke();
+  }
+}
+
+/** Erik: his head with a wedge mouth, opening and shutting as he walks, a little open when he stands. */
+function drawErik(context: CanvasRenderingContext2D, erik: Mover & { face: Dir }, member: MinigameMember, now: number) {
+  const s = CELL;
+  const moving = !same(erik.dir, NONE);
+  const bob = moving ? Math.sin(now / 70) * 0.6 : 0;
+  const mouth = moving ? 0.06 + 0.62 * Math.abs(Math.sin(now / 95)) : 0.22;
+  drawHead(context, erik.x * s + s / 2, erik.y * s + s / 2 + bob, member, { face: erik.face, mouth });
 }
 
 /**
- * A toothbrush standing on its handle, in its own colour: white bristles on its head, turned the
- * way it goes, and a cross little face on the handle. Timid ones go pale and worried (and blink
- * near the end); caught ones are only a pair of eyes, hurrying home.
+ * One of the family coming after Erik: their head, keen while chasing. Scared by a carrot they
+ * turn pale blue and worried (blinking white near the end); caught, only their eyes hurry home.
  */
-function drawBrush(context: CanvasRenderingContext2D, brush: Brush, look: "hunt" | "timid" | "blink" | "home", now: number) {
+function drawChaser(context: CanvasRenderingContext2D, chaser: Chaser, look: "hunt" | "timid" | "blink" | "home", now: number) {
   const s = CELL;
-  const cx = brush.x * s + s / 2;
-  const cy = brush.y * s + s / 2;
+  const cx = chaser.x * s + s / 2;
+  const cy = chaser.y * s + s / 2;
   if (look === "home") {
-    context.fillStyle = "rgba(255,255,255,0.6)";
+    context.fillStyle = "rgba(255,255,255,0.7)";
     context.beginPath();
     context.arc(cx - 2.5, cy, 1.8, 0, Math.PI * 2);
     context.arc(cx + 2.5, cy, 1.8, 0, Math.PI * 2);
     context.fill();
     return;
   }
-  const handle = look === "hunt" ? brush.color : look === "timid" ? "#94a3b8" : "#f1f5f9";
-  const facing = brush.dir.x !== 0 ? brush.dir.x : 1;
-  // A little hop and sway as it goes.
-  const sway = Math.sin(now / 110 + brush.home.x * 2) * 0.12;
-  context.save();
-  context.translate(cx, cy + s * 0.42);
-  context.rotate(sway);
-
-  // Shadow, then the handle: long and rounded, a little wider at the bottom.
-  context.fillStyle = "rgba(0,0,0,0.25)";
-  context.beginPath();
-  context.ellipse(0, 0, s * 0.22, s * 0.07, 0, 0, Math.PI * 2);
-  context.fill();
-  context.fillStyle = handle;
-  context.beginPath();
-  context.roundRect(-s * 0.16, -s * 0.62, s * 0.32, s * 0.62, s * 0.14);
-  context.fill();
-  // The neck and the head above it.
-  context.beginPath();
-  context.roundRect(-s * 0.09, -s * 0.78, s * 0.18, s * 0.2, s * 0.06);
-  context.roundRect(-s * 0.13, -s * 0.9, s * 0.26, s * 0.16, s * 0.06);
-  context.fill();
-  // Bristles: white tufts sticking out from the head, the way it is going.
-  context.fillStyle = "#ffffff";
-  for (let i = 0; i < 3; i++) {
-    context.beginPath();
-    context.roundRect(facing > 0 ? s * 0.1 : -s * 0.3, -s * 0.9 + i * s * 0.055, s * 0.2, s * 0.045, s * 0.02);
-    context.fill();
-  }
-  context.fillStyle = "rgba(125,211,252,0.7)";
-  context.beginPath();
-  context.roundRect(facing > 0 ? s * 0.26 : -s * 0.3, -s * 0.9, s * 0.04, s * 0.15, s * 0.02);
-  context.fill();
-  // A shine down the handle.
-  context.fillStyle = "rgba(255,255,255,0.3)";
-  context.beginPath();
-  context.roundRect(-s * 0.1, -s * 0.55, s * 0.05, s * 0.4, s * 0.025);
-  context.fill();
-
-  // The face on the handle.
-  const glance = { x: brush.dir.x * 0.9, y: brush.dir.y * 0.9 };
-  const eyeY = -s * 0.38;
-  context.fillStyle = "#ffffff";
-  for (const side of [-1, 1]) {
-    context.beginPath();
-    context.arc(side * s * 0.075, eyeY, s * 0.065, 0, Math.PI * 2);
-    context.fill();
-  }
-  context.fillStyle = "#1f2937";
-  context.strokeStyle = "#1f2937";
-  context.lineWidth = 1;
-  for (const side of [-1, 1]) {
-    context.beginPath();
-    context.arc(side * s * 0.075 + glance.x, eyeY + glance.y, s * 0.035, 0, Math.PI * 2);
-    context.fill();
-    context.beginPath();
-    if (look === "hunt") {
-      // Cross brows, sloping in.
-      context.moveTo(side * s * 0.14, eyeY - s * 0.12);
-      context.lineTo(side * s * 0.02, eyeY - s * 0.07);
-    } else {
-      // Worried brows, sloping out.
-      context.moveTo(side * s * 0.14, eyeY - s * 0.07);
-      context.lineTo(side * s * 0.02, eyeY - s * 0.12);
-    }
-    context.stroke();
-  }
-  context.beginPath();
-  if (look === "hunt") context.arc(0, -s * 0.16, s * 0.06, 1.15 * Math.PI, 1.85 * Math.PI);
-  else context.arc(0, -s * 0.24, s * 0.05, 0.15 * Math.PI, 0.85 * Math.PI);
-  context.stroke();
-  context.restore();
+  // A little hop as they go.
+  const hop = chaser.state === "den" ? 0 : -Math.abs(Math.sin(now / 90 + chaser.home.x)) * 1.2;
+  drawHead(context, cx, cy + hop, chaser.who, {
+    face: same(chaser.dir, NONE) ? { x: 0, y: 0.3 } : chaser.dir,
+    mouth: null,
+    mood: look === "hunt" ? "keen" : "worried",
+    tint: look === "timid" ? "rgba(96,165,250,0.5)" : look === "blink" ? "rgba(255,255,255,0.55)" : undefined,
+  });
 }

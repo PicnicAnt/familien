@@ -845,7 +845,7 @@ export function Family({ members }: { members: MeadowMember[] }) {
         </div>
       </div>
     </div>
-    {fallen !== null && members[fallen] && <Minigame member={members[fallen]} onExit={leaveGame} />}
+    {fallen !== null && members[fallen] && <Minigame member={members[fallen]} family={members} onExit={leaveGame} />}
     </>
   );
 }
