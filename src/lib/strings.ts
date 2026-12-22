@@ -440,7 +440,7 @@ export const strings = {
       clear: "Ryd",
       confirmClear: "Vil du slette hele tegningen?",
     },
-    /** Erik's game: a hedge maze with dandelion seeds and foxes (minigame-maze.tsx). */
+    /** Erik's game: a hedge maze with sweets and toothbrushes (minigame-maze.tsx). */
     maze: {
       title: (name: string) => `${name}s labyrint`,
       maze: "Hækkelabyrint",
@@ -448,11 +448,11 @@ export const strings = {
       best: (n: number) => `Rekord ${n}`,
       lives: (n: number) => `${n} liv tilbage`,
       ready: "Klar … gå!",
-      caught: "Ræven fangede dig!",
-      won: "Du samlede alle frøene!",
+      caught: "Tandbørsten fangede dig!",
+      won: "Du samlede alt sliket!",
       over: "Spillet er slut",
       again: "Spil igen",
-      help: "Stryg eller brug pilene. Gulerødder gør rævene bange.",
+      help: "Stryg eller brug pilene. Gulerødder gør tandbørsterne bange.",
       up: "Op",
       down: "Ned",
       left: "Venstre",

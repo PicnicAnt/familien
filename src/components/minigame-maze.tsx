@@ -6,13 +6,13 @@ import { HAIR_COLORS, type LookId } from "@/lib/looks";
 import { strings } from "@/lib/strings";
 
 /*
- * Erik's minigame: a hedge maze on the meadow. Erik gathers the dandelion seeds along its paths
- * while foxes hunt him; a carrot makes the foxes timid for a while, and then he can chase them
+ * Erik's minigame: a hedge maze on the meadow. Erik gathers the little sweets along its paths
+ * while toothbrushes hunt him; a carrot makes the toothbrushes timid for a while, and then he can chase them
  * back to their den. Three lives; clear the maze to win. Swipe, tap the arrows or use the
  * arrow keys; a turn asked for early is taken at the next opening.
  */
 
-/** # hedge, . seed, o carrot, D the foxes' den (closed to Erik), P where Erik starts. */
+/** # hedge, . sweet, o carrot, D the brushes' den (closed to Erik), P where Erik starts. */
 const MAZE = [
   "###############",
   "#o.....#.....o#",
@@ -36,13 +36,15 @@ const WIDTH = MAZE[0].length;
 const HEIGHT = MAZE.length;
 /** Canvas px per cell (drawn at twice that, for sharp edges). */
 const CELL = 24;
-/** Where the foxes come out: the den's door, then the path above it. */
+/** Where the brushes come out: the den's door, then the path above it. */
 const DOOR = { x: 7, y: 6 };
 const OUTSIDE = { x: 7, y: 5 };
 /** Cells per second. */
-const SPEED = { erik: 5, fox: 4.2, timid: 2.6, home: 8 };
+const SPEED = { erik: 5, brush: 4.2, timid: 2.6, home: 8 };
 const TIMID_MS = 7000;
-const POINTS = { seed: 10, carrot: 50, fox: 200 };
+const POINTS = { sweet: 10, carrot: 50, brush: 200 };
+/** The sweets' wrappers: a colour for each, picked per cell. */
+const SWEETS = ["#f472b6", "#facc15", "#60a5fa", "#4ade80", "#fb923c", "#c084fc", "#f87171"];
 const BEST_KEY = "minigame-maze-best";
 
 type Dir = { x: number; y: number };
@@ -51,7 +53,7 @@ const DIRS = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 },
 type DirName = keyof typeof DIRS;
 
 type Mover = { x: number; y: number; dir: Dir };
-type Fox = Mover & {
+type Brush = Mover & {
   /** den: waiting inside; leaving: on the way out; roam: in the maze; home: caught, running back. */
   state: "den" | "leaving" | "roam" | "home";
   releaseAt: number;
@@ -145,18 +147,19 @@ export function MazeGame({ member, onExit }: MinigameProps) {
     const context = canvas?.getContext("2d");
     if (!canvas || !context) return;
 
-    const items = MAZE.map((row) => [...row].map((cell) => (cell === "." ? "seed" : cell === "o" ? "carrot" : null)));
+    const items = MAZE.map((row) => [...row].map((cell) => (cell === "." ? "sweet" : cell === "o" ? "carrot" : null)));
     let itemsLeft = items.flat().filter(Boolean).length;
     const startRow = MAZE.findIndex((row) => row.includes("P"));
     const start = { x: MAZE[startRow].indexOf("P"), y: startRow };
     /** face: the way he last went, which his mouth keeps pointing after he stops. */
     const erik: Mover & { face: Dir } = { x: start.x, y: start.y, dir: NONE, face: DIRS.left };
-    const foxHomes = [
-      { x: 7, y: 7, color: "#e8722c" },
-      { x: 6, y: 7, color: "#d9531e" },
-      { x: 8, y: 7, color: "#f0a04b" },
+    // Each toothbrush in its own colour.
+    const brushHomes = [
+      { x: 7, y: 7, color: "#ef4444" },
+      { x: 6, y: 7, color: "#3b82f6" },
+      { x: 8, y: 7, color: "#22c55e" },
     ];
-    const foxes: Fox[] = foxHomes.map((home) => ({ ...home, home, dir: NONE, state: "den", releaseAt: 0 }));
+    const brushes: Brush[] = brushHomes.map((home) => ({ ...home, home, dir: NONE, state: "den", releaseAt: 0 }));
     let points = 0;
     let livesLeft = 3;
     let state: Status = "ready";
@@ -176,12 +179,12 @@ export function MazeGame({ member, onExit }: MinigameProps) {
       erik.y = start.y;
       erik.dir = NONE;
       wantRef.current = NONE;
-      foxes.forEach((fox, index) => {
-        fox.x = fox.home.x;
-        fox.y = fox.home.y;
-        fox.dir = NONE;
-        fox.state = "den";
-        fox.releaseAt = now + 1500 + index * 3500;
+      brushes.forEach((brush, index) => {
+        brush.x = brush.home.x;
+        brush.y = brush.home.y;
+        brush.dir = NONE;
+        brush.state = "den";
+        brush.releaseAt = now + 1500 + index * 3500;
       });
       timidUntil = 0;
     };
@@ -203,15 +206,15 @@ export function MazeGame({ member, onExit }: MinigameProps) {
       const want = wantRef.current;
       if (!same(want, NONE) && open(m.x + want.x, m.y + want.y)) m.dir = want;
     };
-    /** A fox at a crossing: towards its target (away from Erik when timid), never straight back. */
-    const chooseFox = (fox: Fox, index: number) => (m: Mover) => {
+    /** A brush at a crossing: towards its target (away from Erik when timid), never straight back. */
+    const chooseBrush = (brush: Brush, index: number) => (m: Mover) => {
       const options = Object.values(DIRS).filter((dir) => open(m.x + dir.x, m.y + dir.y) && !reverse(dir, m.dir));
       if (options.length === 0) {
         m.dir = { x: -m.dir.x, y: -m.dir.y };
         return;
       }
       const timid = now < timidUntil;
-      // Each fox has its own way of hunting: straight at Erik, at where he is going, or now and then at random.
+      // Each brush has its own way of hunting: straight at Erik, at where he is going, or now and then at random.
       let target = { x: erik.x, y: erik.y };
       if (index === 1) target = { x: erik.x + erik.dir.x * 4, y: erik.y + erik.dir.y * 4 };
       if ((index === 2 && Math.random() < 0.35) || (timid && Math.random() < 0.3)) {
@@ -244,54 +247,54 @@ export function MazeGame({ member, onExit }: MinigameProps) {
       if (item) {
         items[cy][cx] = null;
         itemsLeft -= 1;
-        if (item === "seed") addPoints(POINTS.seed);
+        if (item === "sweet") addPoints(POINTS.sweet);
         else {
           addPoints(POINTS.carrot);
           timidUntil = now + TIMID_MS;
           caughtInARow = 0;
           // They turn tail.
-          foxes.forEach((fox) => fox.state === "roam" && (fox.dir = { x: -fox.dir.x, y: -fox.dir.y }));
+          brushes.forEach((brush) => brush.state === "roam" && (brush.dir = { x: -brush.dir.x, y: -brush.dir.y }));
         }
         if (itemsLeft === 0) return finish("won");
       }
 
       const timid = now < timidUntil;
-      for (const [index, fox] of foxes.entries()) {
-        if (fox.state === "den") {
-          if (now >= fox.releaseAt) fox.state = "leaving";
+      for (const [index, brush] of brushes.entries()) {
+        if (brush.state === "den") {
+          if (now >= brush.releaseAt) brush.state = "leaving";
           continue;
         }
-        if (fox.state === "leaving") {
-          const target = fox.x === DOOR.x && fox.y <= DOOR.y ? OUTSIDE : fox.x === DOOR.x ? DOOR : { x: DOOR.x, y: fox.y };
-          if (glide(fox, target, SPEED.fox * 0.6 * seconds) && target === OUTSIDE) {
-            fox.state = "roam";
-            fox.dir = Math.random() < 0.5 ? DIRS.left : DIRS.right;
+        if (brush.state === "leaving") {
+          const target = brush.x === DOOR.x && brush.y <= DOOR.y ? OUTSIDE : brush.x === DOOR.x ? DOOR : { x: DOOR.x, y: brush.y };
+          if (glide(brush, target, SPEED.brush * 0.6 * seconds) && target === OUTSIDE) {
+            brush.state = "roam";
+            brush.dir = Math.random() < 0.5 ? DIRS.left : DIRS.right;
           }
           continue;
         }
-        if (fox.state === "home") {
+        if (brush.state === "home") {
           // Back to the den the quick way (through the hedges, as a streak), then out again later.
-          const dx = fox.home.x - fox.x;
-          const dy = fox.home.y - fox.y;
+          const dx = brush.home.x - brush.x;
+          const dy = brush.home.y - brush.y;
           const length = Math.hypot(dx, dy);
           const step = SPEED.home * seconds;
           if (length <= step) {
-            fox.x = fox.home.x;
-            fox.y = fox.home.y;
-            fox.state = "den";
-            fox.releaseAt = now + 2500;
+            brush.x = brush.home.x;
+            brush.y = brush.home.y;
+            brush.state = "den";
+            brush.releaseAt = now + 2500;
           } else {
-            fox.x += (dx / length) * step;
-            fox.y += (dy / length) * step;
+            brush.x += (dx / length) * step;
+            brush.y += (dy / length) * step;
           }
           continue;
         }
-        advance(fox, (timid ? SPEED.timid : SPEED.fox) * seconds, chooseFox(fox, index));
-        if (Math.hypot(fox.x - erik.x, fox.y - erik.y) < 0.6) {
+        advance(brush, (timid ? SPEED.timid : SPEED.brush) * seconds, chooseBrush(brush, index));
+        if (Math.hypot(brush.x - erik.x, brush.y - erik.y) < 0.6) {
           if (timid) {
             caughtInARow += 1;
-            addPoints(POINTS.fox * 2 ** (caughtInARow - 1));
-            fox.state = "home";
+            addPoints(POINTS.brush * 2 ** (caughtInARow - 1));
+            brush.state = "home";
           } else {
             livesLeft -= 1;
             setLives(livesLeft);
@@ -315,19 +318,8 @@ export function MazeGame({ member, onExit }: MinigameProps) {
           const item = items[y][x];
           const cx = x * s + s / 2;
           const cy = y * s + s / 2;
-          if (item === "seed") {
-            // A dandelion seed: a white puff on a little stalk.
-            context.strokeStyle = "rgba(255,255,255,0.55)";
-            context.lineWidth = 1;
-            context.beginPath();
-            context.moveTo(cx, cy + 1);
-            context.lineTo(cx, cy + 5);
-            context.stroke();
-            context.fillStyle = "#fffbea";
-            context.beginPath();
-            context.arc(cx, cy - 1, 2.6, 0, Math.PI * 2);
-            context.fill();
-          } else if (item === "carrot") {
+          if (item === "sweet") drawSweet(context, x, y);
+          else if (item === "carrot") {
             // The carrot emoji, bobbing gently.
             const bob = Math.sin(now / 250) * 1.2;
             context.font = `${Math.round(s * 0.8)}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
@@ -340,7 +332,7 @@ export function MazeGame({ member, onExit }: MinigameProps) {
 
       const timid = now < timidUntil;
       const blinking = timid && timidUntil - now < 2000 && Math.floor(now / 200) % 2 === 0;
-      for (const fox of foxes) drawFox(context, fox, timid && fox.state !== "home" && fox.state !== "den" ? (blinking ? "blink" : "timid") : fox.state === "home" ? "home" : "hunt", now);
+      for (const brush of brushes) drawBrush(context, brush, timid && brush.state !== "home" && brush.state !== "den" ? (blinking ? "blink" : "timid") : brush.state === "home" ? "home" : "hunt", now);
       if (!(state === "caught" && Math.floor(now / 150) % 2 === 0)) drawErik(context, erik, member, now);
     };
 
@@ -482,6 +474,37 @@ export function MazeGame({ member, onExit }: MinigameProps) {
   );
 }
 
+/** A little wrapped sweet: a round middle with the wrapper twisted at both ends, a little shine. */
+function drawSweet(context: CanvasRenderingContext2D, x: number, y: number) {
+  const s = CELL;
+  const cx = x * s + s / 2;
+  const cy = y * s + s / 2;
+  const random = seeded(x + 7, y + 313);
+  const color = SWEETS[Math.floor(random() * SWEETS.length)];
+  // Tilted a little, each its own way.
+  const tilt = (random() - 0.5) * 0.9;
+  context.save();
+  context.translate(cx, cy);
+  context.rotate(tilt);
+  context.fillStyle = color;
+  for (const side of [-1, 1]) {
+    context.beginPath();
+    context.moveTo(side * 2.5, 0);
+    context.lineTo(side * 6, -2.6);
+    context.lineTo(side * 6, 2.6);
+    context.closePath();
+    context.fill();
+  }
+  context.beginPath();
+  context.ellipse(0, 0, 3.4, 2.8, 0, 0, Math.PI * 2);
+  context.fill();
+  context.fillStyle = "rgba(255,255,255,0.6)";
+  context.beginPath();
+  context.ellipse(-1, -1.1, 1.3, 0.7, -0.4, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+}
+
 /** The same "random" every time for a cell: hedges look grown, yet never change between frames. */
 function seeded(x: number, y: number) {
   let state = (x * 374761393 + y * 668265263) ^ 0x5bd1e995;
@@ -587,23 +610,41 @@ function paintGarden() {
 }
 
 /**
- * The foxes' den in the middle: plain earth. Towards a hedge it reaches a few px into the hedge's
+ * The brushes' den in the middle: earth with a faint texture. Towards a hedge it reaches a few px into the hedge's
  * cell, under the gap the hedge leaves at its edge, so the hedge (painted over it afterwards) sits
  * right on the earth with no grass between them. Towards the path it fades softly into the grass.
  */
 function paintDen(context: CanvasRenderingContext2D) {
   const s = CELL;
   const under = 5;
-  context.fillStyle = "#6d4a2e";
+  const earth = new Path2D();
   MAZE.forEach((row, y) =>
     [...row].forEach((cell, x) => {
       if (cell !== "D") return;
       const reach = (dx: number, dy: number) => (wall(x + dx, y + dy) ? under : 0);
       const left = reach(-1, 0);
       const top = reach(0, -1);
-      context.fillRect(x * s - left, y * s - top, s + left + reach(1, 0), s + top + reach(0, 1));
+      earth.rect(x * s - left, y * s - top, s + left + reach(1, 0), s + top + reach(0, 1));
     }),
   );
+  context.fillStyle = "#6d4a2e";
+  context.fill(earth);
+  // A faint texture of lumps, a shade lighter or darker, as on the hedge.
+  context.save();
+  context.clip(earth);
+  MAZE.forEach((row, y) =>
+    [...row].forEach((cell, x) => {
+      if (cell !== "D") return;
+      const random = seeded(x + 211, y + 89);
+      for (let i = 0; i < 12; i++) {
+        context.fillStyle = random() < 0.5 ? "rgba(230,190,140,0.08)" : "rgba(30,15,5,0.14)";
+        context.beginPath();
+        context.ellipse(x * s - 3 + random() * (s + 6), y * s - 3 + random() * (s + 6), 1.5 + random() * 2.5, 1 + random() * 1.8, random() * Math.PI, 0, Math.PI * 2);
+        context.fill();
+      }
+    }),
+  );
+  context.restore();
   // The opening: a short blend from grass to earth across the edge, as wide as the earth reaches
   // under the hedge on either side, so no solid brown shows in the hedge's rounded corners there.
   MAZE.forEach((row, y) =>
@@ -738,69 +779,93 @@ function drawErik(context: CanvasRenderingContext2D, erik: Mover & { face: Dir }
   context.stroke();
 }
 
-/** A fox: pointed ears, a white muzzle, a bushy tail; timid ones go pale blue, caught ones are only a streak. */
-function drawFox(context: CanvasRenderingContext2D, fox: Fox, look: "hunt" | "timid" | "blink" | "home", now: number) {
+/**
+ * A toothbrush standing on its handle, in its own colour: white bristles on its head, turned the
+ * way it goes, and a cross little face on the handle. Timid ones go pale and worried (and blink
+ * near the end); caught ones are only a pair of eyes, hurrying home.
+ */
+function drawBrush(context: CanvasRenderingContext2D, brush: Brush, look: "hunt" | "timid" | "blink" | "home", now: number) {
   const s = CELL;
-  const cx = fox.x * s + s / 2;
-  const cy = fox.y * s + s / 2;
+  const cx = brush.x * s + s / 2;
+  const cy = brush.y * s + s / 2;
   if (look === "home") {
-    context.fillStyle = "rgba(255,255,255,0.5)";
+    context.fillStyle = "rgba(255,255,255,0.6)";
     context.beginPath();
-    context.arc(cx - 3, cy, 2, 0, Math.PI * 2);
-    context.arc(cx + 3, cy, 2, 0, Math.PI * 2);
+    context.arc(cx - 2.5, cy, 1.8, 0, Math.PI * 2);
+    context.arc(cx + 2.5, cy, 1.8, 0, Math.PI * 2);
     context.fill();
     return;
   }
-  const body = look === "hunt" ? fox.color : look === "timid" ? "#8fb3d9" : "#f1f5f9";
-  const wag = Math.sin(now / 120 + fox.home.x) * 0.35;
-  const facing = fox.dir.x !== 0 ? fox.dir.x : 1;
-  // Tail.
-  context.fillStyle = body;
+  const handle = look === "hunt" ? brush.color : look === "timid" ? "#94a3b8" : "#f1f5f9";
+  const facing = brush.dir.x !== 0 ? brush.dir.x : 1;
+  // A little hop and sway as it goes.
+  const sway = Math.sin(now / 110 + brush.home.x * 2) * 0.12;
+  context.save();
+  context.translate(cx, cy + s * 0.42);
+  context.rotate(sway);
+
+  // Shadow, then the handle: long and rounded, a little wider at the bottom.
+  context.fillStyle = "rgba(0,0,0,0.25)";
   context.beginPath();
-  context.ellipse(cx - facing * s * 0.34, cy + s * 0.12, s * 0.2, s * 0.1, wag * facing, 0, Math.PI * 2);
+  context.ellipse(0, 0, s * 0.22, s * 0.07, 0, 0, Math.PI * 2);
   context.fill();
-  context.fillStyle = "#fff7ed";
+  context.fillStyle = handle;
   context.beginPath();
-  context.arc(cx - facing * s * 0.5, cy + s * 0.12 + wag * 2, s * 0.06, 0, Math.PI * 2);
+  context.roundRect(-s * 0.16, -s * 0.62, s * 0.32, s * 0.62, s * 0.14);
   context.fill();
-  // Head and ears.
-  context.fillStyle = body;
+  // The neck and the head above it.
   context.beginPath();
-  context.moveTo(cx - s * 0.32, cy - s * 0.05);
-  context.lineTo(cx - s * 0.26, cy - s * 0.42);
-  context.lineTo(cx - s * 0.06, cy - s * 0.2);
-  context.lineTo(cx + s * 0.06, cy - s * 0.2);
-  context.lineTo(cx + s * 0.26, cy - s * 0.42);
-  context.lineTo(cx + s * 0.32, cy - s * 0.05);
-  context.quadraticCurveTo(cx + s * 0.3, cy + s * 0.3, cx, cy + s * 0.34);
-  context.quadraticCurveTo(cx - s * 0.3, cy + s * 0.3, cx - s * 0.32, cy - s * 0.05);
+  context.roundRect(-s * 0.09, -s * 0.78, s * 0.18, s * 0.2, s * 0.06);
+  context.roundRect(-s * 0.13, -s * 0.9, s * 0.26, s * 0.16, s * 0.06);
   context.fill();
-  // Muzzle, nose and eyes.
-  context.fillStyle = "#fff7ed";
-  context.beginPath();
-  context.moveTo(cx - s * 0.18, cy + s * 0.08);
-  context.quadraticCurveTo(cx, cy + s * 0.02, cx + s * 0.18, cy + s * 0.08);
-  context.quadraticCurveTo(cx + s * 0.1, cy + s * 0.33, cx, cy + s * 0.34);
-  context.quadraticCurveTo(cx - s * 0.1, cy + s * 0.33, cx - s * 0.18, cy + s * 0.08);
-  context.fill();
-  context.fillStyle = "#1f2937";
-  context.beginPath();
-  context.arc(cx, cy + s * 0.29, 1.6, 0, Math.PI * 2);
-  context.fill();
-  if (look === "hunt") {
-    for (const side of [-1, 1]) {
-      context.beginPath();
-      context.ellipse(cx + side * s * 0.12 + fox.dir.x * 1.2, cy - s * 0.02 + fox.dir.y * 1.2, 1.6, 2.2, 0, 0, Math.PI * 2);
-      context.fill();
-    }
-  } else {
-    // Timid: worried little eyes.
-    context.strokeStyle = "#1f2937";
-    context.lineWidth = 1.2;
-    for (const side of [-1, 1]) {
-      context.beginPath();
-      context.arc(cx + side * s * 0.12, cy, 1.8, Math.PI * 1.1, Math.PI * 1.9);
-      context.stroke();
-    }
+  // Bristles: white tufts sticking out from the head, the way it is going.
+  context.fillStyle = "#ffffff";
+  for (let i = 0; i < 3; i++) {
+    context.beginPath();
+    context.roundRect(facing > 0 ? s * 0.1 : -s * 0.3, -s * 0.9 + i * s * 0.055, s * 0.2, s * 0.045, s * 0.02);
+    context.fill();
   }
+  context.fillStyle = "rgba(125,211,252,0.7)";
+  context.beginPath();
+  context.roundRect(facing > 0 ? s * 0.26 : -s * 0.3, -s * 0.9, s * 0.04, s * 0.15, s * 0.02);
+  context.fill();
+  // A shine down the handle.
+  context.fillStyle = "rgba(255,255,255,0.3)";
+  context.beginPath();
+  context.roundRect(-s * 0.1, -s * 0.55, s * 0.05, s * 0.4, s * 0.025);
+  context.fill();
+
+  // The face on the handle.
+  const glance = { x: brush.dir.x * 0.9, y: brush.dir.y * 0.9 };
+  const eyeY = -s * 0.38;
+  context.fillStyle = "#ffffff";
+  for (const side of [-1, 1]) {
+    context.beginPath();
+    context.arc(side * s * 0.075, eyeY, s * 0.065, 0, Math.PI * 2);
+    context.fill();
+  }
+  context.fillStyle = "#1f2937";
+  context.strokeStyle = "#1f2937";
+  context.lineWidth = 1;
+  for (const side of [-1, 1]) {
+    context.beginPath();
+    context.arc(side * s * 0.075 + glance.x, eyeY + glance.y, s * 0.035, 0, Math.PI * 2);
+    context.fill();
+    context.beginPath();
+    if (look === "hunt") {
+      // Cross brows, sloping in.
+      context.moveTo(side * s * 0.14, eyeY - s * 0.12);
+      context.lineTo(side * s * 0.02, eyeY - s * 0.07);
+    } else {
+      // Worried brows, sloping out.
+      context.moveTo(side * s * 0.14, eyeY - s * 0.07);
+      context.lineTo(side * s * 0.02, eyeY - s * 0.12);
+    }
+    context.stroke();
+  }
+  context.beginPath();
+  if (look === "hunt") context.arc(0, -s * 0.16, s * 0.06, 1.15 * Math.PI, 1.85 * Math.PI);
+  else context.arc(0, -s * 0.24, s * 0.05, 0.15 * Math.PI, 0.85 * Math.PI);
+  context.stroke();
+  context.restore();
 }
