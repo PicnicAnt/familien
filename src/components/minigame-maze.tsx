@@ -325,19 +325,12 @@ export function MazeGame({ member, onExit }: MinigameProps) {
             context.arc(cx, cy - 1, 2.6, 0, Math.PI * 2);
             context.fill();
           } else if (item === "carrot") {
+            // The carrot emoji, bobbing gently.
             const bob = Math.sin(now / 250) * 1.2;
-            context.fillStyle = "#4caf50";
-            context.beginPath();
-            context.ellipse(cx - 2, cy - 6 + bob, 1.6, 3.5, -0.4, 0, Math.PI * 2);
-            context.ellipse(cx + 2, cy - 6 + bob, 1.6, 3.5, 0.4, 0, Math.PI * 2);
-            context.fill();
-            context.fillStyle = "#f97316";
-            context.beginPath();
-            context.moveTo(cx - 4.5, cy - 3 + bob);
-            context.lineTo(cx + 4.5, cy - 3 + bob);
-            context.lineTo(cx, cy + 8 + bob);
-            context.closePath();
-            context.fill();
+            context.font = `${Math.round(s * 0.8)}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+            context.textAlign = "center";
+            context.textBaseline = "middle";
+            context.fillText("🥕", cx, cy + 1 + bob);
           }
         }
       }
@@ -370,6 +363,22 @@ export function MazeGame({ member, onExit }: MinigameProps) {
     setLives(3);
     setRound((n) => n + 1);
   };
+
+  // On a keyboard, Enter starts a new game once this one is won or lost.
+  const over = status === "won" || status === "over";
+  useEffect(() => {
+    if (!over) return;
+    const down = (event: KeyboardEvent) => {
+      if (event.key !== "Enter") return;
+      // Also stops a focused Spil igen button from starting a second one.
+      event.preventDefault();
+      setScore(0);
+      setLives(3);
+      setRound((n) => n + 1);
+    };
+    window.addEventListener("keydown", down);
+    return () => window.removeEventListener("keydown", down);
+  }, [over]);
 
   // Swiping anywhere on the maze: each stroke of about a finger's width turns.
   const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -503,11 +512,7 @@ function paintGarden() {
     for (let x = 0; x < WIDTH; x++) {
       if (hedge(x, y)) continue;
       const random = seeded(x, y);
-      if (MAZE[y][x] === "D") {
-        context.fillStyle = "#5b4128";
-        context.fillRect(x * s, y * s, s, s);
-        continue;
-      }
+      if (MAZE[y][x] === "D") continue;
       for (let i = 0; i < 3; i++) {
         context.fillStyle = random() < 0.5 ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.06)";
         context.beginPath();
@@ -527,6 +532,8 @@ function paintGarden() {
       }
     }
   }
+
+  paintDen(context);
 
   // The hedge's outline: a rounded block per cell, joined to each hedge neighbour. Inset from the
   // paths, but flush with the edge of the garden.
@@ -607,6 +614,16 @@ function paintGarden() {
   }
   context.restore();
   return canvas;
+}
+
+/**
+ * The foxes' den in the middle: plain earth over its cells, right to their edges. The hedge is
+ * painted over it afterwards, so the earth runs in under the hedge with no grass in between.
+ */
+function paintDen(context: CanvasRenderingContext2D) {
+  const s = CELL;
+  context.fillStyle = "#6d4a2e";
+  MAZE.forEach((row, y) => [...row].forEach((cell, x) => cell === "D" && context.fillRect(x * s, y * s, s, s)));
 }
 
 /** Erik seen from above: a round face, hair in his own colour, eyes looking the way he goes. */
