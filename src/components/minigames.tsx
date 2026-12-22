@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Character } from "@/components/meadow-character";
 import { DrawingGame } from "@/components/minigame-drawing";
 import { MazeGame } from "@/components/minigame-maze";
+import type { LookId } from "@/lib/looks";
 import { strings } from "@/lib/strings";
 
 /*
@@ -13,7 +14,8 @@ import { strings } from "@/lib/strings";
  * add theirs to GAMES under their id or first name; everyone else lands in the placeholder.
  */
 
-export type MinigameMember = { id: string; name: string; color: string };
+/** Who fell in: their looks (hair, beard, glasses …) let a game draw them as on the meadow. */
+export type MinigameMember = { id: string; name: string; color: string; looks?: LookId[] };
 
 export type MinigameProps = {
   member: MinigameMember;

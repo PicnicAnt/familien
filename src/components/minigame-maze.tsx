@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import type { MinigameProps } from "@/components/minigames";
+import type { MinigameMember, MinigameProps } from "@/components/minigames";
+import { HAIR_COLORS, type LookId } from "@/lib/looks";
 import { strings } from "@/lib/strings";
 
 /*
@@ -148,7 +149,8 @@ export function MazeGame({ member, onExit }: MinigameProps) {
     let itemsLeft = items.flat().filter(Boolean).length;
     const startRow = MAZE.findIndex((row) => row.includes("P"));
     const start = { x: MAZE[startRow].indexOf("P"), y: startRow };
-    const erik: Mover = { x: start.x, y: start.y, dir: NONE };
+    /** face: the way he last went, which his mouth keeps pointing after he stops. */
+    const erik: Mover & { face: Dir } = { x: start.x, y: start.y, dir: NONE, face: DIRS.left };
     const foxHomes = [
       { x: 7, y: 7, color: "#e8722c" },
       { x: 6, y: 7, color: "#d9531e" },
@@ -234,6 +236,7 @@ export function MazeGame({ member, onExit }: MinigameProps) {
       // Turning back is allowed at once, anywhere.
       if (reverse(wantRef.current, erik.dir)) erik.dir = wantRef.current;
       advance(erik, SPEED.erik * seconds, chooseErik);
+      if (!same(erik.dir, NONE)) erik.face = erik.dir;
       // Eats what lies in the cell he is mostly in.
       const cx = Math.round(erik.x);
       const cy = Math.round(erik.y);
@@ -338,7 +341,7 @@ export function MazeGame({ member, onExit }: MinigameProps) {
       const timid = now < timidUntil;
       const blinking = timid && timidUntil - now < 2000 && Math.floor(now / 200) % 2 === 0;
       for (const fox of foxes) drawFox(context, fox, timid && fox.state !== "home" && fox.state !== "den" ? (blinking ? "blink" : "timid") : fox.state === "home" ? "home" : "hunt", now);
-      if (!(state === "caught" && Math.floor(now / 150) % 2 === 0)) drawErik(context, erik, member.color, now);
+      if (!(state === "caught" && Math.floor(now / 150) % 2 === 0)) drawErik(context, erik, member, now);
     };
 
     let last = performance.now();
@@ -356,7 +359,7 @@ export function MazeGame({ member, onExit }: MinigameProps) {
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [round, member.color]);
+  }, [round, member]);
 
   const again = () => {
     setScore(0);
@@ -617,36 +620,121 @@ function paintDen(context: CanvasRenderingContext2D) {
   );
 }
 
-/** Erik seen from above: a round face, hair in his own colour, eyes looking the way he goes. */
-function drawErik(context: CanvasRenderingContext2D, erik: Mover, color: string, now: number) {
+/** The member's colour mixed with white, as the meadow's figures get their skin (meadow-character.tsx). */
+function skinOf(color: string) {
+  const hex = /^#([0-9a-f]{6})$/i.exec(color)?.[1];
+  if (!hex) return "#fde3cf";
+  const channel = (at: number) => Math.round(parseInt(hex.slice(at, at + 2), 16) * 0.3 + 255 * 0.7);
+  return `rgb(${channel(0)}, ${channel(2)}, ${channel(4)})`;
+}
+
+/**
+ * Erik's head, as on the meadow (skin, hair, beard, glasses, rosy cheeks), with a wedge of a mouth
+ * cut out of it towards the way he goes. It opens and shuts as he walks, and stays a little open
+ * when he stands still.
+ */
+function drawErik(context: CanvasRenderingContext2D, erik: Mover & { face: Dir }, member: MinigameMember, now: number) {
   const s = CELL;
+  const r = s * 0.44;
   const cx = erik.x * s + s / 2;
-  const cy = erik.y * s + s / 2;
   const moving = !same(erik.dir, NONE);
-  const bob = moving ? Math.sin(now / 70) * 0.8 : 0;
+  const cy = erik.y * s + s / 2 + (moving ? Math.sin(now / 70) * 0.6 : 0);
+  const looks: LookId[] = member.looks ?? [];
+  const wears = (look: LookId) => looks.includes(look);
+  const hair = looks.map((look) => HAIR_COLORS[look]).find(Boolean);
+  // The head is drawn from the meadow figure's own shapes: a circle of radius 11 at (20, 13).
+  const k = r / 11;
+  const at = (x: number, y: number): [number, number] => [cx + (x - 20) * k, cy + (y - 13) * k];
+  const path = (commands: [string, ...number[]][]) => {
+    context.beginPath();
+    for (const [command, ...n] of commands) {
+      const points = [];
+      for (let i = 0; i < n.length; i += 2) points.push(...at(n[i], n[i + 1]));
+      if (command === "M") context.moveTo(points[0], points[1]);
+      else if (command === "L") context.lineTo(points[0], points[1]);
+      else context.quadraticCurveTo(points[0], points[1], points[2], points[3]);
+    }
+    context.closePath();
+  };
+
+  // The shadow on the grass.
   context.fillStyle = "rgba(0,0,0,0.25)";
   context.beginPath();
-  context.ellipse(cx, cy + s * 0.36, s * 0.3, s * 0.1, 0, 0, Math.PI * 2);
+  context.ellipse(cx, erik.y * s + s * 0.9, r * 0.8, r * 0.22, 0, 0, Math.PI * 2);
   context.fill();
-  context.fillStyle = "#fde3cf";
+
+  // The mouth: a wedge cut out towards where he is going, opening and shutting as he walks.
+  const towards = Math.atan2(erik.face.y, erik.face.x);
+  const open = moving ? 0.06 + 0.62 * Math.abs(Math.sin(now / 95)) : 0.22;
+  context.save();
   context.beginPath();
-  context.arc(cx, cy + bob, s * 0.36, 0, Math.PI * 2);
-  context.fill();
-  context.fillStyle = color;
-  context.beginPath();
-  context.arc(cx, cy + bob, s * 0.36, Math.PI * 1.05, Math.PI * 1.95);
-  context.fill();
-  const look = moving ? erik.dir : { x: 0, y: 0.3 };
-  context.fillStyle = "#1f2937";
-  for (const side of [-1, 1]) {
+  context.moveTo(cx, cy);
+  context.arc(cx, cy, r * 1.3, towards + open, towards - open + Math.PI * 2);
+  context.closePath();
+  context.clip();
+
+  if (wears("long")) {
+    context.fillStyle = hair ?? HAIR_COLORS.brown ?? "#7a4a2a";
     context.beginPath();
-    context.arc(cx + side * s * 0.12 + look.x * 2.2, cy + bob + s * 0.04 + look.y * 2.2, 1.7, 0, Math.PI * 2);
+    context.arc(cx, cy + r * 0.08, r * 1.12, 0, Math.PI * 2);
     context.fill();
   }
-  context.strokeStyle = "#b45f4b";
-  context.lineWidth = 1.2;
+  context.fillStyle = skinOf(member.color);
   context.beginPath();
-  context.arc(cx + look.x * 1.5, cy + bob + s * 0.13, 2.6, 0.15 * Math.PI, 0.85 * Math.PI);
+  context.arc(cx, cy, r, 0, Math.PI * 2);
+  context.fill();
+  if (hair) {
+    context.fillStyle = hair;
+    path([["M", 9, 12], ["Q", 9, 1, 20, 1.5], ["Q", 31, 1, 31, 12], ["Q", 26, 6, 20, 7], ["Q", 14, 6, 9, 12]]);
+    context.fill();
+  }
+  if (wears("beard")) {
+    context.fillStyle = hair ?? HAIR_COLORS.brown ?? "#7a4a2a";
+    path([["M", 10, 14], ["Q", 11, 25, 20, 25], ["Q", 29, 25, 30, 14], ["Q", 27, 19.5, 20, 19.5], ["Q", 13, 19.5, 10, 14]]);
+    context.fill();
+  }
+  // Cheeks and eyes. Going sideways, the eyes sit higher, clear of the mouth.
+  const sideways = erik.face.x !== 0;
+  const eyeY = sideways ? 10 : 12;
+  const glance = { x: erik.face.x * 0.8, y: erik.face.y * 0.8 };
+  context.fillStyle = "rgba(255,154,168,0.55)";
+  for (const x of [13.5, 26.5]) {
+    context.beginPath();
+    context.arc(...at(x, 15.5), 1.6 * k, 0, Math.PI * 2);
+    context.fill();
+  }
+  context.fillStyle = "#1f2937";
+  for (const x of [16.5, 23.5]) {
+    context.beginPath();
+    context.arc(...at(x + glance.x, eyeY + glance.y), 1.6 * k, 0, Math.PI * 2);
+    context.fill();
+  }
+  if (wears("sunglasses")) {
+    for (const x of [13, 20.5]) {
+      context.beginPath();
+      context.roundRect(...at(x, eyeY - 2), 6.5 * k, 4.2 * k, 2 * k);
+      context.fill();
+    }
+  } else if (wears("glasses")) {
+    context.strokeStyle = "#1f2937";
+    context.lineWidth = k;
+    context.fillStyle = "rgba(255,255,255,0.25)";
+    for (const x of [16.5, 23.5]) {
+      context.beginPath();
+      context.arc(...at(x, eyeY), 3 * k, 0, Math.PI * 2);
+      context.fill();
+      context.stroke();
+    }
+  }
+  context.restore();
+
+  // A dark line along the lips, so the mouth reads clearly against the grass.
+  context.strokeStyle = "rgba(90,30,40,0.6)";
+  context.lineWidth = 1;
+  context.beginPath();
+  context.moveTo(cx + Math.cos(towards + open) * r, cy + Math.sin(towards + open) * r);
+  context.lineTo(cx, cy);
+  context.lineTo(cx + Math.cos(towards - open) * r, cy + Math.sin(towards - open) * r);
   context.stroke();
 }
 
