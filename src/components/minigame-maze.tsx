@@ -688,6 +688,8 @@ type HeadLook = {
   mood?: "keen" | "worried";
   /** A tint over the face (pale blue when scared). */
   tint?: string;
+  /** A ring around the head in this colour (the member's own), to tell the family apart. */
+  ring?: string;
 };
 
 /**
@@ -812,6 +814,14 @@ function drawHead(context: CanvasRenderingContext2D, cx: number, cy: number, who
   }
   context.restore();
 
+  if (look.ring) {
+    context.strokeStyle = look.ring;
+    context.lineWidth = 2;
+    context.beginPath();
+    context.arc(cx, cy, r * (wears("long") ? 1.12 : 1) + 0.5, 0, Math.PI * 2);
+    context.stroke();
+  }
+
   if (look.mouth !== null) {
     // A dark line along the lips, so the mouth reads clearly against the grass.
     context.strokeStyle = "rgba(90,30,40,0.6)";
@@ -834,7 +844,7 @@ function drawErik(context: CanvasRenderingContext2D, erik: Mover & { face: Dir }
 }
 
 /**
- * One of the family coming after Erik: their head, keen while chasing. Scared by a carrot they
+ * One of the family coming after Erik: their head in a ring of their own colour, keen while chasing. Scared by a carrot they
  * turn pale blue and worried (blinking white near the end); caught, only their eyes hurry home.
  */
 function drawChaser(context: CanvasRenderingContext2D, chaser: Chaser, look: "hunt" | "timid" | "blink" | "home", now: number) {
@@ -856,5 +866,6 @@ function drawChaser(context: CanvasRenderingContext2D, chaser: Chaser, look: "hu
     mouth: null,
     mood: look === "hunt" ? "keen" : "worried",
     tint: look === "timid" ? "rgba(96,165,250,0.5)" : look === "blink" ? "rgba(255,255,255,0.55)" : undefined,
+    ring: chaser.who.color,
   });
 }
