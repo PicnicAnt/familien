@@ -419,13 +419,16 @@ export const strings = {
   },
 
   meadow: {
-    points: (n: number) => `${n} point`,
-    inARow: (n: number) => `${n} i træk`,
-    best: (n: number) => `rekord ${n}`,
-    beat: (n: number) => `Slå rekorden: ${n} point`,
-    hint: "Slå familien op i luften",
-    record: "ny rekord!",
-    newRecord: (n: number) => `Ny rekord: ${n} point!`,
+    /** Shown when the log is picked up: what the game is. */
+    hint: "Hold én i luften: 5 slag i træk åbner et hul",
+    inARow: (name: string, n: number) => `${name}: ${n} i træk`,
+    hole: (name: string) => `Et hul! Få ${name} ned i det`,
+  },
+
+  minigame: {
+    fell: (name: string) => `${name} faldt ned i hullet!`,
+    soon: "Her kommer et spil snart.",
+    back: "Tilbage til engen",
   },
 
   sky: {

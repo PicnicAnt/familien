@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { simulatedNow, useSky, type SkySimulation } from "@/components/sky";
 import { Character } from "@/components/meadow-character";
 import { GroundWeather, SnowCover } from "@/components/meadow-weather";
+import { Minigame } from "@/components/minigames";
 import { strings } from "@/lib/strings";
 import type { ActivityId } from "@/lib/activities";
 import { blockActivities, blockAt, blockFocus, placeOf, scheduleActivities, type Schedule, type SchedulePlace } from "@/lib/schedule";
@@ -119,8 +120,11 @@ const PACE: Record<Activity, { speed: number; duration: [number, number] }> = {
 type Walker = {
   /** 0 (left edge) to 1 (right edge). */
   x: number;
-  /** walk: on their own; held: dragged by a finger; fly: thrown, under gravity. */
-  mode: "walk" | "held" | "fly";
+  /**
+   * walk: on their own; held: dragged by a finger; fly: thrown, under gravity; sink: being
+   * pulled into the hole; gone: down the hole, in their game.
+   */
+  mode: "walk" | "held" | "fly" | "sink" | "gone";
   /** While held or flying: px from the track's left, px above the ground, px/s, and the tilt. */
   px: number;
   y: number;
@@ -145,9 +149,9 @@ type Walker = {
 
 const random = (min: number, max: number) => min + Math.random() * (max - min);
 
-/** Throwing: gravity (px/s²), how much of the speed a bounce keeps, and the fastest throw (px/s). */
-/** How fast (px/s) the log must meet a member for the hit to score. */
+/** How fast (px/s) the log must meet a member for the hit to count. */
 const MIN_HIT_SPEED = 150;
+/** Throwing: gravity (px/s²), how much of the speed a bounce keeps, and the fastest throw (px/s). */
 const GRAVITY = 2600;
 const BOUNCE = 0.45;
 const WALL_BOUNCE = 0.6;
@@ -181,8 +185,12 @@ function depth(index: number) {
   return [6, 22, 12, 28, 2, 18][index % 6];
 }
 
-/** Where the best score of the log game is kept, on this device. */
-const BEST_KEY = "meadow-log-best";
+/**
+ * The hole in the middle of the meadow: its size (px), how high its middle is (px above the
+ * meadow's bottom edge), how many hits in a row open it, how long it stays open once the
+ * member it opened for has landed and stands again (ms), and how long falling in takes (ms).
+ */
+const HOLE = { width: 120, height: 36, middle: 26, juggles: 5, linger: 7000, sink: 2800 };
 
 /** The wooden log: it lies in front, a little way in from the right. */
 const LOG = { width: 80, height: 24, depth: 3, startX: 0.62 };
@@ -190,9 +198,10 @@ const LOG = { width: 80, height: 24, depth: 3, startX: 0.62 };
 /**
  * The family on the grass, each at their own pace: walking, turning at the edges,
  * pausing, and now and then doing one of their activities. A wooden log lies on the grass: it
- * can be picked up, swung and thrown, and knocks them flying. A game: each hit scores as many
- * points as hits in a row before that member lands, so keeping them in the air pays. With
- * reduced motion they stand still.
+ * can be picked up, swung and thrown, and knocks them flying. A game: hit one member five times
+ * before they land and a hole opens in the middle of the meadow; knock them over it and they are
+ * pulled in, fall down it and land in their own minigame (minigames.tsx). With reduced motion
+ * they stand still.
  */
 export function Family({ members }: { members: MeadowMember[] }) {
   const tracks = useRef<(HTMLDivElement | null)[]>([]);
@@ -212,7 +221,17 @@ export function Family({ members }: { members: MeadowMember[] }) {
   }, [simulation]);
 
   const meadowRef = useRef<HTMLDivElement>(null);
-  const scoreRef = useRef<HTMLDivElement>(null);
+  const messageRef = useRef<HTMLDivElement>(null);
+  const holeRef = useRef<HTMLDivElement>(null);
+  const lipRef = useRef<HTMLDivElement>(null);
+  /** The member (by index) who fell down the hole and is in their game; null on the meadow. */
+  const [fallen, setFallen] = useState<number | null>(null);
+  /** Set by the animation: the fallen member is thrown back up out of the hole. */
+  const climbOutRef = useRef<(index: number) => void>(() => {});
+  const leaveGame = useCallback(() => {
+    if (fallen !== null) climbOutRef.current(fallen);
+    setFallen(null);
+  }, [fallen]);
 
   useEffect(() => {
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -258,62 +277,148 @@ export function Family({ members }: { members: MeadowMember[] }) {
       });
       const depthOf = (index: number) => (index === logIndex ? LOG.depth : depth(index));
 
-      // The game, only while the log is used: a round starts when it is picked up, and ends
-      // when a member who was hit lands, or when everything lies still again.
-      let points = 0;
-      let playing = false;
-      let record = false;
-      let quietSince = 0;
-      let best = Number(localStorage.getItem(BEST_KEY)) || 0;
-      const showScore = (text: string | null) => {
-        const pill = scoreRef.current;
+      // The game: a short message at the top of the screen, and the hole. Hitting one member
+      // HOLE.juggles times before they land opens it for them; knocked over it, they are pulled
+      // in. Once they have landed and stand again, it closes after a while.
+      let hideAt = Infinity;
+      const say = (text: string | null, time: number, hold = 2500) => {
+        const pill = messageRef.current;
         if (!pill) return;
         pill.hidden = text === null;
         if (text !== null) pill.textContent = text;
+        hideAt = time + hold;
       };
-      /** The round is over: its points shown with the record for a moment, then cleared. */
-      const endRound = (time: number) => {
-        if (points > best) {
-          best = points;
-          localStorage.setItem(BEST_KEY, String(best));
+      const hole = {
+        /** Who it is open for; -1: closed (or closing). */
+        target: -1,
+        openedAt: 0,
+        /** When it closes on its own (Infinity: not yet), and when it is drawn shut. */
+        closeAt: Infinity,
+        shutAt: Infinity,
+        /** The member being pulled in: when it began, and where their middle was then. */
+        sink: null as null | { index: number; start: number; x: number; y: number; angle: number },
+      };
+      const drawHole = (open: boolean) => {
+        for (const element of [holeRef.current, lipRef.current]) element?.toggleAttribute("data-open", open);
+      };
+      const openHole = (index: number, time: number) => {
+        if (hole.target < 0) hole.openedAt = time;
+        hole.target = index;
+        hole.closeAt = Infinity;
+        hole.shutAt = Infinity;
+        drawHole(true);
+        say(strings.meadow.hole(members[index].name), time, Infinity);
+      };
+      const closeHole = (time: number, delay = 0) => {
+        hole.target = -1;
+        hole.closeAt = Infinity;
+        hole.shutAt = time + delay;
+        say(null, time);
+      };
+      /** A member was hit by the swung or thrown log, the chain-th time since they last landed. */
+      const juggled = (index: number, chain: number, time: number) => {
+        if (hole.sink) return;
+        if (chain >= HOLE.juggles) {
+          if (hole.target !== index) openHole(index, time);
+        } else if (hole.target < 0 && chain > 1) {
+          say(strings.meadow.inARow(members[index].name, chain), time);
         }
-        showScore(record ? strings.meadow.newRecord(points) : `${strings.meadow.points(points)} · ${strings.meadow.best(best)}`);
-        points = 0;
-        record = false;
-        // Still holding (or throwing) the log: the next round starts at once.
-        playing = walkers[logIndex].mode !== "walk";
-        quietSince = time;
       };
-      /** Picking up the log starts a round: the record is shown, so it is clear there is a game. */
-      const startRound = () => {
-        if (playing) return;
-        playing = true;
-        points = 0;
-        record = false;
-        showScore(best > 0 ? strings.meadow.beat(best) : strings.meadow.hint);
-      };
-      const scored = (chain: number, index: number) => {
-        points += chain;
-        if (best > 0 && points > best) record = true;
-        const parts = [strings.meadow.points(points), chain > 1 ? strings.meadow.inARow(chain) : null, record ? strings.meadow.record : null];
-        showScore(parts.filter(Boolean).join(" · "));
-        popUp(index, chain);
-      };
-      /** "+n" rising from the member who was hit, gone after a moment. */
-      const popUp = (index: number, chain: number) => {
+      /** Where the middle of a member is, in meadow px (from the left, and up from the bottom). */
+      const TRACK_LEFT = 8;
+      const middleOf = (index: number) => {
         const body = bodies.current[index];
-        if (!body) return;
-        const rect = body.getBoundingClientRect();
-        const pop = document.createElement("div");
-        pop.textContent = `+${chain}`;
-        pop.className = `meadow-pop${chain > 2 ? " meadow-pop-big" : ""}`;
-        pop.style.left = `${rect.left + rect.width / 2}px`;
-        pop.style.top = `${rect.top}px`;
-        document.body.append(pop);
-        pop.addEventListener("animationend", () => pop.remove());
-        pops.push(pop);
+        const width = body?.offsetWidth ?? 40;
+        const height = body?.offsetHeight ?? 58;
+        const walker = walkers[index];
+        return { x: TRACK_LEFT + walker.px + width / 2, y: depthOf(index) + walker.y + height / 2, width, height };
       };
-      const pops: HTMLElement[] = [];
+      const holeX = () => (meadowRef.current?.clientWidth ?? window.innerWidth) / 2;
+      const startSink = (index: number, time: number) => {
+        const walker = walkers[index];
+        const middle = middleOf(index);
+        walker.mode = "sink";
+        walker.vx = 0;
+        walker.vy = 0;
+        hole.sink = { index, start: time, x: middle.x, y: middle.y, angle: walker.angle };
+        // Between the back of the hole and its front edge, so they drop in behind the edge.
+        const track = tracks.current[index];
+        if (track) track.style.zIndex = "2";
+        say(null, time);
+      };
+      /** Each frame of being pulled in: round and round towards the middle, then shrinking down it. */
+      const sinkFrame = (time: number) => {
+        const sink = hole.sink;
+        if (!sink) return;
+        const walker = walkers[sink.index];
+        const body = bodies.current[sink.index];
+        const track = tracks.current[sink.index];
+        if (!body || !track) return;
+        const middle = middleOf(sink.index);
+        const progress = Math.min((time - sink.start) / HOLE.sink, 1);
+        const PULL = 0.55;
+        const size = sizeOf(members[sink.index]);
+        let x: number;
+        let y: number;
+        let scale: number;
+        let fall = 0;
+        if (progress < PULL) {
+          // Eased towards the hole, circling it twice on the way (flattened: it lies on the ground).
+          const t = progress / PULL;
+          const ease = t * t * (3 - 2 * t);
+          const ring = 28 * Math.sin(Math.PI * ease);
+          const whirl = 4 * Math.PI * ease;
+          scale = 1 - 0.3 * ease;
+          // Feet a little below the hole's middle at the end.
+          const rest = HOLE.middle + (middle.height * size * scale) / 2 - 4;
+          x = sink.x + (holeX() - sink.x) * ease + ring * Math.cos(whirl);
+          y = sink.y + (rest - sink.y) * ease + ring * 0.3 * Math.sin(whirl);
+          walker.angle = sink.angle * (1 - ease) + 20 * Math.sin(whirl);
+        } else {
+          // Then down: shrinking, spinning, into the dark, behind the hole's front edge.
+          fall = (progress - PULL) / (1 - PULL);
+          fall = fall * fall;
+          scale = 0.7 * (1 - fall) + 0.05 * fall;
+          x = holeX();
+          y = HOLE.middle + (middle.height * size * scale) / 2 - 4 - 16 * fall;
+          walker.angle = 540 * fall;
+        }
+        walker.px = x - TRACK_LEFT - middle.width / 2;
+        walker.y = y - depthOf(sink.index) - middle.height / 2;
+        body.style.scale = scale.toFixed(3);
+        body.style.filter = fall > 0 ? `brightness(${(1 - 0.75 * fall).toFixed(2)})` : "";
+        body.style.opacity = progress > 0.88 ? ((1 - progress) / 0.12).toFixed(2) : "";
+        if (progress >= 1) {
+          walker.mode = "gone";
+          track.style.visibility = "hidden";
+          hole.sink = null;
+          setFallen(sink.index);
+        }
+      };
+      /** Back from the game: thrown up out of the hole, which then closes behind them. */
+      climbOutRef.current = (index: number) => {
+        const walker = walkers[index];
+        const body = bodies.current[index];
+        const track = tracks.current[index];
+        if (!walker || walker.mode !== "gone" || !body || !track) return;
+        const time = performance.now();
+        const middle = middleOf(index);
+        walker.px = holeX() - TRACK_LEFT - middle.width / 2;
+        walker.y = Math.max(HOLE.middle - depthOf(index) - middle.height / 2, 0);
+        walker.vx = random(-300, 300);
+        walker.vy = random(1300, 1600);
+        walker.spin = random(-400, 400);
+        walker.angle = 0;
+        walker.chain = 0;
+        walker.hitAt = time;
+        walker.mode = "fly";
+        body.style.scale = "";
+        body.style.filter = "";
+        body.style.opacity = "";
+        track.style.visibility = "";
+        track.style.zIndex = String(40 - depth(index));
+        closeHole(time, 500);
+      };
 
       // Dragging and throwing the log: a finger (or mouse) picks it up; letting go throws it
       // with the finger's speed, and it flies, bounces and rolls until it lies still.
@@ -334,7 +439,7 @@ export function Family({ members }: { members: MeadowMember[] }) {
           const baseBottom = rect.bottom + walker.y;
           walker.mode = "held";
           walker.activity = "idle";
-          startRound();
+          if (hole.target < 0) say(strings.meadow.hint, event.timeStamp);
           // Can fail for a pointer that is already gone; the log is held all the same.
           try {
             body.setPointerCapture(event.pointerId);
@@ -394,8 +499,15 @@ export function Family({ members }: { members: MeadowMember[] }) {
       });
       unbind = () => {
         listeners.forEach((remove) => remove());
-        pops.forEach((pop) => pop.remove());
-        showScore(null);
+        say(null, 0);
+        drawHole(false);
+        climbOutRef.current = () => {};
+        walkers.forEach((_, index) => {
+          const body = bodies.current[index];
+          const track = tracks.current[index];
+          if (body) body.style.scale = body.style.filter = body.style.opacity = "";
+          if (track) track.style.visibility = track.style.zIndex = "";
+        });
       };
 
       // Each member as a ball for collisions: its middle and radius, in px across the meadow
@@ -434,6 +546,8 @@ export function Family({ members }: { members: MeadowMember[] }) {
             const one = walkers[a];
             const two = walkers[b];
             if (one.mode === "walk" && two.mode === "walk") continue;
+            // Those going down the hole (or gone) are out of reach.
+            if ([one.mode, two.mode].some((mode) => mode === "sink" || mode === "gone")) continue;
             const trackA = tracks.current[a];
             const trackB = tracks.current[b];
             if (!trackA || !trackB) continue;
@@ -482,16 +596,16 @@ export function Family({ members }: { members: MeadowMember[] }) {
             // And bounce off each other, if they are moving together.
             const closing = (two.vx - one.vx) * nx + (two.vy - one.vy) * ny;
             if (closing >= 0) continue;
-            // A swing or throw of the log at a member scores (once per hit, not per frame), if
+            // A swing or throw of the log at a member counts (once per hit, not per frame), if
             // it is a real hit: not the log rolling into them.
             const member = a === logIndex ? b : b === logIndex ? a : -1;
-            if (member >= 0 && playing && walkers[logIndex].mode !== "walk" && -closing > MIN_HIT_SPEED) {
+            if (member >= 0 && walkers[logIndex].mode !== "walk" && -closing > MIN_HIT_SPEED) {
               const hit = walkers[member];
               const time = performance.now();
               if (time - hit.hitAt > 250) {
                 hit.chain += 1;
                 hit.hitAt = time;
-                scored(hit.chain, member);
+                juggled(member, hit.chain, time);
               }
             }
             const impulse = (-(1 + COLLISION_BOUNCE) * closing) / (invA + invB);
@@ -512,6 +626,28 @@ export function Family({ members }: { members: MeadowMember[] }) {
         last = time;
         let lifted = false;
         collide();
+        sinkFrame(time);
+        if (hole.target >= 0 && !hole.sink) {
+          const target = walkers[hole.target];
+          // Standing again after landing: the hole waits a while, then closes.
+          if (target.mode === "walk") {
+            if (hole.closeAt === Infinity) hole.closeAt = time + HOLE.linger;
+            else if (time > hole.closeAt) closeHole(time);
+          } else hole.closeAt = Infinity;
+          if (target.mode === "fly" && time - hole.openedAt > 600) {
+            // Near the hole and low, they are drawn towards it; over it, they are pulled in.
+            const middle = middleOf(hole.target);
+            const dx = holeX() - middle.x;
+            const above = middle.y - HOLE.middle;
+            if (Math.abs(dx) < 110 && above < 170) target.vx += Math.sign(dx) * 1600 * seconds * (1 - Math.abs(dx) / 110);
+            if (Math.abs(dx) < 40 && above < 100) startSink(hole.target, time);
+          }
+        }
+        if (time > hole.shutAt) {
+          hole.shutAt = Infinity;
+          drawHole(false);
+        }
+        if (time > hideAt) say(null, time, Infinity);
         walkers.forEach((walker, index) => {
           const track = tracks.current[index];
           const body = bodies.current[index];
@@ -537,11 +673,7 @@ export function Family({ members }: { members: MeadowMember[] }) {
             if (walker.y <= 0) {
               walker.y = 0;
               // Touching the ground ends their run of hits (a moment after a hit, which may be low).
-              // And landing ends the round: the points start over.
-              if (time - walker.hitAt > 150 && walker.chain > 0) {
-                walker.chain = 0;
-                if (points > 0) endRound(time);
-              }
+              if (time - walker.hitAt > 150) walker.chain = 0;
               if (walker.vy < -180) {
                 walker.vy = -walker.vy * BOUNCE;
                 walker.vx *= 0.8;
@@ -596,7 +728,7 @@ export function Family({ members }: { members: MeadowMember[] }) {
             body.style.rotate = index === logIndex ? `${walker.angle}deg` : "";
             body.style.transformOrigin = index === logIndex ? "center" : "";
           } else {
-            lifted = true;
+            if (walker.mode !== "gone") lifted = true;
             track.style.transform = `translate(${walker.px.toFixed(1)}px, ${(-walker.y).toFixed(1)}px)`;
             body.style.rotate = `${walker.angle.toFixed(1)}deg`;
             // Tumbles around its middle in the air.
@@ -611,22 +743,10 @@ export function Family({ members }: { members: MeadowMember[] }) {
           if ((body.dataset.place ?? "") !== place) body.dataset.place = place;
           if (body.dataset.direction !== direction) body.dataset.direction = direction;
         });
-        // Otherwise a round ends when everyone (and the log) has been still for a while. Out
-        // of a round the score is shown a moment longer, then the game is out of sight.
-        if (playing) {
-          if (lifted) quietSince = time;
-          else if (time - quietSince > 1500) {
-            if (points > 0) endRound(time);
-            else {
-              playing = false;
-              quietSince = time - 1500;
-            }
-          }
-        } else if (scoreRef.current && !scoreRef.current.hidden && time - quietSince > 3000) {
-          showScore(null);
-        }
         // In the air they are drawn in front of the page (but behind the phone's menu).
-        if (meadowRef.current) meadowRef.current.style.zIndex = lifted ? "5" : "";
+        // So is the hole, while open.
+        const front = lifted || hole.target >= 0;
+        if (meadowRef.current) meadowRef.current.style.zIndex = front ? "5" : "";
         frame = requestAnimationFrame(step);
       };
       frame = requestAnimationFrame(step);
@@ -654,13 +774,20 @@ export function Family({ members }: { members: MeadowMember[] }) {
   return (
     // z-0, under the page (z-[1] in the layout) but over the body, so a tap can reach the family.
     <>
-    {/* The game's score, at the top of the screen while playing and a little after. */}
+    {/* The game's messages, at the top of the screen for a moment (while the hole is open, until it closes). */}
     <div
-      ref={scoreRef}
+      ref={messageRef}
       hidden
       className="pointer-events-none fixed top-[max(0.75rem,env(safe-area-inset-top))] left-1/2 z-50 -translate-x-1/2 rounded-full bg-night/80 px-4 py-1.5 font-semibold whitespace-nowrap text-stone-900 tabular-nums shadow-lg ring-1 ring-[rgba(255,255,255,0.15)] backdrop-blur-md"
     />
     <div ref={meadowRef} aria-hidden className={`pointer-events-none fixed inset-x-0 z-0 h-24 ${MEADOW_FLOOR}`}>
+      {/* The hole: its back and its depths behind everyone, its front edge over whoever falls in. */}
+      <div ref={holeRef} className="meadow-hole" style={{ bottom: HOLE.middle - HOLE.height / 2, zIndex: 1 }}>
+        <HoleBack />
+      </div>
+      <div ref={lipRef} className="meadow-hole" style={{ bottom: HOLE.middle - HOLE.height / 2, zIndex: 3 }}>
+        <HoleLip />
+      </div>
       {members.map((member, index) => (
         // The track is the meadow's width minus one character: moving it by 0–100% of its
         // own width walks the character from edge to edge, at any screen size.
@@ -718,7 +845,50 @@ export function Family({ members }: { members: MeadowMember[] }) {
         </div>
       </div>
     </div>
+    {fallen !== null && members[fallen] && <Minigame member={members[fallen]} onExit={leaveGame} />}
     </>
+  );
+}
+
+/** The hole's rim of dug-up earth and the dark inside it: a wall at the back, then nothing. */
+function HoleBack() {
+  return (
+    <svg width={HOLE.width} height={HOLE.height} viewBox="0 0 120 36" className="block overflow-visible">
+      <defs>
+        <radialGradient id="meadow-hole-deep" cx="50%" cy="65%" r="60%">
+          <stop offset="0" stopColor="#000" />
+          <stop offset="0.65" stopColor="#080503" />
+          <stop offset="1" stopColor="#24160c" />
+        </radialGradient>
+      </defs>
+      <ellipse cx="60" cy="20" rx="60" ry="16" fill="rgba(0,0,0,0.28)" />
+      <ellipse cx="60" cy="18" rx="56" ry="15" fill="#6b4a2e" />
+      <ellipse cx="60" cy="17" rx="48" ry="11.5" fill="#3b2516" />
+      <ellipse cx="60" cy="20" rx="45" ry="8.5" fill="url(#meadow-hole-deep)" />
+      <g fill="#8a6440">
+        <circle cx="14" cy="13" r="2" />
+        <circle cx="30" cy="5" r="1.6" />
+        <circle cx="88" cy="5" r="1.8" />
+        <circle cx="106" cy="12" r="2.2" />
+        <circle cx="62" cy="3.6" r="1.4" />
+      </g>
+    </svg>
+  );
+}
+
+/** The near half of the rim, drawn in front: it hides whoever has dropped below it. */
+function HoleLip() {
+  return (
+    <svg width={HOLE.width} height={HOLE.height} viewBox="0 0 120 36" className="block overflow-visible">
+      <path d="M4 18 A56 15 0 0 0 116 18 L108 17 A48 11.5 0 0 1 12 17 Z" fill="#6b4a2e" />
+      <path d="M12 17 A48 11.5 0 0 0 108 17" fill="none" stroke="#4a3220" strokeWidth="1.5" />
+      <g fill="#8a6440">
+        <circle cx="24" cy="27" r="2" />
+        <circle cx="50" cy="31" r="1.6" />
+        <circle cx="80" cy="30.5" r="2" />
+        <circle cx="100" cy="25" r="1.5" />
+      </g>
+    </svg>
   );
 }
 

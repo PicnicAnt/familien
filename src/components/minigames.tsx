@@ -1,0 +1,64 @@
+"use client";
+
+import { createElement, useEffect, type ComponentType } from "react";
+import { createPortal } from "react-dom";
+import { Character } from "@/components/meadow-character";
+import { strings } from "@/lib/strings";
+
+/*
+ * The minigames under the meadow: juggle a member with the log five times and a hole opens;
+ * knock them into it and they fall into a game of their own. Which game is up to the member:
+ * add theirs to GAMES under their id; everyone else lands in the placeholder.
+ */
+
+export type MinigameMember = { id: string; name: string; color: string };
+
+export type MinigameProps = {
+  member: MinigameMember;
+  /** Back to the meadow: the member climbs out of the hole again. */
+  onExit: () => void;
+};
+
+/** Each member's own game, by member id. Those not listed get PlaceholderGame. */
+const GAMES: Record<string, ComponentType<MinigameProps>> = {};
+
+export function gameFor(memberId: string): ComponentType<MinigameProps> {
+  return GAMES[memberId] ?? PlaceholderGame;
+}
+
+/** Until a member has a game of their own: who fell in, and the way back. */
+function PlaceholderGame({ member, onExit }: MinigameProps) {
+  const t = strings.minigame;
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-6 px-6 text-center">
+      <div className="minigame-landing scale-150">
+        <Character name={member.name} color={member.color} activities={[]} looks={[]} />
+      </div>
+      <div className="space-y-1">
+        <h1 className="text-2xl font-semibold">{t.fell(member.name)}</h1>
+        <p className="text-stone-600">{t.soon}</p>
+      </div>
+      <button type="button" onClick={onExit} className="rounded-xl bg-lilac px-4 py-2.5 font-semibold text-night hover:bg-lilac/90">
+        {t.back}
+      </button>
+    </div>
+  );
+}
+
+/**
+ * The game a member fell into, over the whole screen: it opens out from the hole. Escape
+ * also leads back.
+ */
+export function Minigame({ member, onExit }: MinigameProps) {
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => event.key === "Escape" && onExit();
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [onExit]);
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label={strings.minigame.fell(member.name)} className="minigame fixed inset-0 z-[100] bg-night text-stone-900">
+      {createElement(gameFor(member.id), { member, onExit })}
+    </div>,
+    document.body,
+  );
+}

@@ -13,8 +13,9 @@ export type ReleaseNote = {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-20",
-    summary: "Tøm køleskabet på madplanen, skema for hvert medlem, opskrifter fra nettet og fra et link, sjov 404-side, sitemap og datamodel, opskriftskort med tegninger, enklere tilbudskort, Medlemmer, ikoner ved overskrifterne",
+    summary: "Hul i græsset til minispil, Tøm køleskabet på madplanen, skema for hvert medlem, opskrifter fra nettet og fra et link, sjov 404-side, sitemap og datamodel, opskriftskort med tegninger, enklere tilbudskort, Medlemmer, ikoner ved overskrifterne",
     items: [
+      "Træstammen giver ikke længere point. Slå i stedet den samme person op i luften 5 gange, før de lander, så åbner der sig et hul midt i græsset. Får du dem hen over hullet, bliver de langsomt suget ind mod midten, snurrer rundt og falder ned i det – og så er du i deres eget minispil. Spillene kommer snart; indtil da står der, hvem der faldt ned, og du kan gå tilbage til engen, hvor de bliver kastet op af hullet igen. Lander de ved siden af, lukker hullet efter lidt tid.",
       "De 5 opskrifter fra nettet står nu som madplanens forslag: nummereret i en lilla cirkel, i en ramme. Mens den valgte læses, kører regnbuen kun rundt om dens nummer.",
       "Går du tilbage til Opskrifter efter at have tilføjet en opskrift fra et link eller fra nettet, står den ikke længere og læser.",
       "Hvert medlem har fået et ugeskema under Medlemmer: arbejde, børnehave, SFO, frikvarter og skoletimer med fag. Figuren i græsset laver det, skemaet siger lige nu – computer på arbejdet, fodbold i idræt og frikvarteret, guitar i musik. Start fra en skabelon (arbejde, børnehave, 0. eller 5. klasse) og ret tiderne til.",
