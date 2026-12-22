@@ -429,6 +429,17 @@ export const strings = {
     fell: (name: string) => `${name} faldt ned i hullet!`,
     soon: "Her kommer et spil snart.",
     back: "Tilbage til engen",
+    /** Birka's game: a drawing of big pixels (minigame-drawing.tsx). */
+    drawing: {
+      title: (name: string) => `${name}s tegning`,
+      paper: "Tegnepapir",
+      colors: "Farver",
+      color: (n: number) => `Farve ${n}`,
+      brush: (n: number) => `Pensel ${n}×${n}`,
+      eraser: "Viskelæder",
+      clear: "Ryd",
+      confirmClear: "Vil du slette hele tegningen?",
+    },
   },
 
   sky: {

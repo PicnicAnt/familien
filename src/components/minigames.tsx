@@ -3,12 +3,13 @@
 import { createElement, useEffect, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 import { Character } from "@/components/meadow-character";
+import { DrawingGame } from "@/components/minigame-drawing";
 import { strings } from "@/lib/strings";
 
 /*
  * The minigames under the meadow: juggle a member with the log five times and a hole opens;
  * knock them into it and they fall into a game of their own. Which game is up to the member:
- * add theirs to GAMES under their id; everyone else lands in the placeholder.
+ * add theirs to GAMES under their id or first name; everyone else lands in the placeholder.
  */
 
 export type MinigameMember = { id: string; name: string; color: string };
@@ -19,11 +20,16 @@ export type MinigameProps = {
   onExit: () => void;
 };
 
-/** Each member's own game, by member id. Those not listed get PlaceholderGame. */
-const GAMES: Record<string, ComponentType<MinigameProps>> = {};
+/**
+ * Each member's own game, by member id or by name (ids differ between the local and the live
+ * database; names do not). Those not listed get PlaceholderGame.
+ */
+const GAMES: Record<string, ComponentType<MinigameProps>> = {
+  Birka: DrawingGame,
+};
 
-export function gameFor(memberId: string): ComponentType<MinigameProps> {
-  return GAMES[memberId] ?? PlaceholderGame;
+export function gameFor(member: MinigameMember): ComponentType<MinigameProps> {
+  return GAMES[member.id] ?? GAMES[member.name] ?? PlaceholderGame;
 }
 
 /** Until a member has a game of their own: who fell in, and the way back. */
@@ -56,8 +62,8 @@ export function Minigame({ member, onExit }: MinigameProps) {
     return () => window.removeEventListener("keydown", key);
   }, [onExit]);
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={strings.minigame.fell(member.name)} className="minigame fixed inset-0 z-[100] bg-night text-stone-900">
-      {createElement(gameFor(member.id), { member, onExit })}
+    <div role="dialog" aria-modal="true" aria-label={strings.minigame.fell(member.name)} className="minigame fixed inset-0 z-[100] overflow-y-auto overscroll-contain bg-night text-stone-900">
+      {createElement(gameFor(member), { member, onExit })}
     </div>,
     document.body,
   );
