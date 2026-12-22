@@ -43,8 +43,8 @@ const OUTSIDE = { x: 7, y: 5 };
 const SPEED = { erik: 5, brush: 4.2, timid: 2.6, home: 8 };
 const TIMID_MS = 7000;
 const POINTS = { sweet: 10, carrot: 50, brush: 200 };
-/** The sweets' wrappers: a colour for each, picked per cell. */
-const SWEETS = ["#f472b6", "#facc15", "#60a5fa", "#4ade80", "#fb923c", "#c084fc", "#f87171"];
+/** The colour of the sweets' wrappers, the same for all. */
+const SWEET = "#f472b6";
 const BEST_KEY = "minigame-maze-best";
 
 type Dir = { x: number; y: number };
@@ -325,6 +325,8 @@ export function MazeGame({ member, onExit }: MinigameProps) {
             context.font = `${Math.round(s * 0.8)}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
             context.textAlign = "center";
             context.textBaseline = "middle";
+            // Solid: an emoji is drawn with the fill colour's opacity, and the last one may be see-through.
+            context.fillStyle = "#000";
             context.fillText("🥕", cx, cy + 1 + bob);
           }
         }
@@ -480,13 +482,12 @@ function drawSweet(context: CanvasRenderingContext2D, x: number, y: number) {
   const cx = x * s + s / 2;
   const cy = y * s + s / 2;
   const random = seeded(x + 7, y + 313);
-  const color = SWEETS[Math.floor(random() * SWEETS.length)];
   // Tilted a little, each its own way.
   const tilt = (random() - 0.5) * 0.9;
   context.save();
   context.translate(cx, cy);
   context.rotate(tilt);
-  context.fillStyle = color;
+  context.fillStyle = SWEET;
   for (const side of [-1, 1]) {
     context.beginPath();
     context.moveTo(side * 2.5, 0);
