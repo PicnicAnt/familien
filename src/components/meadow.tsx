@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { simulatedNow, useSky, type SkySimulation } from "@/components/sky";
 import { Character } from "@/components/meadow-character";
 import { GroundWeather, SnowCover } from "@/components/meadow-weather";
@@ -211,6 +211,24 @@ export function Family({ members }: { members: MeadowMember[] }) {
   if (weather?.kind === "rain") conditions.add("rain");
   if (weather?.kind === "clear" && (phase === "morning" || phase === "day")) conditions.add("sun");
   if (weather && (weather.kind === "snow" || weather.temperature <= 2)) conditions.add("cold");
+  /** Their looks as shown right now: the ones for other weather left out. */
+  const shownLooks = (looks: LookId[]) =>
+    looks.filter((look) => {
+      const when = lookCondition(look);
+      return !when || conditions.has(when);
+    });
+  // The family for the minigames, dressed as on the grass (the same objects until the weather turns).
+  const conditionKey = [...conditions].sort().join();
+  const players = useMemo(() => {
+    const now = new Set(conditionKey.split(",").filter(Boolean));
+    return members.map((member) => ({
+      ...member,
+      looks: member.looks.filter((look) => {
+        const when = lookCondition(look);
+        return !when || now.has(when);
+      }),
+    }));
+  }, [members, conditionKey]);
 
   // The pretend time, for the running animation: a new one makes everyone pick what to do afresh.
   const simulationRef = useRef<SkySimulation>({});
@@ -818,10 +836,7 @@ export function Family({ members }: { members: MeadowMember[] }) {
               color={member.color}
               // Their own activities and all their schedule may call for: the figure carries the props.
               activities={[...new Set([...member.activities, ...scheduleActivities(member.schedule)])]}
-              looks={member.looks.filter((look) => {
-                const when = lookCondition(look);
-                return !when || conditions.has(when);
-              })}
+              looks={shownLooks(member.looks)}
             />
           </div>
         </div>
@@ -845,7 +860,7 @@ export function Family({ members }: { members: MeadowMember[] }) {
         </div>
       </div>
     </div>
-    {fallen !== null && members[fallen] && <Minigame member={members[fallen]} family={members} onExit={leaveGame} />}
+    {fallen !== null && players[fallen] && <Minigame member={players[fallen]} family={players} onExit={leaveGame} />}
     </>
   );
 }

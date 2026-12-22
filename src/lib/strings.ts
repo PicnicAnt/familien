@@ -452,7 +452,7 @@ export const strings = {
       won: "Du samlede alt sliket!",
       over: "Spillet er slut",
       again: "Spil igen",
-      help: "Stryg eller brug pilene. En gulerod får de andre til at flygte.",
+      help: "Sæt fingeren et sted og træk ud fra den – eller brug pilene. En gulerod får de andre til at flygte.",
       up: "Op",
       down: "Ned",
       left: "Venstre",
