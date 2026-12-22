@@ -1,0 +1,587 @@
+"use client";
+
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import type { MinigameProps } from "@/components/minigames";
+import { strings } from "@/lib/strings";
+
+/*
+ * Erik's minigame: a hedge maze on the meadow. Erik gathers the dandelion seeds along its paths
+ * while foxes hunt him; a carrot makes the foxes timid for a while, and then he can chase them
+ * back to their den. Three lives; clear the maze to win. Swipe, tap the arrows or use the
+ * arrow keys; a turn asked for early is taken at the next opening.
+ */
+
+/** # hedge, . seed, o carrot, D the foxes' den (closed to Erik), P where Erik starts. */
+const MAZE = [
+  "###############",
+  "#o.....#.....o#",
+  "#.##.#.#.#.##.#",
+  "#....#...#....#",
+  "##.#.##.##.#.##",
+  "#..#.......#..#",
+  "#.##.##D##.##.#",
+  "#....#DDD#....#",
+  "##.#.#####.#.##",
+  "#..#...P...#..#",
+  "#.##.#.#.#.##.#",
+  "#....#.#.#....#",
+  "#.##...#...##.#",
+  "#o##.#####.##o#",
+  "#.##.#####.##.#",
+  "#.............#",
+  "###############",
+];
+const WIDTH = MAZE[0].length;
+const HEIGHT = MAZE.length;
+/** Canvas px per cell (drawn at twice that, for sharp edges). */
+const CELL = 24;
+/** Where the foxes come out: the den's door, then the path above it. */
+const DOOR = { x: 7, y: 6 };
+const OUTSIDE = { x: 7, y: 5 };
+/** Cells per second. */
+const SPEED = { erik: 5, fox: 4.2, timid: 2.6, home: 8 };
+const TIMID_MS = 7000;
+const POINTS = { seed: 10, carrot: 50, fox: 200 };
+const BEST_KEY = "minigame-maze-best";
+
+type Dir = { x: number; y: number };
+const NONE: Dir = { x: 0, y: 0 };
+const DIRS = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } } as const;
+type DirName = keyof typeof DIRS;
+
+type Mover = { x: number; y: number; dir: Dir };
+type Fox = Mover & {
+  /** den: waiting inside; leaving: on the way out; roam: in the maze; home: caught, running back. */
+  state: "den" | "leaving" | "roam" | "home";
+  releaseAt: number;
+  home: { x: number; y: number };
+  color: string;
+};
+
+const wall = (x: number, y: number) => MAZE[y]?.[x] === undefined || MAZE[y][x] === "#";
+/** Open to walk in the maze: not a hedge and not the den. */
+const open = (x: number, y: number) => !wall(x, y) && MAZE[y][x] !== "D";
+const same = (a: Dir, b: Dir) => a.x === b.x && a.y === b.y;
+const reverse = (a: Dir, b: Dir) => a.x === -b.x && a.y === -b.y && (a.x !== 0 || a.y !== 0);
+const atCentre = (m: Mover) => Number.isInteger(m.x) && Number.isInteger(m.y);
+
+/**
+ * Moves along the paths by distance cells. At each cell's middle, choose() may turn; a mover
+ * facing a hedge stops there.
+ */
+function advance(m: Mover, distance: number, choose: (m: Mover) => void) {
+  let left = distance;
+  for (let guard = 0; left > 1e-9 && guard < 8; guard++) {
+    if (atCentre(m)) {
+      choose(m);
+      if (same(m.dir, NONE) || !open(m.x + m.dir.x, m.y + m.dir.y)) {
+        m.dir = NONE;
+        return;
+      }
+    }
+    const tx = m.dir.x > 0 ? Math.floor(m.x) + 1 : m.dir.x < 0 ? Math.ceil(m.x) - 1 : m.x;
+    const ty = m.dir.y > 0 ? Math.floor(m.y) + 1 : m.dir.y < 0 ? Math.ceil(m.y) - 1 : m.y;
+    const gap = Math.abs(tx - m.x) + Math.abs(ty - m.y);
+    if (left >= gap) {
+      m.x = tx;
+      m.y = ty;
+      left -= gap;
+    } else {
+      m.x += m.dir.x * left;
+      m.y += m.dir.y * left;
+      left = 0;
+    }
+  }
+}
+
+/** Moves straight towards a point (for the den, where there are no paths), true once there. */
+function glide(m: Mover, to: { x: number; y: number }, distance: number) {
+  // First across, then up or down.
+  const axis = m.x !== to.x ? "x" : "y";
+  const gap = to[axis] - m[axis];
+  const step = Math.sign(gap) * Math.min(Math.abs(gap), distance);
+  m[axis] += step;
+  m.dir = axis === "x" ? { x: Math.sign(gap), y: 0 } : { x: 0, y: Math.sign(gap) };
+  return m.x === to.x && m.y === to.y;
+}
+
+type Status = "ready" | "playing" | "caught" | "won" | "over";
+
+export function MazeGame({ member, onExit }: MinigameProps) {
+  const t = strings.minigame.maze;
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const wantRef = useRef<Dir>(NONE);
+  const [round, setRound] = useState(0);
+  const [score, setScore] = useState(0);
+  const [lives, setLives] = useState(3);
+  const [status, setStatus] = useState<Status>("ready");
+  // Only ever drawn in the browser (the game opens on a tap), so the device's record can be read at once.
+  const [best, setBest] = useState(() => Number(localStorage.getItem(BEST_KEY)) || 0);
+
+  const steer = (name: DirName) => {
+    wantRef.current = DIRS[name];
+  };
+
+  // Arrow keys (and WASD) on a keyboard.
+  useEffect(() => {
+    const keys: Record<string, DirName> = {
+      ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
+      w: "up", s: "down", a: "left", d: "right",
+    };
+    const down = (event: KeyboardEvent) => {
+      const name = keys[event.key];
+      if (!name) return;
+      steer(name);
+      event.preventDefault();
+    };
+    window.addEventListener("keydown", down);
+    return () => window.removeEventListener("keydown", down);
+  }, []);
+
+  // The game itself, started afresh for each round (Spil igen).
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const context = canvas?.getContext("2d");
+    if (!canvas || !context) return;
+
+    const items = MAZE.map((row) => [...row].map((cell) => (cell === "." ? "seed" : cell === "o" ? "carrot" : null)));
+    let itemsLeft = items.flat().filter(Boolean).length;
+    const startRow = MAZE.findIndex((row) => row.includes("P"));
+    const start = { x: MAZE[startRow].indexOf("P"), y: startRow };
+    const erik: Mover = { x: start.x, y: start.y, dir: NONE };
+    const foxHomes = [
+      { x: 7, y: 7, color: "#e8722c" },
+      { x: 6, y: 7, color: "#d9531e" },
+      { x: 8, y: 7, color: "#f0a04b" },
+    ];
+    const foxes: Fox[] = foxHomes.map((home) => ({ ...home, home, dir: NONE, state: "den", releaseAt: 0 }));
+    let points = 0;
+    let livesLeft = 3;
+    let state: Status = "ready";
+    let stateUntil = 0;
+    let timidUntil = 0;
+    let caughtInARow = 0;
+    let now = 0;
+    wantRef.current = NONE;
+
+    const setState = (next: Status, ms = 0) => {
+      state = next;
+      stateUntil = now + ms;
+      setStatus(next);
+    };
+    const resetPositions = () => {
+      erik.x = start.x;
+      erik.y = start.y;
+      erik.dir = NONE;
+      wantRef.current = NONE;
+      foxes.forEach((fox, index) => {
+        fox.x = fox.home.x;
+        fox.y = fox.home.y;
+        fox.dir = NONE;
+        fox.state = "den";
+        fox.releaseAt = now + 1500 + index * 3500;
+      });
+      timidUntil = 0;
+    };
+    const addPoints = (n: number) => {
+      points += n;
+      setScore(points);
+    };
+    const finish = (next: "won" | "over") => {
+      setState(next);
+      const saved = Number(localStorage.getItem(BEST_KEY)) || 0;
+      if (points > saved) {
+        localStorage.setItem(BEST_KEY, String(points));
+        setBest(points);
+      }
+    };
+
+    /** Erik: turns as soon as the wished-for way is open, else goes on until a hedge. */
+    const chooseErik = (m: Mover) => {
+      const want = wantRef.current;
+      if (!same(want, NONE) && open(m.x + want.x, m.y + want.y)) m.dir = want;
+    };
+    /** A fox at a crossing: towards its target (away from Erik when timid), never straight back. */
+    const chooseFox = (fox: Fox, index: number) => (m: Mover) => {
+      const options = Object.values(DIRS).filter((dir) => open(m.x + dir.x, m.y + dir.y) && !reverse(dir, m.dir));
+      if (options.length === 0) {
+        m.dir = { x: -m.dir.x, y: -m.dir.y };
+        return;
+      }
+      const timid = now < timidUntil;
+      // Each fox has its own way of hunting: straight at Erik, at where he is going, or now and then at random.
+      let target = { x: erik.x, y: erik.y };
+      if (index === 1) target = { x: erik.x + erik.dir.x * 4, y: erik.y + erik.dir.y * 4 };
+      if ((index === 2 && Math.random() < 0.35) || (timid && Math.random() < 0.3)) {
+        m.dir = options[Math.floor(Math.random() * options.length)];
+        return;
+      }
+      const distance = (dir: Dir) => (m.x + dir.x - target.x) ** 2 + (m.y + dir.y - target.y) ** 2;
+      options.sort((a, b) => (timid ? distance(b) - distance(a) : distance(a) - distance(b)));
+      m.dir = options[0];
+    };
+
+    const frame = (seconds: number) => {
+      if (state === "ready" || state === "caught") {
+        if (now >= stateUntil) {
+          if (state === "caught") resetPositions();
+          setState("playing");
+        }
+        return;
+      }
+      if (state !== "playing") return;
+
+      // Turning back is allowed at once, anywhere.
+      if (reverse(wantRef.current, erik.dir)) erik.dir = wantRef.current;
+      advance(erik, SPEED.erik * seconds, chooseErik);
+      // Eats what lies in the cell he is mostly in.
+      const cx = Math.round(erik.x);
+      const cy = Math.round(erik.y);
+      const item = items[cy]?.[cx];
+      if (item) {
+        items[cy][cx] = null;
+        itemsLeft -= 1;
+        if (item === "seed") addPoints(POINTS.seed);
+        else {
+          addPoints(POINTS.carrot);
+          timidUntil = now + TIMID_MS;
+          caughtInARow = 0;
+          // They turn tail.
+          foxes.forEach((fox) => fox.state === "roam" && (fox.dir = { x: -fox.dir.x, y: -fox.dir.y }));
+        }
+        if (itemsLeft === 0) return finish("won");
+      }
+
+      const timid = now < timidUntil;
+      for (const [index, fox] of foxes.entries()) {
+        if (fox.state === "den") {
+          if (now >= fox.releaseAt) fox.state = "leaving";
+          continue;
+        }
+        if (fox.state === "leaving") {
+          const target = fox.x === DOOR.x && fox.y <= DOOR.y ? OUTSIDE : fox.x === DOOR.x ? DOOR : { x: DOOR.x, y: fox.y };
+          if (glide(fox, target, SPEED.fox * 0.6 * seconds) && target === OUTSIDE) {
+            fox.state = "roam";
+            fox.dir = Math.random() < 0.5 ? DIRS.left : DIRS.right;
+          }
+          continue;
+        }
+        if (fox.state === "home") {
+          // Back to the den the quick way (through the hedges, as a streak), then out again later.
+          const dx = fox.home.x - fox.x;
+          const dy = fox.home.y - fox.y;
+          const length = Math.hypot(dx, dy);
+          const step = SPEED.home * seconds;
+          if (length <= step) {
+            fox.x = fox.home.x;
+            fox.y = fox.home.y;
+            fox.state = "den";
+            fox.releaseAt = now + 2500;
+          } else {
+            fox.x += (dx / length) * step;
+            fox.y += (dy / length) * step;
+          }
+          continue;
+        }
+        advance(fox, (timid ? SPEED.timid : SPEED.fox) * seconds, chooseFox(fox, index));
+        if (Math.hypot(fox.x - erik.x, fox.y - erik.y) < 0.6) {
+          if (timid) {
+            caughtInARow += 1;
+            addPoints(POINTS.fox * 2 ** (caughtInARow - 1));
+            fox.state = "home";
+          } else {
+            livesLeft -= 1;
+            setLives(livesLeft);
+            if (livesLeft <= 0) return finish("over");
+            setState("caught", 1600);
+            return;
+          }
+        }
+      }
+    };
+
+    // Drawing, in the meadow's colours.
+    const draw = () => {
+      const s = CELL;
+      context.setTransform(2, 0, 0, 2, 0, 0);
+      context.fillStyle = "#3d6b4a";
+      context.fillRect(0, 0, WIDTH * s, HEIGHT * s);
+      for (let y = 0; y < HEIGHT; y++) {
+        for (let x = 0; x < WIDTH; x++) {
+          if (MAZE[y][x] === "#") {
+            // Hedge: dark, with a lighter top and a few leaves.
+            context.fillStyle = "#1e3a2c";
+            context.fillRect(x * s, y * s, s, s);
+            context.fillStyle = "#2f5e3c";
+            context.beginPath();
+            context.roundRect(x * s + 2, y * s + 2, s - 4, s - 5, 6);
+            context.fill();
+            context.fillStyle = "#4f8058";
+            context.beginPath();
+            context.arc(x * s + s * 0.35, y * s + s * 0.35, 2.2, 0, Math.PI * 2);
+            context.arc(x * s + s * 0.68, y * s + s * 0.55, 1.8, 0, Math.PI * 2);
+            context.fill();
+          } else if (MAZE[y][x] === "D") {
+            context.fillStyle = "#5b4128";
+            context.fillRect(x * s, y * s, s, s);
+          }
+          const item = items[y][x];
+          const cx = x * s + s / 2;
+          const cy = y * s + s / 2;
+          if (item === "seed") {
+            // A dandelion seed: a white puff on a little stalk.
+            context.strokeStyle = "rgba(255,255,255,0.55)";
+            context.lineWidth = 1;
+            context.beginPath();
+            context.moveTo(cx, cy + 1);
+            context.lineTo(cx, cy + 5);
+            context.stroke();
+            context.fillStyle = "#fffbea";
+            context.beginPath();
+            context.arc(cx, cy - 1, 2.6, 0, Math.PI * 2);
+            context.fill();
+          } else if (item === "carrot") {
+            const bob = Math.sin(now / 250) * 1.2;
+            context.fillStyle = "#4caf50";
+            context.beginPath();
+            context.ellipse(cx - 2, cy - 6 + bob, 1.6, 3.5, -0.4, 0, Math.PI * 2);
+            context.ellipse(cx + 2, cy - 6 + bob, 1.6, 3.5, 0.4, 0, Math.PI * 2);
+            context.fill();
+            context.fillStyle = "#f97316";
+            context.beginPath();
+            context.moveTo(cx - 4.5, cy - 3 + bob);
+            context.lineTo(cx + 4.5, cy - 3 + bob);
+            context.lineTo(cx, cy + 8 + bob);
+            context.closePath();
+            context.fill();
+          }
+        }
+      }
+
+      const timid = now < timidUntil;
+      const blinking = timid && timidUntil - now < 2000 && Math.floor(now / 200) % 2 === 0;
+      for (const fox of foxes) drawFox(context, fox, timid && fox.state !== "home" && fox.state !== "den" ? (blinking ? "blink" : "timid") : fox.state === "home" ? "home" : "hunt", now);
+      if (!(state === "caught" && Math.floor(now / 150) % 2 === 0)) drawErik(context, erik, member.color, now);
+    };
+
+    let last = performance.now();
+    now = last;
+    resetPositions();
+    setState("ready", 1500);
+    let raf = 0;
+    const loop = (time: number) => {
+      const seconds = Math.min((time - last) / 1000, 0.05);
+      last = time;
+      now = time;
+      frame(seconds);
+      draw();
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [round, member.color]);
+
+  const again = () => {
+    setScore(0);
+    setLives(3);
+    setRound((n) => n + 1);
+  };
+
+  // Swiping anywhere on the maze: each stroke of about a finger's width turns.
+  const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
+  const onPointerDown = (event: ReactPointerEvent) => {
+    swipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  };
+  const onPointerMove = (event: ReactPointerEvent) => {
+    const from = swipe.current;
+    if (!from || from.id !== event.pointerId) return;
+    const dx = event.clientX - from.x;
+    const dy = event.clientY - from.y;
+    if (Math.hypot(dx, dy) < 18) return;
+    steer(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up");
+    swipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  };
+  const onPointerUp = () => {
+    swipe.current = null;
+  };
+
+  const arrow = (name: DirName, label: string, path: string, area: string) => (
+    <button
+      type="button"
+      aria-label={label}
+      onPointerDown={(event) => {
+        event.preventDefault();
+        steer(name);
+      }}
+      // From a keyboard too (Enter or space on a focused arrow).
+      onClick={() => steer(name)}
+      className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10 active:bg-lilac/40"
+      style={{ gridArea: area }}
+    >
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d={path} />
+      </svg>
+    </button>
+  );
+
+  return (
+    <div className="mx-auto flex h-full max-w-md flex-col gap-2 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="flex items-center justify-between gap-2">
+        <button type="button" onClick={onExit} className="rounded-xl bg-lilac px-3 py-2 font-semibold text-night hover:bg-lilac/90">
+          {strings.minigame.back}
+        </button>
+        <h1 className="truncate text-lg font-semibold">{t.title(member.name)}</h1>
+      </div>
+      <div className="flex items-center justify-between text-sm font-semibold tabular-nums">
+        <span>{t.score(score)}</span>
+        <span aria-label={t.lives(lives)} className="tracking-widest text-rose-400">
+          {"♥".repeat(Math.max(lives, 0))}
+          <span className="opacity-25">{"♥".repeat(Math.max(3 - lives, 0))}</span>
+        </span>
+        <span className="text-stone-600">{t.best(best)}</span>
+      </div>
+
+      <div
+        className="relative flex min-h-0 flex-1 touch-none items-center justify-center select-none"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+      >
+        <canvas
+          ref={canvasRef}
+          width={WIDTH * CELL * 2}
+          height={HEIGHT * CELL * 2}
+          aria-label={t.maze}
+          className="max-h-full max-w-full rounded-lg shadow-lg"
+          style={{ aspectRatio: `${WIDTH} / ${HEIGHT}` }}
+        />
+        {status !== "playing" && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <div className="pointer-events-auto rounded-2xl bg-night/85 px-5 py-4 text-center shadow-xl ring-1 ring-white/15 backdrop-blur">
+              {status === "ready" && <p className="text-xl font-semibold">{t.ready}</p>}
+              {status === "caught" && <p className="text-lg font-semibold">{t.caught}</p>}
+              {(status === "won" || status === "over") && (
+                <div className="space-y-3">
+                  <p className="text-xl font-semibold">{status === "won" ? t.won : t.over}</p>
+                  <p className="text-stone-600">{t.score(score)}</p>
+                  <button type="button" onClick={again} className="rounded-xl bg-lilac px-4 py-2 font-semibold text-night hover:bg-lilac/90">
+                    {t.again}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <p className="text-center text-xs text-stone-600">{t.help}</p>
+      <div className="mx-auto grid gap-1" style={{ gridTemplateAreas: '". up ." "left . right" ". down ."' }}>
+        {arrow("up", t.up, "M6 15l6-6 6 6", "up")}
+        {arrow("left", t.left, "M15 6l-6 6 6 6", "left")}
+        {arrow("right", t.right, "M9 6l6 6-6 6", "right")}
+        {arrow("down", t.down, "M6 9l6 6 6-6", "down")}
+      </div>
+    </div>
+  );
+}
+
+/** Erik seen from above: a round face, hair in his own colour, eyes looking the way he goes. */
+function drawErik(context: CanvasRenderingContext2D, erik: Mover, color: string, now: number) {
+  const s = CELL;
+  const cx = erik.x * s + s / 2;
+  const cy = erik.y * s + s / 2;
+  const moving = !same(erik.dir, NONE);
+  const bob = moving ? Math.sin(now / 70) * 0.8 : 0;
+  context.fillStyle = "rgba(0,0,0,0.25)";
+  context.beginPath();
+  context.ellipse(cx, cy + s * 0.36, s * 0.3, s * 0.1, 0, 0, Math.PI * 2);
+  context.fill();
+  context.fillStyle = "#fde3cf";
+  context.beginPath();
+  context.arc(cx, cy + bob, s * 0.36, 0, Math.PI * 2);
+  context.fill();
+  context.fillStyle = color;
+  context.beginPath();
+  context.arc(cx, cy + bob, s * 0.36, Math.PI * 1.05, Math.PI * 1.95);
+  context.fill();
+  const look = moving ? erik.dir : { x: 0, y: 0.3 };
+  context.fillStyle = "#1f2937";
+  for (const side of [-1, 1]) {
+    context.beginPath();
+    context.arc(cx + side * s * 0.12 + look.x * 2.2, cy + bob + s * 0.04 + look.y * 2.2, 1.7, 0, Math.PI * 2);
+    context.fill();
+  }
+  context.strokeStyle = "#b45f4b";
+  context.lineWidth = 1.2;
+  context.beginPath();
+  context.arc(cx + look.x * 1.5, cy + bob + s * 0.13, 2.6, 0.15 * Math.PI, 0.85 * Math.PI);
+  context.stroke();
+}
+
+/** A fox: pointed ears, a white muzzle, a bushy tail; timid ones go pale blue, caught ones are only a streak. */
+function drawFox(context: CanvasRenderingContext2D, fox: Fox, look: "hunt" | "timid" | "blink" | "home", now: number) {
+  const s = CELL;
+  const cx = fox.x * s + s / 2;
+  const cy = fox.y * s + s / 2;
+  if (look === "home") {
+    context.fillStyle = "rgba(255,255,255,0.5)";
+    context.beginPath();
+    context.arc(cx - 3, cy, 2, 0, Math.PI * 2);
+    context.arc(cx + 3, cy, 2, 0, Math.PI * 2);
+    context.fill();
+    return;
+  }
+  const body = look === "hunt" ? fox.color : look === "timid" ? "#8fb3d9" : "#f1f5f9";
+  const wag = Math.sin(now / 120 + fox.home.x) * 0.35;
+  const facing = fox.dir.x !== 0 ? fox.dir.x : 1;
+  // Tail.
+  context.fillStyle = body;
+  context.beginPath();
+  context.ellipse(cx - facing * s * 0.34, cy + s * 0.12, s * 0.2, s * 0.1, wag * facing, 0, Math.PI * 2);
+  context.fill();
+  context.fillStyle = "#fff7ed";
+  context.beginPath();
+  context.arc(cx - facing * s * 0.5, cy + s * 0.12 + wag * 2, s * 0.06, 0, Math.PI * 2);
+  context.fill();
+  // Head and ears.
+  context.fillStyle = body;
+  context.beginPath();
+  context.moveTo(cx - s * 0.32, cy - s * 0.05);
+  context.lineTo(cx - s * 0.26, cy - s * 0.42);
+  context.lineTo(cx - s * 0.06, cy - s * 0.2);
+  context.lineTo(cx + s * 0.06, cy - s * 0.2);
+  context.lineTo(cx + s * 0.26, cy - s * 0.42);
+  context.lineTo(cx + s * 0.32, cy - s * 0.05);
+  context.quadraticCurveTo(cx + s * 0.3, cy + s * 0.3, cx, cy + s * 0.34);
+  context.quadraticCurveTo(cx - s * 0.3, cy + s * 0.3, cx - s * 0.32, cy - s * 0.05);
+  context.fill();
+  // Muzzle, nose and eyes.
+  context.fillStyle = "#fff7ed";
+  context.beginPath();
+  context.moveTo(cx - s * 0.18, cy + s * 0.08);
+  context.quadraticCurveTo(cx, cy + s * 0.02, cx + s * 0.18, cy + s * 0.08);
+  context.quadraticCurveTo(cx + s * 0.1, cy + s * 0.33, cx, cy + s * 0.34);
+  context.quadraticCurveTo(cx - s * 0.1, cy + s * 0.33, cx - s * 0.18, cy + s * 0.08);
+  context.fill();
+  context.fillStyle = "#1f2937";
+  context.beginPath();
+  context.arc(cx, cy + s * 0.29, 1.6, 0, Math.PI * 2);
+  context.fill();
+  if (look === "hunt") {
+    for (const side of [-1, 1]) {
+      context.beginPath();
+      context.ellipse(cx + side * s * 0.12 + fox.dir.x * 1.2, cy - s * 0.02 + fox.dir.y * 1.2, 1.6, 2.2, 0, 0, Math.PI * 2);
+      context.fill();
+    }
+  } else {
+    // Timid: worried little eyes.
+    context.strokeStyle = "#1f2937";
+    context.lineWidth = 1.2;
+    for (const side of [-1, 1]) {
+      context.beginPath();
+      context.arc(cx + side * s * 0.12, cy, 1.8, Math.PI * 1.1, Math.PI * 1.9);
+      context.stroke();
+    }
+  }
+}

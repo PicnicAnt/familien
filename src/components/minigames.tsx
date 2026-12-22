@@ -4,6 +4,7 @@ import { createElement, useEffect, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 import { Character } from "@/components/meadow-character";
 import { DrawingGame } from "@/components/minigame-drawing";
+import { MazeGame } from "@/components/minigame-maze";
 import { strings } from "@/lib/strings";
 
 /*
@@ -26,6 +27,7 @@ export type MinigameProps = {
  */
 const GAMES: Record<string, ComponentType<MinigameProps>> = {
   Birka: DrawingGame,
+  Erik: MazeGame,
 };
 
 export function gameFor(member: MinigameMember): ComponentType<MinigameProps> {
