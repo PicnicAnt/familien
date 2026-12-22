@@ -493,7 +493,7 @@ function seeded(x: number, y: number) {
 /**
  * The garden under the game, painted once at twice the size: grass paths with a little light and
  * shade, the den's bare earth, and the hedges as one grown-together hedge. Neighbouring hedge
- * cells are joined, so each run of hedge is one shape with rounded ends, full of leaves.
+ * cells are joined, so each run of hedge is one plain dark green shape with rounded ends.
  */
 function paintGarden() {
   const s = CELL;
@@ -561,69 +561,41 @@ function paintGarden() {
   context.fillStyle = "rgba(10,30,20,0.45)";
   context.fill(shape);
   context.restore();
-  // A dark rim along its edge, so the outline reads against the grass: stroked before the fill,
-  // which covers the inner half and every line where the cells join.
-  context.strokeStyle = "#173a26";
-  context.lineWidth = 2.4;
-  context.stroke(shape);
-  context.fillStyle = "#24583a";
+  // The hedge itself: one dark green, nothing more.
+  context.fillStyle = "#1f4a30";
   context.fill(shape);
-
-  // Leaves: clusters in a few greens, overlapping from cell to cell, lighter towards the top.
-  context.save();
-  context.clip(shape);
-  const greens = ["#1f4d32", "#2a6340", "#33744a", "#3d8553", "#4a9660"];
-  for (let y = 0; y < HEIGHT; y++) {
-    for (let x = 0; x < WIDTH; x++) {
-      if (!hedge(x, y)) continue;
-      const random = seeded(x + 101, y + 57);
-      for (let i = 0; i < 14; i++) {
-        const lx = x * s - 3 + random() * (s + 6);
-        const ly = y * s - 3 + random() * (s + 6);
-        // Darker low, lighter high: as if lit from above.
-        const shade = Math.min(greens.length - 1, Math.max(0, Math.floor(random() * 3 + (1 - (ly - y * s) / s) * 2.2)));
-        context.fillStyle = greens[shade];
-        context.beginPath();
-        context.ellipse(lx, ly, 3 + random() * 3, 2.4 + random() * 2.4, random() * Math.PI, 0, Math.PI * 2);
-        context.fill();
-      }
-      // Specks of light on the leaves.
-      context.fillStyle = "rgba(170,225,150,0.5)";
-      for (let i = 0; i < 4; i++) {
-        context.beginPath();
-        context.arc(x * s + random() * s, y * s + random() * s * 0.7, 0.9 + random() * 0.7, 0, Math.PI * 2);
-        context.fill();
-      }
-      // Now and then a little flower.
-      if (random() < 0.14) {
-        const fx = x * s + 5 + random() * (s - 10);
-        const fy = y * s + 5 + random() * (s - 10);
-        context.fillStyle = random() < 0.5 ? "#fdf4ff" : "#f9a8d4";
-        for (let petal = 0; petal < 5; petal++) {
-          const angle = (petal / 5) * Math.PI * 2;
-          context.beginPath();
-          context.arc(fx + Math.cos(angle) * 1.8, fy + Math.sin(angle) * 1.8, 1.3, 0, Math.PI * 2);
-          context.fill();
-        }
-        context.fillStyle = "#facc15";
-        context.beginPath();
-        context.arc(fx, fy, 1, 0, Math.PI * 2);
-        context.fill();
-      }
-    }
-  }
-  context.restore();
   return canvas;
 }
 
 /**
- * The foxes' den in the middle: plain earth over its cells, right to their edges. The hedge is
- * painted over it afterwards, so the earth runs in under the hedge with no grass in between.
+ * The foxes' den in the middle: plain earth. Towards a hedge it reaches a few px into the hedge's
+ * cell, under the gap the hedge leaves at its edge, so the hedge (painted over it afterwards) sits
+ * right on the earth with no grass between them. Towards the path it fades softly into the grass.
  */
 function paintDen(context: CanvasRenderingContext2D) {
   const s = CELL;
+  const under = 5;
   context.fillStyle = "#6d4a2e";
-  MAZE.forEach((row, y) => [...row].forEach((cell, x) => cell === "D" && context.fillRect(x * s, y * s, s, s)));
+  MAZE.forEach((row, y) =>
+    [...row].forEach((cell, x) => {
+      if (cell !== "D") return;
+      const reach = (dx: number, dy: number) => (wall(x + dx, y + dy) ? under : 0);
+      const left = reach(-1, 0);
+      const top = reach(0, -1);
+      context.fillRect(x * s - left, y * s - top, s + left + reach(1, 0), s + top + reach(0, 1));
+    }),
+  );
+  // The opening: a short blend from grass to earth across the edge (the hedge covers its sides).
+  MAZE.forEach((row, y) =>
+    [...row].forEach((cell, x) => {
+      if (cell !== "D" || wall(x, y - 1) || MAZE[y - 1]?.[x] === "D") return;
+      const fade = context.createLinearGradient(0, y * s - 5, 0, y * s + 7);
+      fade.addColorStop(0, "#467d50");
+      fade.addColorStop(1, "#6d4a2e");
+      context.fillStyle = fade;
+      context.fillRect(x * s, y * s - 5, s, 12);
+    }),
+  );
 }
 
 /** Erik seen from above: a round face, hair in his own colour, eyes looking the way he goes. */
