@@ -493,7 +493,7 @@ function seeded(x: number, y: number) {
 /**
  * The garden under the game, painted once at twice the size: grass paths with a little light and
  * shade, the den's bare earth, and the hedges as one grown-together hedge. Neighbouring hedge
- * cells are joined, so each run of hedge is one plain dark green shape with rounded ends.
+ * cells are joined, so each run of hedge is one dark green shape with rounded ends and a faint leafy texture.
  */
 function paintGarden() {
   const s = CELL;
@@ -561,9 +561,25 @@ function paintGarden() {
   context.fillStyle = "rgba(10,30,20,0.45)";
   context.fill(shape);
   context.restore();
-  // The hedge itself: one dark green, nothing more.
+  // The hedge itself: one dark green, with a faint texture of leaves just a shade lighter or
+  // darker, so it reads as a hedge without drawing the eye.
   context.fillStyle = "#1f4a30";
   context.fill(shape);
+  context.save();
+  context.clip(shape);
+  for (let y = 0; y < HEIGHT; y++) {
+    for (let x = 0; x < WIDTH; x++) {
+      if (!hedge(x, y)) continue;
+      const random = seeded(x + 101, y + 57);
+      for (let i = 0; i < 9; i++) {
+        context.fillStyle = random() < 0.5 ? "rgba(140,200,140,0.07)" : "rgba(0,20,10,0.14)";
+        context.beginPath();
+        context.ellipse(x * s - 2 + random() * (s + 4), y * s - 2 + random() * (s + 4), 2.5 + random() * 2.5, 2 + random() * 2, random() * Math.PI, 0, Math.PI * 2);
+        context.fill();
+      }
+    }
+  }
+  context.restore();
   return canvas;
 }
 
