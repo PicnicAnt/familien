@@ -585,7 +585,8 @@ function paintDen(context: CanvasRenderingContext2D) {
       context.fillRect(x * s - left, y * s - top, s + left + reach(1, 0), s + top + reach(0, 1));
     }),
   );
-  // The opening: a short blend from grass to earth across the edge (the hedge covers its sides).
+  // The opening: a short blend from grass to earth across the edge, as wide as the earth reaches
+  // under the hedge on either side, so no solid brown shows in the hedge's rounded corners there.
   MAZE.forEach((row, y) =>
     [...row].forEach((cell, x) => {
       if (cell !== "D" || wall(x, y - 1) || MAZE[y - 1]?.[x] === "D") return;
@@ -593,7 +594,9 @@ function paintDen(context: CanvasRenderingContext2D) {
       fade.addColorStop(0, "#467d50");
       fade.addColorStop(1, "#6d4a2e");
       context.fillStyle = fade;
-      context.fillRect(x * s, y * s - 5, s, 12);
+      const left = wall(x - 1, y) ? under : 0;
+      const right = wall(x + 1, y) ? under : 0;
+      context.fillRect(x * s - left, y * s - 5, s + left + right, 12);
     }),
   );
 }
