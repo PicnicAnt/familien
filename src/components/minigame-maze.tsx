@@ -26,8 +26,8 @@ const MAZE = [
   "#.##.#.#.#.##.#",
   "#....#.#.#....#",
   "#.##...#...##.#",
-  "#o##.#####.##o#",
-  "#.##.#####.##.#",
+  "#o...#...#...o#",
+  "#.##.##.##.##.#",
   "#.............#",
   "###############",
 ];
@@ -300,31 +300,15 @@ export function MazeGame({ member, onExit }: MinigameProps) {
       }
     };
 
-    // Drawing, in the meadow's colours.
+    // Drawing, in the meadow's colours: the grass and the hedges are painted once.
+    const background = paintGarden();
     const draw = () => {
       const s = CELL;
+      context.setTransform(1, 0, 0, 1, 0, 0);
+      context.drawImage(background, 0, 0);
       context.setTransform(2, 0, 0, 2, 0, 0);
-      context.fillStyle = "#3d6b4a";
-      context.fillRect(0, 0, WIDTH * s, HEIGHT * s);
       for (let y = 0; y < HEIGHT; y++) {
         for (let x = 0; x < WIDTH; x++) {
-          if (MAZE[y][x] === "#") {
-            // Hedge: dark, with a lighter top and a few leaves.
-            context.fillStyle = "#1e3a2c";
-            context.fillRect(x * s, y * s, s, s);
-            context.fillStyle = "#2f5e3c";
-            context.beginPath();
-            context.roundRect(x * s + 2, y * s + 2, s - 4, s - 5, 6);
-            context.fill();
-            context.fillStyle = "#4f8058";
-            context.beginPath();
-            context.arc(x * s + s * 0.35, y * s + s * 0.35, 2.2, 0, Math.PI * 2);
-            context.arc(x * s + s * 0.68, y * s + s * 0.55, 1.8, 0, Math.PI * 2);
-            context.fill();
-          } else if (MAZE[y][x] === "D") {
-            context.fillStyle = "#5b4128";
-            context.fillRect(x * s, y * s, s, s);
-          }
           const item = items[y][x];
           const cx = x * s + s / 2;
           const cy = y * s + s / 2;
@@ -484,6 +468,145 @@ export function MazeGame({ member, onExit }: MinigameProps) {
       </div>
     </div>
   );
+}
+
+/** The same "random" every time for a cell: hedges look grown, yet never change between frames. */
+function seeded(x: number, y: number) {
+  let state = (x * 374761393 + y * 668265263) ^ 0x5bd1e995;
+  return () => {
+    state = Math.imul(state ^ (state >>> 15), 2246822507);
+    state = Math.imul(state ^ (state >>> 13), 3266489909);
+    state ^= state >>> 16;
+    return (state >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * The garden under the game, painted once at twice the size: grass paths with a little light and
+ * shade, the den's bare earth, and the hedges as one grown-together hedge. Neighbouring hedge
+ * cells are joined, so each run of hedge is one shape with rounded ends, full of leaves.
+ */
+function paintGarden() {
+  const s = CELL;
+  const canvas = document.createElement("canvas");
+  canvas.width = WIDTH * s * 2;
+  canvas.height = HEIGHT * s * 2;
+  const context = canvas.getContext("2d");
+  if (!context) return canvas;
+  context.scale(2, 2);
+  const hedge = (x: number, y: number) => x < 0 || y < 0 || x >= WIDTH || y >= HEIGHT || MAZE[y][x] === "#";
+
+  // Grass, with soft patches of lighter and darker green.
+  context.fillStyle = "#467d50";
+  context.fillRect(0, 0, WIDTH * s, HEIGHT * s);
+  for (let y = 0; y < HEIGHT; y++) {
+    for (let x = 0; x < WIDTH; x++) {
+      if (hedge(x, y)) continue;
+      const random = seeded(x, y);
+      if (MAZE[y][x] === "D") {
+        context.fillStyle = "#5b4128";
+        context.fillRect(x * s, y * s, s, s);
+        continue;
+      }
+      for (let i = 0; i < 3; i++) {
+        context.fillStyle = random() < 0.5 ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.06)";
+        context.beginPath();
+        context.ellipse(x * s + random() * s, y * s + random() * s, 4 + random() * 6, 3 + random() * 4, random() * Math.PI, 0, Math.PI * 2);
+        context.fill();
+      }
+      // A few blades of grass.
+      context.strokeStyle = "rgba(120,190,110,0.35)";
+      context.lineWidth = 1;
+      for (let i = 0; i < 2; i++) {
+        const bx = x * s + 3 + random() * (s - 6);
+        const by = y * s + 5 + random() * (s - 8);
+        context.beginPath();
+        context.moveTo(bx, by);
+        context.lineTo(bx - 1.5 + random() * 3, by - 3 - random() * 2);
+        context.stroke();
+      }
+    }
+  }
+
+  // The hedge's outline: a rounded block per cell, joined to each hedge neighbour. Inset from the
+  // paths, but flush with the edge of the garden.
+  const inset = 2.5;
+  const shape = new Path2D();
+  for (let y = 0; y < HEIGHT; y++) {
+    for (let x = 0; x < WIDTH; x++) {
+      if (!hedge(x, y)) continue;
+      const left = hedge(x - 1, y) ? 0 : inset;
+      const right = hedge(x + 1, y) ? 0 : inset;
+      const top = hedge(x, y - 1) ? 0 : inset;
+      const bottom = hedge(x, y + 1) ? 0 : inset;
+      shape.roundRect(x * s + left, y * s + top, s - left - right, s - top - bottom, 7);
+      // Square where it meets a neighbour, so the joins don't pinch.
+      if (!left) shape.rect(x * s, y * s + top, s / 2, s - top - bottom);
+      if (!right) shape.rect(x * s + s / 2, y * s + top, s / 2, s - top - bottom);
+      if (!top) shape.rect(x * s + left, y * s, s - left - right, s / 2);
+      if (!bottom) shape.rect(x * s + left, y * s + s / 2, s - left - right, s / 2);
+    }
+  }
+
+  // Its shadow on the grass, then the hedge itself.
+  context.save();
+  context.translate(1, 2.5);
+  context.fillStyle = "rgba(10,30,20,0.45)";
+  context.fill(shape);
+  context.restore();
+  // A dark rim along its edge, so the outline reads against the grass: stroked before the fill,
+  // which covers the inner half and every line where the cells join.
+  context.strokeStyle = "#173a26";
+  context.lineWidth = 2.4;
+  context.stroke(shape);
+  context.fillStyle = "#24583a";
+  context.fill(shape);
+
+  // Leaves: clusters in a few greens, overlapping from cell to cell, lighter towards the top.
+  context.save();
+  context.clip(shape);
+  const greens = ["#1f4d32", "#2a6340", "#33744a", "#3d8553", "#4a9660"];
+  for (let y = 0; y < HEIGHT; y++) {
+    for (let x = 0; x < WIDTH; x++) {
+      if (!hedge(x, y)) continue;
+      const random = seeded(x + 101, y + 57);
+      for (let i = 0; i < 14; i++) {
+        const lx = x * s - 3 + random() * (s + 6);
+        const ly = y * s - 3 + random() * (s + 6);
+        // Darker low, lighter high: as if lit from above.
+        const shade = Math.min(greens.length - 1, Math.max(0, Math.floor(random() * 3 + (1 - (ly - y * s) / s) * 2.2)));
+        context.fillStyle = greens[shade];
+        context.beginPath();
+        context.ellipse(lx, ly, 3 + random() * 3, 2.4 + random() * 2.4, random() * Math.PI, 0, Math.PI * 2);
+        context.fill();
+      }
+      // Specks of light on the leaves.
+      context.fillStyle = "rgba(170,225,150,0.5)";
+      for (let i = 0; i < 4; i++) {
+        context.beginPath();
+        context.arc(x * s + random() * s, y * s + random() * s * 0.7, 0.9 + random() * 0.7, 0, Math.PI * 2);
+        context.fill();
+      }
+      // Now and then a little flower.
+      if (random() < 0.14) {
+        const fx = x * s + 5 + random() * (s - 10);
+        const fy = y * s + 5 + random() * (s - 10);
+        context.fillStyle = random() < 0.5 ? "#fdf4ff" : "#f9a8d4";
+        for (let petal = 0; petal < 5; petal++) {
+          const angle = (petal / 5) * Math.PI * 2;
+          context.beginPath();
+          context.arc(fx + Math.cos(angle) * 1.8, fy + Math.sin(angle) * 1.8, 1.3, 0, Math.PI * 2);
+          context.fill();
+        }
+        context.fillStyle = "#facc15";
+        context.beginPath();
+        context.arc(fx, fy, 1, 0, Math.PI * 2);
+        context.fill();
+      }
+    }
+  }
+  context.restore();
+  return canvas;
 }
 
 /** Erik seen from above: a round face, hair in his own colour, eyes looking the way he goes. */
