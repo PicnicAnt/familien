@@ -15,7 +15,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     date: "2026-12-24",
     summary: "Vejrudsigt på Overblik",
     items: [
-      "Tryk på vejret på Overblik for at se vejrudsigten: resten af i dag time for time (stryg til siden for at se flere timer) og i morgen delt i morgen, eftermiddag og aften, med temperatur, nedbør og vind. Simuleringen af vejr og tid kan foldes ud nederst i vejrudsigten.",
+      "Tryk på vejret på Overblik for at se vejrudsigten: resten af i dag som en temperaturkurve, der skifter farve med vejret (gul er sol, grå er skyer, blå er regn, hvid er sne) – hold fingeren på den for at se en bestemt time – og i morgen delt i morgen, eftermiddag og aften, med temperatur, nedbør og vind. Simuleringen af vejr og tid kan foldes ud nederst i vejrudsigten.",
     ],
   },
   {

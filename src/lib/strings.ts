@@ -477,6 +477,8 @@ export const strings = {
     forecastFailed: "Vejrudsigten kunne ikke hentes lige nu.",
     restOfToday: "Resten af i dag",
     tomorrow: "I morgen",
+    now: "Nu",
+    hourWind: (speed: number) => `${speed} m/s`,
     /** The parts of tomorrow in the forecast. */
     forecastMorning: "Morgen",
     forecastAfternoon: "Eftermiddag",

@@ -9,6 +9,7 @@ export type ForecastHour = {
   /** Local time on the hour, "2026-12-24T09:00". */
   time: string;
   kind: WeatherKind;
+  /** With its decimal, so a curve of it is smooth; round it to show it. */
   temperature: number;
   /** Whether the sun is up. */
   light: boolean;
@@ -33,8 +34,8 @@ export function summarizeHours(hours: ForecastHour[]): ForecastPart | null {
   return {
     kind: wet >= WET_PART && hasWet ? mostly(["rain", "snow"]) : mostly(["cloudy", "clear", "rain", "snow"]),
     light: hours.filter((hour) => hour.light).length * 2 >= hours.length,
-    low: Math.min(...hours.map((hour) => hour.temperature)),
-    high: Math.max(...hours.map((hour) => hour.temperature)),
+    low: Math.round(Math.min(...hours.map((hour) => hour.temperature))),
+    high: Math.round(Math.max(...hours.map((hour) => hour.temperature))),
     wet,
     wind: Math.max(...hours.map((hour) => hour.wind)),
   };

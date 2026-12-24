@@ -129,8 +129,7 @@ function forecastHours(hourly: HourlyBody | undefined): ForecastHour[] {
     return {
       time,
       kind: weatherKind(code),
-      // "+ 0" turns -0 into 0.
-      temperature: Math.round(temperature) + 0,
+      temperature,
       light: hourly?.is_day?.[index] !== 0,
       // Open-Meteo gives the hour before each time; the forecast shows the hour from it.
       wet: hourly?.precipitation?.[index + 1] ?? 0,
