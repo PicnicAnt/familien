@@ -474,6 +474,7 @@ export const strings = {
     evening: "Aften",
     night: "Nat",
     forecast: "Vejrudsigt",
+    forecastFailed: "Vejrudsigten kunne ikke hentes lige nu.",
     restOfToday: "Resten af i dag",
     tomorrow: "I morgen",
     /** The parts of tomorrow in the forecast. */
@@ -483,7 +484,8 @@ export const strings = {
     degrees: (low: number, high: number) => (low === high ? `${low}°` : `${low}° til ${high}°`),
     wind: (speed: number) => `vind op til ${speed} m/s`,
     wet: (mm: string) => `${mm} mm`,
-    /** Simulating another time of day or weather (tap the weather pill). */
+    /** Simulating another time of day or weather (under the forecast). */
+    simulate: "Simulér vejr og tid",
     simulated: "Simuleret",
     simulateTime: "Tidspunkt",
     simulateDay: "Dag",

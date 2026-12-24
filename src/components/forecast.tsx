@@ -1,7 +1,8 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Card } from "@/components/card";
-import { WEATHER_TEXT, useSky } from "@/components/sky";
+import { WEATHER_TEXT, WeatherSimulation, useSky } from "@/components/sky";
 import { Bone } from "@/components/skeleton";
 import { addDaysIso, LOCALE } from "@/lib/dates";
 import { summarizeHours, type ForecastHour, type ForecastPart, type WeatherKind } from "@/lib/sky";
@@ -22,18 +23,18 @@ const hourOf = (hour: ForecastHour) => Number(hour.time.slice(11, 13));
 
 /**
  * The rest of today hour by hour, and tomorrow in three parts. The hours come with the weather
- * (SkyProvider), so they are the phone's own place, or Aabybro. Gone when they can't be fetched.
+ * (SkyProvider), so they are the phone's own place, or Aabybro.
  */
 export function Forecast() {
   const { forecast, hour } = useSky();
   if (forecast === null || hour === null) {
     return (
-      <Card title={strings.sky.forecast} icon="weather">
+      <ForecastCard>
         <div className="space-y-4" role="status" aria-label={strings.loading}>
           <Bone className="h-28 w-full" />
           <Bone className="h-32 w-full" />
         </div>
-      </Card>
+      </ForecastCard>
     );
   }
   const today = hour.slice(0, 10);
@@ -42,9 +43,15 @@ export function Forecast() {
   const rest = forecast.filter((item) => item.time > hour && item.time.startsWith(today));
   const next = forecast.filter((item) => item.time.startsWith(tomorrow));
   const awake = next.filter((item) => hourOf(item) >= PARTS[0][1]);
-  if (rest.length === 0 && awake.length === 0) return null;
+  if (rest.length === 0 && awake.length === 0) {
+    return (
+      <ForecastCard>
+        <p className="text-sm text-stone-500">{strings.sky.forecastFailed}</p>
+      </ForecastCard>
+    );
+  }
   return (
-    <Card title={strings.sky.forecast} icon="weather">
+    <ForecastCard>
       <div className="space-y-4">
         {rest.length > 0 && (
           <section>
@@ -86,6 +93,16 @@ export function Forecast() {
           </section>
         )}
       </div>
+    </ForecastCard>
+  );
+}
+
+/** The simulation is at the bottom, also while there is no forecast to show. */
+function ForecastCard({ children }: { children: ReactNode }) {
+  return (
+    <Card title={strings.sky.forecast} icon="weather">
+      {children}
+      <WeatherSimulation />
     </Card>
   );
 }

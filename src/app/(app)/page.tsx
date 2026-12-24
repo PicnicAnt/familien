@@ -48,10 +48,10 @@ async function OverviewContent() {
       <div className="pr-24">
         <p className="text-stone-800 first-letter:uppercase">{formatFullDate(new Date(now))}</p>
         <Greeting name={firstName} />
-        <WeatherPill />
+        <WeatherPill>
+          <Forecast />
+        </WeatherPill>
       </div>
-
-      <Forecast />
 
       <Card
         title={strings.overview.upcomingEvents}

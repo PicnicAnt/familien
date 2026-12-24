@@ -524,11 +524,10 @@ export const WEATHER_TEXT = {
 
 
 /**
- * "Regn, 6° · Aabybro". Hidden until the weather is known. A tap opens a panel that pretends
- * another time of day or weather, to see how the sky and the grass look then.
+ * "Regn, 6° · Aabybro". Hidden until the weather is known. A tap opens the forecast (`children`).
  */
-export function WeatherPill() {
-  const { weather, simulation, setSimulation } = useSky();
+export function WeatherPill({ children }: { children: ReactNode }) {
+  const { weather, simulation } = useSky();
   const [open, setOpen] = useState(false);
   if (!weather) return null;
   const simulated = isSimulated(simulation);
@@ -546,8 +545,37 @@ export function WeatherPill() {
           <span className="rounded-full bg-lilac px-2 text-xs font-semibold text-night">{strings.sky.simulated}</span>
         )}
       </button>
+      {/* The full width of the page: the header keeps room on the right (pr-24) for the sun. */}
+      <Fold open={open} className="mt-3 -mr-24">
+        {children}
+      </Fold>
+    </div>
+  );
+}
+
+/**
+ * A foldable part of the forecast that pretends another time of day or weather, to see how the
+ * sky and the grass look then.
+ */
+export function WeatherSimulation() {
+  const { weather, simulation, setSimulation } = useSky();
+  const [open, setOpen] = useState(false);
+  if (!weather) return null;
+  return (
+    <div className="mt-4 border-t border-[rgba(255,255,255,0.1)] pt-1">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-sm font-semibold text-stone-700"
+      >
+        {strings.sky.simulate}
+        <svg aria-hidden viewBox="0 0 20 20" className={`size-4 shrink-0 fill-none stroke-stone-500 stroke-2 transition ${open ? "rotate-180" : ""}`}>
+          <path d="m5 7.5 5 5 5-5" />
+        </svg>
+      </button>
       <Fold open={open}>
-        <div className="mt-2 max-w-sm space-y-3 rounded-2xl bg-night/70 p-3 ring-1 ring-[rgba(255,255,255,0.12)] backdrop-blur-md">
+        <div className="space-y-3 pt-1">
           <TimeRow value={simulation.minutes} onChange={(minutes) => setSimulation({ minutes })} />
           <SimulationRow
             label={strings.sky.simulateDay}
