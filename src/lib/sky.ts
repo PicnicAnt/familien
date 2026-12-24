@@ -4,6 +4,42 @@ export type SkyPhase = "morning" | "day" | "evening" | "night";
 export type WeatherKind = "clear" | "cloudy" | "rain" | "snow";
 export type Weather = { kind: WeatherKind; temperature: number; place: string | null };
 
+/** One hour of the forecast. */
+export type ForecastHour = {
+  /** Local time on the hour, "2026-12-24T09:00". */
+  time: string;
+  kind: WeatherKind;
+  temperature: number;
+  /** Whether the sun is up. */
+  light: boolean;
+  /** Rain or melted snow in the hour from `time`, in mm. */
+  wet: number;
+  /** m/s */
+  wind: number;
+};
+
+/** A part of a day in the forecast, summed up from its hours. */
+export type ForecastPart = { kind: WeatherKind; light: boolean; low: number; high: number; wet: number; wind: number };
+
+/** From this many mm in all, a part of the day counts as wet, however few its wet hours. */
+const WET_PART = 0.5;
+
+export function summarizeHours(hours: ForecastHour[]): ForecastPart | null {
+  if (hours.length === 0) return null;
+  const wet = hours.reduce((sum, hour) => sum + hour.wet, 0);
+  const count = (kind: WeatherKind) => hours.filter((hour) => hour.kind === kind).length;
+  const mostly = (kinds: WeatherKind[]) => kinds.reduce((best, kind) => (count(kind) > count(best) ? kind : best));
+  const hasWet = count("rain") + count("snow") > 0;
+  return {
+    kind: wet >= WET_PART && hasWet ? mostly(["rain", "snow"]) : mostly(["cloudy", "clear", "rain", "snow"]),
+    light: hours.filter((hour) => hour.light).length * 2 >= hours.length,
+    low: Math.min(...hours.map((hour) => hour.temperature)),
+    high: Math.max(...hours.map((hour) => hour.temperature)),
+    wet,
+    wind: Math.max(...hours.map((hour) => hour.wind)),
+  };
+}
+
 /** Aabybro: used for the weather when the phone doesn't share its location. */
 export const HOME = { latitude: 57.162, longitude: 9.731, name: "Aabybro" };
 

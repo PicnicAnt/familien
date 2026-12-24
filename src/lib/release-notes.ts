@@ -12,6 +12,13 @@ export type ReleaseNote = {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    date: "2026-12-24",
+    summary: "Vejrudsigt på Overblik",
+    items: [
+      "Overblik har fået en vejrudsigt: resten af i dag time for time (stryg til siden for at se flere timer) og i morgen delt i morgen, eftermiddag og aften, med temperatur, nedbør og vind.",
+    ],
+  },
+  {
     date: "2026-12-20",
     summary: "Hul i græsset til minispil, Birkas tegneprogram, Eriks labyrint, Tøm køleskabet på madplanen, skema for hvert medlem, opskrifter fra nettet og fra et link, sjov 404-side, sitemap og datamodel, opskriftskort med tegninger, enklere tilbudskort, Medlemmer, ikoner ved overskrifterne",
     items: [

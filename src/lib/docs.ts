@@ -293,9 +293,10 @@ export const OTHER_FLOWS: FlowDoc[] = [
     title: "Himmel og vejr",
     text: [
       "Himlen følger tiden på dagen og vejret i Aabybro fra Open-Meteo, med en svag farve efter temperaturen.",
+      "Vejrudsigten på Overblik viser resten af i dag time for time og i morgen delt i morgen, eftermiddag og aften, med temperatur, nedbør og vind. Den hentes sammen med vejret, højst hver halve time, og viser altid det rigtige vejr, også når noget andet simuleres.",
       "Tryk på vejret for at prøve et andet klokkeslæt og en anden ugedag, andet vejr og en anden temperatur. Klokkeslættet og dagen styrer også, hvad familien laver efter deres skema.",
     ],
-    code: "src/components/sky.tsx, src/lib/sky.ts",
+    code: "src/components/sky.tsx, src/components/forecast.tsx, src/lib/sky.ts",
   },
   {
     id: "forbrug",

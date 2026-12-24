@@ -6,12 +6,14 @@ import {
   SKIES,
   phaseForHour,
   weatherKind,
+  type ForecastHour,
   type SkyPhase,
   type Weather,
   type WeatherKind,
 } from "@/lib/sky";
 import { strings } from "@/lib/strings";
 import { Fold } from "@/components/fold";
+import { TIME_ZONE } from "@/lib/dates";
 import { WEEKDAYS } from "@/lib/schedule";
 
 const WEATHER_API = "https://api.open-meteo.com/v1/forecast";
@@ -43,6 +45,10 @@ const SIMULATION_KEY = "familien.skySimulation";
 type SkyState = {
   phase: SkyPhase;
   weather: Weather | null;
+  /** The real hours of today and tomorrow, never simulated. Null while loading, empty when it failed. */
+  forecast: ForecastHour[] | null;
+  /** The current hour in the family's time zone, "2026-12-24T09:00"; null before the browser has started. */
+  hour: string | null;
   simulation: SkySimulation;
   /** Changes part of the simulation; undefined in a part means the real one. */
   setSimulation: (change: SkySimulation) => void;
@@ -50,6 +56,8 @@ type SkyState = {
 const SkyContext = createContext<SkyState>({
   phase: "night",
   weather: null,
+  forecast: null,
+  hour: null,
   simulation: {},
   setSimulation: () => undefined,
 });
@@ -81,35 +89,86 @@ function currentPosition(): Promise<GeolocationCoordinates | null> {
   );
 }
 
-function cachedWeather(): { at: number; weather: Weather } | null {
+/** `hours` is missing in entries from before the forecast. */
+type CachedWeather = { at: number; weather: Weather; hours?: ForecastHour[] };
+
+const hourFormat = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+});
+
+/** The hour it is, as the forecast writes it: "2026-12-24T09:00". */
+const currentHour = () => `${hourFormat.format(new Date()).replace(" ", "T")}:00`;
+
+function cachedWeather(): CachedWeather | null {
   try {
-    return JSON.parse(localStorage.getItem(CACHE_KEY) ?? "null") as { at: number; weather: Weather } | null;
+    return JSON.parse(localStorage.getItem(CACHE_KEY) ?? "null") as CachedWeather | null;
   } catch {
     // A broken cache entry: fetch again.
     return null;
   }
 }
 
-async function loadWeather(): Promise<Weather | null> {
+type HourlyBody = {
+  time?: string[];
+  temperature_2m?: (number | null)[];
+  weather_code?: (number | null)[];
+  is_day?: (number | null)[];
+  precipitation?: (number | null)[];
+  wind_speed_10m?: (number | null)[];
+};
+
+function forecastHours(hourly: HourlyBody | undefined): ForecastHour[] {
+  return (hourly?.time ?? []).flatMap((time, index) => {
+    const temperature = hourly?.temperature_2m?.[index];
+    const code = hourly?.weather_code?.[index];
+    if (typeof temperature !== "number" || typeof code !== "number") return [];
+    return {
+      time,
+      kind: weatherKind(code),
+      // "+ 0" turns -0 into 0.
+      temperature: Math.round(temperature) + 0,
+      light: hourly?.is_day?.[index] !== 0,
+      // Open-Meteo gives the hour before each time; the forecast shows the hour from it.
+      wet: hourly?.precipitation?.[index + 1] ?? 0,
+      wind: Math.round(hourly?.wind_speed_10m?.[index] ?? 0),
+    };
+  });
+}
+
+async function loadWeather(): Promise<CachedWeather | null> {
   const cached = cachedWeather();
-  if (cached && Date.now() - cached.at < CACHE_MS) return cached.weather;
+  if (cached?.hours && Date.now() - cached.at < CACHE_MS) return cached;
   const coords = await currentPosition();
   // Two decimals (about 1 km) is plenty for the weather.
   const latitude = (coords?.latitude ?? HOME.latitude).toFixed(2);
   const longitude = (coords?.longitude ?? HOME.longitude).toFixed(2);
   const response = await fetch(
-    `${WEATHER_API}?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,weather_code`,
+    `${WEATHER_API}?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,weather_code` +
+      `&hourly=temperature_2m,weather_code,is_day,precipitation,wind_speed_10m&wind_speed_unit=ms` +
+      `&timezone=${encodeURIComponent(TIME_ZONE)}&forecast_days=3`,
   );
   if (!response.ok) return null;
-  const body = (await response.json()) as { current?: { temperature_2m?: number; weather_code?: number } };
+  const body = (await response.json()) as {
+    current?: { temperature_2m?: number; weather_code?: number };
+    hourly?: HourlyBody;
+  };
   if (typeof body.current?.temperature_2m !== "number" || typeof body.current.weather_code !== "number") return null;
   const weather: Weather = {
     kind: weatherKind(body.current.weather_code),
     temperature: Math.round(body.current.temperature_2m),
     place: coords ? null : HOME.name,
   };
-  localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), weather }));
-  return weather;
+  const loaded: CachedWeather = { at: Date.now(), weather, hours: forecastHours(body.hourly) };
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify(loaded));
+  } catch {
+    // Private mode: fetched again next time.
+  }
+  return loaded;
 }
 
 /**
@@ -119,6 +178,8 @@ async function loadWeather(): Promise<Weather | null> {
 export function SkyProvider({ initialPhase, children }: { initialPhase: SkyPhase; children: ReactNode }) {
   const [phase, setPhase] = useState(initialPhase);
   const [weather, setWeather] = useState<Weather | null>(null);
+  const [forecast, setForecast] = useState<ForecastHour[] | null>(null);
+  const [hour, setHour] = useState<string | null>(null);
   const [simulation, setSimulationState] = useState<SkySimulation>({});
 
   function setSimulation(change: SkySimulation) {
@@ -140,19 +201,30 @@ export function SkyProvider({ initialPhase, children }: { initialPhase: SkyPhase
   }, []);
 
   useEffect(() => {
-    const update = () => setPhase(phaseForHour(new Date().getHours()));
+    const update = () => {
+      setPhase(phaseForHour(new Date().getHours()));
+      setHour(currentHour());
+    };
     update();
     const timer = setInterval(update, 5 * 60 * 1000);
     let active = true;
+    const show = (value: CachedWeather) => {
+      setWeather(value.weather);
+      if (value.hours) setForecast(value.hours);
+    };
     // The last known weather straight away (before any network), even if old.
     void Promise.resolve().then(() => {
       const cached = cachedWeather();
-      if (active && cached) setWeather(cached.weather);
+      if (active && cached) show(cached);
     });
     const refresh = () =>
       loadWeather()
-        .then((value) => active && value && setWeather(value))
-        .catch(() => undefined);
+        .catch(() => null)
+        .then((value) => {
+          if (!active) return;
+          if (value) show(value);
+          else setForecast((current) => current ?? []);
+        });
     void refresh();
     const weatherTimer = setInterval(refresh, CACHE_MS);
     return () => {
@@ -182,6 +254,8 @@ export function SkyProvider({ initialPhase, children }: { initialPhase: SkyPhase
       value={{
         phase: simulation.minutes !== undefined ? phaseForHour(Math.floor(simulation.minutes / 60)) : phase,
         weather: shownWeather,
+        forecast,
+        hour,
         simulation,
         setSimulation,
       }}
@@ -441,7 +515,7 @@ export function SkyBackground() {
   );
 }
 
-const WEATHER_TEXT = {
+export const WEATHER_TEXT = {
   clear: strings.sky.clear,
   cloudy: strings.sky.cloudy,
   rain: strings.sky.rain,

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Avatar } from "@/components/avatar";
 import { Card } from "@/components/card";
+import { Forecast } from "@/components/forecast";
 import { Fresh } from "@/components/fresh";
 import { Bone } from "@/components/skeleton";
 import { CalendarProblem, EventDays } from "@/components/event-days";
@@ -49,6 +50,8 @@ async function OverviewContent() {
         <Greeting name={firstName} />
         <WeatherPill />
       </div>
+
+      <Forecast />
 
       <Card
         title={strings.overview.upcomingEvents}
