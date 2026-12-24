@@ -15,7 +15,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     date: "2026-12-24",
     summary: "Vejrudsigt på Overblik, gennemsigtig baggrund i Birkas tegneprogram",
     items: [
-      "Birkas tegneprogram har ikke længere en mørk baggrund: himlen og græsset ses rundt om papiret, mens hun tegner.",
+      "Birkas tegneprogram har fået gennemsigtigt papir: hun tegner direkte på himlen, og viskelæderet gør felterne gennemsigtige igen.",
       "Tryk på vejret på Overblik for at se vejrudsigten: resten af i dag som en temperaturkurve, der skifter farve med vejret (gul er sol, grå er skyer, blå er regn, hvid er sne) – hold fingeren på den for at se en bestemt time – og i morgen delt i morgen, eftermiddag og aften, med temperatur, nedbør og vind. Simuleringen af vejr og tid kan foldes ud nederst i vejrudsigten.",
     ],
   },

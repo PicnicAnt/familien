@@ -51,8 +51,8 @@ export function DrawingGame({ member, onExit }: MinigameProps) {
   const t = strings.minigame.drawing;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const cellsRef = useRef<Cells>(new Uint8Array(COLUMNS * ROWS));
-  /** The colour painted: its place in COLORS plus one, or 0 for the eraser. */
-  const [paint, setPaint] = useState(1);
+  /** The colour painted: its place in COLORS plus one, or 0 for the eraser. Starts on red, which shows on any sky. */
+  const [paint, setPaint] = useState(5);
   const [brush, setBrush] = useState<(typeof BRUSHES)[number]>(1);
   const paintRef = useRef(paint);
   const brushRef = useRef(brush);
@@ -65,26 +65,29 @@ export function DrawingGame({ member, onExit }: MinigameProps) {
     const context = canvasRef.current?.getContext("2d");
     if (!context) return;
     const cells = cellsRef.current;
-    context.fillStyle = "#ffffff";
-    context.fillRect(0, 0, COLUMNS * CELL, ROWS * CELL);
+    // Empty cells stay see-through: the sky and the grass are the paper.
+    context.clearRect(0, 0, COLUMNS * CELL, ROWS * CELL);
     for (let i = 0; i < cells.length; i++) {
       if (!cells[i]) continue;
       context.fillStyle = COLORS[cells[i] - 1];
       context.fillRect((i % COLUMNS) * CELL, Math.floor(i / COLUMNS) * CELL, CELL, CELL);
     }
-    // Faint lines between the cells, so the pixels are easy to aim at.
-    context.strokeStyle = "rgba(0,0,0,0.08)";
+    // Faint lines between the cells, so the pixels are easy to aim at: a light and a dark one
+    // side by side, to show on a night sky as well as on a bright one.
     context.lineWidth = 1;
-    context.beginPath();
-    for (let x = 1; x < COLUMNS; x++) {
-      context.moveTo(x * CELL + 0.5, 0);
-      context.lineTo(x * CELL + 0.5, ROWS * CELL);
+    for (const [color, offset] of [["rgba(255,255,255,0.28)", 0.5], ["rgba(0,0,0,0.14)", 1.5]] as const) {
+      context.strokeStyle = color;
+      context.beginPath();
+      for (let x = 1; x < COLUMNS; x++) {
+        context.moveTo(x * CELL + offset, 0);
+        context.lineTo(x * CELL + offset, ROWS * CELL);
+      }
+      for (let y = 1; y < ROWS; y++) {
+        context.moveTo(0, y * CELL + offset);
+        context.lineTo(COLUMNS * CELL, y * CELL + offset);
+      }
+      context.stroke();
     }
-    for (let y = 1; y < ROWS; y++) {
-      context.moveTo(0, y * CELL + 0.5);
-      context.lineTo(COLUMNS * CELL, y * CELL + 0.5);
-    }
-    context.stroke();
   };
 
   useEffect(() => {
@@ -186,7 +189,7 @@ export function DrawingGame({ member, onExit }: MinigameProps) {
           width={COLUMNS * CELL}
           height={ROWS * CELL}
           aria-label={t.paper}
-          className="max-h-full max-w-full touch-none rounded-lg shadow-lg"
+          className="max-h-full max-w-full touch-none rounded-lg ring-2 ring-[#ffffff80]"
           style={{ aspectRatio: `${COLUMNS} / ${ROWS}` }}
         />
       </div>
