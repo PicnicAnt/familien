@@ -48,7 +48,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       </Suspense>
       {/* Above the family (so the page covers them), but only the page's own parts take taps:
           where there is nothing, a tap reaches the family, who can be picked up and thrown. */}
-      <div className="pointer-events-none relative z-[1] flex min-h-screen flex-col [&>*]:pointer-events-auto">
+      <div data-page className="pointer-events-none relative z-[1] flex min-h-screen flex-col [&>*]:pointer-events-auto">
         {/* Transparent over the sky; on iPhone it also clears the status bar. */}
         <header className="pt-[env(safe-area-inset-top)]">
           <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-3">

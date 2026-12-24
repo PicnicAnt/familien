@@ -34,6 +34,9 @@ const GAMES: Record<string, ComponentType<MinigameProps>> = {
   Erik: MazeGame,
 };
 
+/** Games without a background of their own: they are played on the sky and the grass. */
+const SEE_THROUGH = new Set<ComponentType<MinigameProps>>([DrawingGame]);
+
 export function gameFor(member: MinigameMember): ComponentType<MinigameProps> {
   return GAMES[member.id] ?? GAMES[member.name] ?? PlaceholderGame;
 }
@@ -67,9 +70,15 @@ export function Minigame({ member, family, onExit }: MinigameProps) {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [onExit]);
+  const game = gameFor(member);
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={strings.minigame.fell(member.name)} className="minigame fixed inset-0 z-[100] overflow-y-auto overscroll-contain bg-night text-stone-900">
-      {createElement(gameFor(member), { member, family, onExit })}
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={strings.minigame.fell(member.name)}
+      className={`minigame fixed inset-0 z-[100] overflow-y-auto overscroll-contain text-stone-900 ${SEE_THROUGH.has(game) ? "minigame-see-through" : "bg-night"}`}
+    >
+      {createElement(game, { member, family, onExit })}
     </div>,
     document.body,
   );

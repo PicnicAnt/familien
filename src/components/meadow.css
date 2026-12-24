@@ -348,6 +348,14 @@
   from { clip-path: circle(0% at 50% calc(100% - 110px)); }
   to { clip-path: circle(150% at 50% calc(100% - 110px)); }
 }
+/* A game without a background: the page fades away behind it, so only the sky and the grass show. */
+[data-page] {
+  transition: opacity 400ms ease, visibility 400ms;
+}
+body:has(.minigame-see-through) [data-page] {
+  opacity: 0;
+  visibility: hidden;
+}
 /* And they land in it: down from above, tumbling, with a little bounce. */
 .minigame-landing > svg {
   animation: minigame-land 1.2s cubic-bezier(0.4, 0, 0.6, 1) 0.4s both;
