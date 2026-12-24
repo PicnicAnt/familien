@@ -265,6 +265,7 @@ export const strings = {
       openFor: (dish: string) => `Lav mad: ${dish}`,
       exit: "Afslut",
       restart: "Start forfra",
+      zoom: "Zoom (stor skrift)",
       confirmRestart: "Fjern alle flueben og start forfra?",
       ingredients: "Ingredienser",
       steps: "Sådan gør du",

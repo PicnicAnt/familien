@@ -334,7 +334,7 @@ export const SITEMAP: SitemapPage[] = [
         title: "Madplan",
         text: "Ugens aftensmad: forslag, ingredienser, hvem der er hjemme, og tilbud.",
         children: [
-          { path: "/meals/[dato]/cook", title: "Lav mad", text: "Dagens ret trin for trin, med timere og antal personer." },
+          { path: "/meals/[dato]/cook", title: "Lav mad", text: "Dagens ret trin for trin, med timere, antal personer og zoom (stor skrift) til og fra." },
           {
             path: "/recipes",
             title: "Opskrifter",

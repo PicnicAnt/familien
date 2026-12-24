@@ -68,6 +68,26 @@ function writeTicks(key: string, ticks: Ticks | null) {
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
+/** Zoom (the extra large text) is one choice for all dishes, kept on this device. On until turned off. */
+const ZOOM_KEY = "familien:cook-zoom";
+
+function useZoom(): [boolean, () => void] {
+  const zoom = useSyncExternalStore(
+    subscribe,
+    () => readRaw(ZOOM_KEY) !== "off",
+    () => true,
+  );
+  function toggle() {
+    try {
+      window.localStorage.setItem(ZOOM_KEY, zoom ? "off" : "on");
+    } catch {
+      // Private mode or full storage: the choice can't be kept.
+    }
+    window.dispatchEvent(new Event(CHANGE_EVENT));
+  }
+  return [zoom, toggle];
+}
+
 /** Keeps the screen on while mounted, where the browser allows it; quiet where it doesn't. */
 function useWakeLock() {
   useEffect(() => {
@@ -122,6 +142,7 @@ export function CookingMode({
   recipe: MealRecipe | null;
 }) {
   useWakeLock();
+  const [zoom, toggleZoom] = useZoom();
 
   // A change by voice shows at once; it goes back if saving it fails, and new data from the
   // server (after saving) replaces it.
@@ -230,7 +251,7 @@ export function CookingMode({
     // Over everything, menus included: only the cooking is on screen.
     <div className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-night text-stone-900">
       <header className="sticky top-0 z-10 border-b border-stone-200 bg-night/95 pt-[env(safe-area-inset-top)] backdrop-blur-md">
-        {/* Afslut and Start forfra on the left, the microphone (change the recipe by voice while cooking) on the right. */}
+        {/* Afslut and Start forfra on the left, zoom and the microphone (change the recipe by voice while cooking) on the right. */}
         <div className="mx-auto flex max-w-2xl flex-wrap items-center gap-3 px-4 py-3">
           <Link
             href={backHref}
@@ -251,6 +272,20 @@ export function CookingMode({
             </button>
           )}
           <span className="flex-1" />
+          {hasContent && (
+            <button
+              type="button"
+              onClick={toggleZoom}
+              aria-pressed={zoom}
+              aria-label={t.zoom}
+              title={t.zoom}
+              className={`flex size-12 shrink-0 items-center justify-center rounded-full ring-1 ${
+                zoom ? "bg-lilac text-night ring-lilac" : "text-stone-700 ring-stone-300 hover:bg-stone-100"
+              }`}
+            >
+              <ZoomIcon on={zoom} />
+            </button>
+          )}
           {hasContent && (
             <RecipeVoice
               large
@@ -275,18 +310,18 @@ export function CookingMode({
         ) : (
           <>
             {weekday && <p className="mb-1 text-sm text-stone-500 first-letter:uppercase">{weekday}</p>}
-            <h1 className="font-display text-4xl leading-tight font-bold tracking-tight text-balance">{dish}</h1>
+            <h1 className={`font-display leading-tight font-bold tracking-tight text-balance ${zoom ? "text-4xl" : "text-2xl"}`}>{dish}</h1>
             {baseServings && servings ? (
               <div className="mt-4">
-                <ServingsStepper count={servings} base={baseServings} onChange={setServings} large />
+                <ServingsStepper count={servings} base={baseServings} onChange={setServings} large={zoom} />
               </div>
             ) : (
-              recipe?.servings && <p className="mt-2 text-lg text-stone-500">{recipe.servings}</p>
+              recipe?.servings && <p className={`mt-2 text-stone-500 ${zoom ? "text-lg" : "text-base"}`}>{recipe.servings}</p>
             )}
 
             {ingredients.length > 0 && (
               <section aria-labelledby="cook-ingredients" className="mt-8">
-                <h2 id="cook-ingredients" className="mb-3 text-2xl font-semibold">
+                <h2 id="cook-ingredients" className={`mb-3 font-semibold ${zoom ? "text-2xl" : "text-lg"}`}>
                   {t.ingredients}
                 </h2>
                 <ul className="divide-y divide-stone-200">
@@ -304,19 +339,21 @@ export function CookingMode({
                           aria-checked={done}
                           aria-current={current ? "step" : undefined}
                           onClick={() => toggleIngredient(item.name)}
-                          className={`flex min-h-16 w-full items-center gap-4 rounded-2xl py-3 text-left text-2xl leading-snug transition ${
+                          className={`flex w-full items-center rounded-2xl text-left leading-snug transition ${
+                            zoom ? "min-h-16 gap-4 py-3 text-2xl" : "min-h-12 gap-3 py-2 text-base"
+                          } ${
                             done ? "opacity-45" : current ? "-mx-3 w-[calc(100%+1.5rem)] bg-white px-3 ring-2 ring-lilac" : ""
                           }`}
                         >
-                          <Tick done={done} />
-                          <span aria-hidden className="w-8 shrink-0 text-center text-2xl leading-none">
+                          <Tick done={done} large={zoom} />
+                          <span aria-hidden className={`shrink-0 text-center leading-none ${zoom ? "w-8 text-2xl" : "w-6 text-lg"}`}>
                             {item.emoji}
                           </span>
                           <span className="min-w-0 flex-1">
                             {name}
                           </span>
                           {item.amount && (
-                            <span className="shrink-0 text-xl font-medium text-stone-600 tabular-nums">
+                            <span className={`shrink-0 font-medium text-stone-600 tabular-nums ${zoom ? "text-xl" : "text-base"}`}>
                               {scaleAmount(item.amount, factor)}
                             </span>
                           )}
@@ -330,11 +367,11 @@ export function CookingMode({
 
             {recipe && (
               <section aria-labelledby="cook-steps" className="mt-10">
-                <h2 id="cook-steps" className="mb-4 text-2xl font-semibold">
+                <h2 id="cook-steps" className={`mb-4 font-semibold ${zoom ? "text-2xl" : "text-lg"}`}>
                   {t.steps}
                 </h2>
                 {steps.length > 0 ? (
-                  <ol className="space-y-5">
+                  <ol className={zoom ? "space-y-5" : "space-y-3"}>
                     {steps.map((step, index) => {
                       const done = doneSteps.has(index);
                       const current = index === nextStep;
@@ -352,11 +389,11 @@ export function CookingMode({
                             aria-checked={done}
                             aria-current={current ? "step" : undefined}
                             onClick={() => toggleStep(index)}
-                            className={`flex min-w-0 gap-4 rounded-2xl p-4 text-left transition ${done ? "opacity-40" : ""}`}
+                            className={`flex min-w-0 rounded-2xl text-left transition ${zoom ? "gap-4 p-4" : "gap-3 p-3"} ${done ? "opacity-40" : ""}`}
                           >
                             <span
                               aria-hidden
-                              className={`flex size-11 shrink-0 items-center justify-center rounded-full text-xl font-bold ${
+                              className={`flex shrink-0 items-center justify-center rounded-full font-bold ${zoom ? "size-11 text-xl" : "size-8 text-base"} ${
                                 done
                                   ? "bg-mint text-night"
                                   : current
@@ -368,14 +405,14 @@ export function CookingMode({
                             </span>
                             <span className="sr-only">{t.stepLabel(index + 1)}: </span>
                             <span
-                              className="min-w-0 flex-1 pt-1 text-[1.6rem] leading-[1.55]"
+                              className={`min-w-0 flex-1 pt-1 ${zoom ? "text-[1.6rem] leading-[1.55]" : "text-base leading-normal"}`}
                             >
                               <StepText step={step} />
                             </span>
                           </button>
                           {/* Outside the step's button, below it: a timer for each time the step names. It
                               stays when the step is ticked off, so a running timer goes on. */}
-                          <StepTimers step={step} index={index} dish={dish} />
+                          <StepTimers step={step} index={index} dish={dish} zoom={zoom} />
                         </li>
                       );
                     })}
@@ -384,7 +421,7 @@ export function CookingMode({
                   <p className="text-xl leading-relaxed text-stone-600">{t.noSteps}</p>
                 )}
                 {steps.length > 0 && nextStep === -1 && (
-                  <p role="status" className="mt-6 text-2xl font-semibold text-mint">
+                  <p role="status" className={`mt-6 font-semibold text-mint ${zoom ? "text-2xl" : "text-lg"}`}>
                     {t.done}
                   </p>
                 )}
@@ -434,12 +471,22 @@ function goToHashStep(): boolean {
   return true;
 }
 
-function StepTimers({ step, index: stepIndex, dish }: { step: string; index: number; dish: string }) {
+function StepTimers({
+  step,
+  index: stepIndex,
+  dish,
+  zoom,
+}: {
+  step: string;
+  index: number;
+  dish: string;
+  zoom: boolean;
+}) {
   const times = stepParts(step).filter((part) => part.kind === "time");
   if (times.length === 0) return null;
   return (
     // In the step's card, under its text (in line with it).
-    <div className="-mt-1 flex flex-wrap gap-3 pr-4 pb-4 pl-[4.75rem]">
+    <div className={`-mt-1 flex flex-wrap gap-3 pr-4 pb-4 ${zoom ? "pl-[4.75rem]" : "pl-14"}`}>
       {times.map((part, index) => (
         <StepTimer key={index} seconds={part.seconds} label={part.text} dish={dish} step={stepIndex} />
       ))}
@@ -455,11 +502,21 @@ function ThermometerIcon() {
   );
 }
 
-function Tick({ done }: { done: boolean }) {
+/** A magnifying glass: with a minus while zoom is on (a tap makes it smaller), a plus while it is off. */
+function ZoomIcon({ on }: { on: boolean }) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className="size-6 fill-none stroke-current stroke-2 [stroke-linecap:round]">
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d={`M15.5 15.5L20.5 20.5M7.5 10.5h6${on ? "" : "M10.5 7.5v6"}`} />
+    </svg>
+  );
+}
+
+function Tick({ done, large }: { done: boolean; large: boolean }) {
   return (
     <span
       aria-hidden
-      className={`flex size-9 shrink-0 items-center justify-center rounded-full ring-2 ${
+      className={`flex shrink-0 items-center justify-center rounded-full ring-2 ${large ? "size-9" : "size-7"} ${
         done ? "bg-mint text-night ring-mint" : "ring-stone-300"
       }`}
     >
