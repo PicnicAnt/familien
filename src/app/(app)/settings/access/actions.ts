@@ -28,23 +28,27 @@ const newAccess = z.object({
   isAdmin: z.boolean(),
 });
 
-export type AccessResult = { ok: true; entries: AccessEntry[] } | { ok: false };
+export type AccessResult = { ok: true; entries: AccessEntry[] } | { ok: false; reason?: "exists" };
 
 /**
  * Lets a Google account log in. One that had access before (and was removed) gets it back,
- * with the new name.
+ * with the new name. Someone who has access already is left as they are (their name and role are
+ * changed in the list), so nobody loses the admin role this way, not even you.
  */
 export async function addAccess(name: string, email: string, isAdmin = false): Promise<AccessResult> {
   await requireAdmin();
   const parsed = newAccess.safeParse({ name, email, isAdmin });
   if (!parsed.success) return { ok: false };
-  await db
+  const added = await db
     .insert(allowedUsers)
     .values({ displayName: parsed.data.name, email: parsed.data.email, isAdmin: parsed.data.isAdmin })
     .onConflictDoUpdate({
       target: allowedUsers.email,
       set: { displayName: parsed.data.name, isActive: true, isAdmin: parsed.data.isAdmin },
-    });
+      setWhere: eq(allowedUsers.isActive, false),
+    })
+    .returning({ id: allowedUsers.id });
+  if (added.length === 0) return { ok: false, reason: "exists" };
   revalidatePath("/settings/access");
   return { ok: true, entries: await listAccess() };
 }

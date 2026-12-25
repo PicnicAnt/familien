@@ -79,12 +79,15 @@ function structuredPrice(html: string): number | null {
   return toOre(html.match(/itemprop=["']price["'][^>]*content=["']([^"']+)/i)?.[1]);
 }
 
-/** "1.299,95", "1299.95" or 1299.95 as øre; null if it isn't a sensible price. */
+/** "1.299,95", "1.299", "1299.95" or 1299.95 as øre; null if it isn't a sensible price. */
 function toOre(value: unknown): number | null {
   if (typeof value === "number") return value > 0 && value < 1_000_000 ? Math.round(value * 100) : null;
   if (typeof value !== "string") return null;
-  let clean = value.replace(/[^\d.,]/g, "");
+  // Without the dot of "kr." or the comma of "499,-" at the end.
+  let clean = value.replace(/[^\d.,]/g, "").replace(/[.,]+$/, "");
   if (/,\d{1,2}$/.test(clean)) clean = clean.replace(/\./g, "").replace(",", ".");
+  // The Danish thousands dot. "499.000" is read as 499 with three decimals: few wishes cost half a million.
+  else if (/^\d{1,2}\.\d{3}$/.test(clean)) clean = clean.replace(".", "");
   else clean = clean.replace(/,/g, "");
   const number = Number(clean);
   return Number.isFinite(number) && number > 0 && number < 1_000_000 ? Math.round(number * 100) : null;

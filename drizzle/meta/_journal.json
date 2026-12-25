@@ -253,6 +253,13 @@
       "when": 1798217140489,
       "tag": "0035_shop_rating_none",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798222856076,
+      "tag": "0036_recipe_replaceable",
+      "breakpoints": true
     }
   ]
 }

@@ -32,6 +32,7 @@ const SearchSchema = z.object({
 const RecipeSchema = z.object({
   title: z.string(),
   description: z.string(),
+  about: z.string(),
   ingredients: z.array(z.object({ name: z.string(), amount: z.string().nullable(), offerIndex: z.number().int().nullable() })),
   steps: z.array(z.string()),
   servings: z.string().nullable(),
@@ -48,6 +49,7 @@ export const ADAPT_PROMPT = `Du får en opskrift og skriver den til en dansk fam
 Svar:
 - title: opskriftens titel, kort.
 - description: én-to sætninger til madplanen om retten: hvad det er, og gerne hvilke ingredienser der er på tilbud. Følger familien en variation, så nævn den.
+- about: én sætning om selve retten til familiens gemte opskrifter: hvad det er, og hvad den smager af eller serveres med. Den læses også om et år, så nævn ikke tilbud, priser, butikker, ugen eller hvem i familien der kan lide den.
 - ingredients: opskriftens ingredienser, som de skal købes:
   name: skrevet som på en indkøbsliste, uden mængde (fx "hakket oksekød", "hakkede tomater", "spaghetti").
   amount: mængden fra opskriften (fx "500 g", "2 dåser", "1 stk."), eller null.
@@ -63,6 +65,8 @@ export type RecipeResult = {
   ingredients: MealIngredient[] | null;
   /** A short description of the dish for the meal plan, written from the recipe. */
   description: string;
+  /** The dish itself in a sentence, for Opskrifter: nothing about this week's offers. */
+  about: string;
 };
 
 /** A recipe as read from a page or a saved recipe, before it is written for the family. */
@@ -114,7 +118,7 @@ export async function findRecipe(
   if (candidates.length === 0) return null;
   // No page had a readable recipe: link the best one, without ingredients or steps.
   console.warn("Recipe search: no structured recipe on", candidates);
-  return { recipe: { url: candidates[0], title: day.dish, steps: [], servings: null }, ingredients: null, description: "" };
+  return { recipe: { url: candidates[0], title: day.dish, steps: [], servings: null }, ingredients: null, description: "", about: "" };
 }
 
 /** A web recipe to choose from: read from its page, not yet written for the family. */
@@ -390,6 +394,7 @@ async function adapt(
       : null,
     ingredients: ingredients.length > 0 ? ingredients : null,
     description: written.description.trim().slice(0, 600),
+    about: written.about.trim().slice(0, 600),
   };
 }
 

@@ -1,7 +1,8 @@
 import { AuthError } from "next-auth";
+import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { auth, isDevLoginEnabled, signIn } from "@/auth";
+import { auth, findAllowedUser, isDevLoginEnabled, signIn } from "@/auth";
 import { strings } from "@/lib/strings";
 
 async function signInWithGoogle() {
@@ -73,13 +74,18 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
   );
 }
 
-/** Sends someone already logged in on to the app, and shows a login error from the address. */
+/**
+ * Sends someone already logged in on to the app, and shows a login error from the address.
+ * Someone whose access was taken away still has the login cookie: they stay here and are told,
+ * since the app would only send them back.
+ */
 async function LoginState({ searchParams }: Pick<PageProps<"/login">, "searchParams">) {
-  if ((await auth())?.user) {
-    redirect("/");
-  }
   const { error } = await searchParams;
-  const errorCode = typeof error === "string" ? error : undefined;
+  // The login is read at request time, never prerendered.
+  await io();
+  const email = (await auth())?.user?.email;
+  if (await findAllowedUser(email)) redirect("/");
+  const errorCode = typeof error === "string" ? error : email ? "AccessDenied" : undefined;
   if (!errorCode) return null;
   return (
     <p role="alert" className="mt-6 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">

@@ -50,7 +50,7 @@ export function RecipeVoice({
     setBusy(true);
     setFailed("");
     // A second message builds on the first, still unsaved, change.
-    const revised = await reviseRecipeByVoice(result?.draft ?? draft, text);
+    const revised = await reviseRecipeByVoice(result?.draft ?? draft, text).catch(() => ({ error: true }) as const);
     setBusy(false);
     if ("error" in revised) {
       setFailed(t.voiceFailed);

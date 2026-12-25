@@ -41,7 +41,10 @@ export type SuggestionDto = {
 export const MAX_ITEM_LENGTH = 200;
 export const MAX_LIST_NAME_LENGTH = 60;
 export const MAX_RESERVER_NAME_LENGTH = 40;
-export const MAX_LINK_LENGTH = 500;
+/** Shops' links with tracking codes can be long. */
+export const MAX_LINK_LENGTH = 2000;
+/** What the field for a new wish takes: its text and a link. */
+export const MAX_WISH_LENGTH = MAX_ITEM_LENGTH + 1 + MAX_LINK_LENGTH;
 /**
  * "Tag billede": the photo is scaled down in the browser to a JPEG of at most this many
  * base64 characters (about 650 kB), under the 1 MB limit for a server action's request.
@@ -82,9 +85,9 @@ export function linkDomain(link: string): string {
 export function splitLink(raw: string): { text: string; link: string | null } {
   const match = /https?:\/\/\S+/i.exec(raw);
   const link = match ? parseLink(match[0]) : null;
-  if (!match || !link) return { text: raw, link: null };
+  if (!match || !link) return { text: raw.slice(0, MAX_ITEM_LENGTH), link: null };
   const text = (raw.slice(0, match.index) + raw.slice(match.index + match[0].length)).replace(/\s+/g, " ").trim();
-  return { text: text || linkDomain(link), link };
+  return { text: (text || linkDomain(link)).slice(0, MAX_ITEM_LENGTH), link };
 }
 
 /**
@@ -99,13 +102,13 @@ export function newId(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-/** Splits pasted text into one item per non-empty line. */
-export function splitItemText(raw: string): string[] {
+/** Splits pasted text into one item per non-empty line, each of at most `max` characters. */
+export function splitItemText(raw: string, max = MAX_ITEM_LENGTH): string[] {
   return raw
     .split(/\r?\n/)
     .map((line) => line.replace(/^\s*[-*•]\s*/, "").trim())
     .filter(Boolean)
-    .map((line) => line.slice(0, MAX_ITEM_LENGTH));
+    .map((line) => line.slice(0, max));
 }
 
 /** How many items each shopping list shows on the overview. */

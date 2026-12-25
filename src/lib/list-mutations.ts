@@ -36,7 +36,7 @@ export async function isGroceryList(listId: string): Promise<boolean> {
 /** Emojis already known for these texts (from earlier auto-sorts). Never calls Claude. */
 export async function knownEmojis(listId: string, texts: string[]): Promise<Map<string, string>> {
   const emojis = new Map<string, string>();
-  if (!(await isShoppingList(listId))) return emojis;
+  if (!(await isGroceryList(listId))) return emojis;
   for (const [key, info] of await getCachedInfo(texts)) {
     if (info.emoji) emojis.set(key, info.emoji);
   }

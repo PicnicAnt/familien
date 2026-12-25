@@ -15,7 +15,7 @@ import { findRecipeOptions, readWebRecipe, type WebRecipeOption } from "@/lib/re
 import { webRecipeUrl } from "@/lib/web-recipe-url";
 import { drawMissingRecipes } from "@/lib/recipe-drawing";
 
-const { recipes } = schema;
+const { mealPlanDays, recipes } = schema;
 
 
 /** Draws a few saved recipes that have no drawing yet (Opskrifter asks when it shows one). */
@@ -68,7 +68,11 @@ export async function addRecipeFromWeb(url: string, token?: string): Promise<{ i
     const workToken = aiToken.parse(token);
     const address = webRecipeUrl.parse(url.trim());
     const before = (await getRecipes()).find((recipe) => recipe.recipe?.url === address);
-    if (before) return { id: before.id };
+    if (before) {
+      // Added by the family now, so the meal plan no longer replaces it.
+      await db.update(recipes).set({ replaceable: false }).where(eq(recipes.id, before.id));
+      return { id: before.id };
+    }
     const found = await readWebRecipe(address);
     if (!found || (await wasCancelled(workToken))) return { error: true };
     const ingredients = await withEmojis(
@@ -99,7 +103,7 @@ export async function addRecipeFromWeb(url: string, token?: string): Promise<{ i
 export async function rateRecipe(id: string, rating: number | null): Promise<void> {
   await requireUser();
   const stars = z.number().int().min(1).max(5).nullable().parse(rating);
-  await db.update(recipes).set({ rating: stars }).where(eq(recipes.id, z.uuid().parse(id)));
+  await db.update(recipes).set({ rating: stars, replaceable: false }).where(eq(recipes.id, z.uuid().parse(id)));
   changed("recipes");
 }
 
@@ -120,6 +124,7 @@ export async function saveRecipe(id: string | null, input: RecipeDraft): Promise
       ingredients: ingredients.map((item) => ({ name: item.name, amount: item.amount || null, emoji: item.emoji })),
       recipeSteps: draft.steps.filter(Boolean),
       recipeServings: servingsText(draft.servings),
+      replaceable: false,
     };
     let recipeId: string;
     if (id) {
@@ -181,6 +186,7 @@ export async function saveRecipeCookingChange(id: string, input: CookingChange):
         ingredients: ingredients.map((item) => ({ name: item.name, amount: item.amount || null, emoji: item.emoji })),
         recipeSteps: change.steps.filter(Boolean),
         recipeServings: servingsText(change.servings),
+        replaceable: false,
       })
       .where(eq(recipes.id, recipeId));
     await db
@@ -211,9 +217,18 @@ export async function reviseRecipeByVoice(
   }
 }
 
-/** Removes a saved recipe. The meal plan's days keep their own copy. */
+/**
+ * Removes a saved recipe. The meal plan's days keep their own copy, and their dish then opens
+ * that (the day's Lav mad) instead of the page that is gone.
+ */
 export async function deleteRecipe(id: string): Promise<void> {
   await requireUser();
-  await db.delete(recipes).where(eq(recipes.id, z.uuid().parse(id)));
+  const recipeId = z.uuid().parse(id);
+  await db
+    .update(mealPlanDays)
+    .set({ recipeUrl: sql`'/meals/' || to_char(${mealPlanDays.date}, 'YYYY-MM-DD') || '/cook'` })
+    .where(eq(mealPlanDays.recipeUrl, `/recipes/${recipeId}`));
+  await db.delete(recipes).where(eq(recipes.id, recipeId));
+  changed("meals");
   changed("recipes");
 }

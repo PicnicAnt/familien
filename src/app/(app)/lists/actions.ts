@@ -20,7 +20,7 @@ import {
 import { insertItems, isGroceryList, isShoppingList, knownEmojis, nextSortOrder } from "@/lib/list-mutations";
 import { listExists, queryListItems } from "@/lib/lists";
 import { getOfferMatches } from "@/lib/offer-matching";
-import { findWishShop, isShopLink, lookUpRating, rememberedRating } from "@/lib/wish-shop-finder";
+import { findWishShop, isShopLink, lookUpRating, rememberedRating, wasRatingChecked } from "@/lib/wish-shop-finder";
 import { readPagePrice } from "@/lib/page-price";
 import type { MatchedOffer } from "@/lib/stores";
 import { requireUser } from "@/lib/session";
@@ -164,8 +164,12 @@ export async function lookUpLinkRatings(listId: string): Promise<ListItemDto[] |
       const host = new URL(link).hostname;
       shops.set(host, [...(shops.get(host) ?? []), link]);
     }
+    // Shops looked up lately cost nothing, so they don't take the places of those still missing.
+    const checked: string[][] = [];
+    const missing: string[][] = [];
+    for (const links of shops.values()) ((await wasRatingChecked(links[0])) ? checked : missing).push(links);
     const found = await Promise.all(
-      [...shops.values()].slice(0, MAX_RATING_LOOKUPS).map(async (links) => ({ links, score: await lookUpRating(links[0]) })),
+      [...checked, ...missing.slice(0, MAX_RATING_LOOKUPS)].map(async (links) => ({ links, score: await lookUpRating(links[0]) })),
     );
     if (!found.some(({ score }) => score)) return null;
     return await withList(listId, async (id) => {

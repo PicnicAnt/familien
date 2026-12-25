@@ -40,6 +40,7 @@ import { OfferStorePicker } from "./offer-store-picker";
 import { cancelAiWork } from "@/lib/ai-cancel";
 import {
   MAX_ITEM_LENGTH,
+  MAX_WISH_LENGTH,
   newId,
   splitItemText,
   splitLink,
@@ -391,8 +392,11 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
     setActiveSuggestion(-1);
   }
 
+  // A wish may be written with its link, which is then taken out of the text (splitLink).
+  const maxLength = type === "wishlist" ? MAX_WISH_LENGTH : MAX_ITEM_LENGTH;
+
   function submitDraft() {
-    add(splitItemText(draft));
+    add(splitItemText(draft, maxLength));
     changeDraft("");
   }
 
@@ -425,7 +429,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
     if (/\r?\n/.test(text.trim())) {
       // Pasting several lines adds one item per line.
       event.preventDefault();
-      add(splitItemText(text));
+      add(splitItemText(text, maxLength));
     }
   }
 
@@ -651,7 +655,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
               : undefined
           }
           onPaste={onPaste}
-          maxLength={MAX_ITEM_LENGTH}
+          maxLength={maxLength}
           placeholder={strings.lists.addPlaceholder[type]}
           enterKeyHint="done"
           autoComplete="off"

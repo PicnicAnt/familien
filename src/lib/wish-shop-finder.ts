@@ -409,6 +409,23 @@ const asRating = (row: { rating: number | null; reviewsUrl: string | null }): Sh
 /** Whether a link is to a shop, and not to a price comparison (which has no score to show). */
 export const isShopLink = (url: string) => !COMPARISON_SITES.test(shopDomain(url));
 
+/** Whether a link's shop was looked up lately, with or without a score: lookUpRating then costs nothing. */
+export async function wasRatingChecked(url: string): Promise<boolean> {
+  return (await recentRating(shopDomain(url))) !== undefined;
+}
+
+/** What is remembered for a shop from a lookup that is still recent; undefined when nothing is. */
+async function recentRating(shop: string) {
+  const rows = await db
+    .select()
+    .from(schema.shopRatings)
+    .where(gt(schema.shopRatings.checkedAt, sql`now() - make_interval(days => ${RATING_DAYS})`));
+  return rows
+    .filter((entry) => shop === entry.domain || shop.endsWith(`.${entry.domain}`))
+    .sort((a, b) => b.domain.length - a.domain.length)
+    .at(0);
+}
+
 export const RATING_PROMPT = `Hent butikkens Trustpilot-side med web_fetch. Kan den første adresse ikke hentes, så prøv den anden. Svar kun "ok".`;
 
 /**
@@ -420,13 +437,7 @@ export const RATING_PROMPT = `Hent butikkens Trustpilot-side med web_fetch. Kan 
 export async function lookUpRating(url: string): Promise<ShopRating | null> {
   const shop = shopDomain(url);
   try {
-    const rows = await db
-      .select()
-      .from(schema.shopRatings)
-      .where(gt(schema.shopRatings.checkedAt, sql`now() - make_interval(days => ${RATING_DAYS})`));
-    const row = rows
-      .filter((entry) => shop === entry.domain || shop.endsWith(`.${entry.domain}`))
-      .sort((a, b) => b.domain.length - a.domain.length)[0];
+    const row = await recentRating(shop);
     if (row) return asRating(row);
 
     const response = await getClaude().beta.messages.create({

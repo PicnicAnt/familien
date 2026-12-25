@@ -317,6 +317,11 @@ export const recipes = pgTable(
      * Null: not drawn yet. Empty: drawing failed (the time icon shows instead).
      */
     drawing: jsonb("drawing").$type<string[]>(),
+    /**
+     * Found by the meal plan and not touched since: another recipe found for the same dish may
+     * take its place. False once it is added, edited or rated by the family.
+     */
+    replaceable: boolean("replaceable").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("recipes_dish_idx").on(table.dish)],

@@ -17,13 +17,16 @@ export function AccessManager({ initial, canManage }: { initial: AccessEntry[]; 
   const [admin, setAdminChecked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  // Given access before: said so, instead of the general message.
+  const [exists, setExists] = useState(false);
 
   async function add() {
     if (busy) return;
     setBusy(true);
     setFailed(false);
-    const result = await addAccess(name, email, admin).catch(() => ({ ok: false }) as const);
+    const result = await addAccess(name, email, admin).catch(() => ({ ok: false, reason: undefined }) as const);
     setBusy(false);
+    setExists(!result.ok && result.reason === "exists");
     if (!result.ok) return setFailed(true);
     setEntries(result.entries);
     setName("");
@@ -38,6 +41,7 @@ export function AccessManager({ initial, canManage }: { initial: AccessEntry[]; 
     if (busy || !editing) return;
     setBusy(true);
     setFailed(false);
+    setExists(false);
     const result = await updateAccess(editing.id, editing.name, editing.isAdmin).catch(() => ({ ok: false }) as const);
     setBusy(false);
     if (!result.ok) return setFailed(true);
@@ -49,6 +53,7 @@ export function AccessManager({ initial, canManage }: { initial: AccessEntry[]; 
     if (busy || !confirm(t.accessRemoveConfirm(entry.name))) return;
     setBusy(true);
     setFailed(false);
+    setExists(false);
     const result = await removeAccess(entry.id).catch(() => ({ ok: false }) as const);
     setBusy(false);
     if (result.ok) setEntries(result.entries);
@@ -210,7 +215,7 @@ export function AccessManager({ initial, canManage }: { initial: AccessEntry[]; 
         </label>
         {failed && (
           <p role="alert" className="text-sm text-red-600">
-            {t.accessFailed}
+            {exists ? t.accessExists : t.accessFailed}
           </p>
         )}
         <button

@@ -13,8 +13,14 @@ export type ReleaseNote = {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-25",
-    summary: "Trustpilot-score på alle links på ønskesedler",
+    summary: "Trustpilot-score på alle links på ønskesedler, og en række fejl rettet",
     items: [
+      "Opskrifter: mister du forbindelsen, mens du gemmer, bliver det, du har skrevet, stående, og du får besked. “Ny opskrift” og “Ret opskrift” starter forfra hver gang i stedet for at vise det, du skrev sidst.",
+      "Opskrifter: en opskrift, I selv har tilføjet, rettet eller givet stjerner, bliver aldrig overskrevet af en ny fra nettet til samme ret. Gemte opskrifter nævner ikke længere gamle tilbud i beskrivelsen.",
+      "Madplan: sletter du en opskrift, der er brugt på en dag, åbner dagens ret stadig sin egen kopi i Lav mad i stedet for en side, der er væk.",
+      "Ønskeseddel: lange links bliver ikke længere klippet over, og en pris som “1.299 kr.” bliver læst rigtigt i stedet for som 1,30 kr. Trustpilot-scoren bliver også fundet, når der er mange butikker på listen.",
+      "Inventar: varer, du selv skriver, får deres emoji med det samme.",
+      "Adgang: giver du adgang til en, der allerede har det, bliver navn og admin ikke ændret. En, der har fået fjernet sin adgang, får besked på login-siden i stedet for at blive sendt i ring.",
       "Ønskeseddel: butikkens score på Trustpilot bliver nu slået op for alle links, også dem du selv sætter ind, og ønsker, der allerede stod på listen uden score. Før kom den kun, hvis butikken var kendt i forvejen. “Find side” tjekker også Trustpilot, når PriceRunner har sin egen score, og springer butikken over, hvis den har under 3,5.",
     ],
   },

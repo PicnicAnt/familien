@@ -64,13 +64,14 @@ async function withEmojis(ingredients: MealIngredient[]): Promise<MealIngredient
   }
 }
 
-async function writeDay(input: MealDayDto): Promise<MealDayDto> {
+/** `about`: what a new recipe is described as under Opskrifter (without this week's offers). */
+async function writeDay(input: MealDayDto, about = ""): Promise<MealDayDto> {
   const ingredients = await withEmojis(input.ingredients);
   let day = input;
   // A recipe from the web is always saved, and the day then links to it in the app.
   if (day.dish.trim() && day.recipe && !isOwnRecipe(day.recipe.url)) {
     try {
-      const id = await keepDayAsRecipe(day, ingredients);
+      const id = await keepDayAsRecipe(day, ingredients, about);
       day = { ...day, recipe: { ...day.recipe, url: `/recipes/${id}` } };
       changed("recipes");
     } catch (error) {
@@ -261,7 +262,7 @@ export async function findMealRecipe(date: string, another = false, token?: stri
           ingredients: found.ingredients
             ? mergeIngredients(current.ingredients, found.ingredients)
             : current.ingredients,
-        }),
+        }, found.about),
       ],
     };
   } catch (error) {
@@ -358,7 +359,7 @@ export async function chooseWebRecipe(date: string, dish: string, url: string, t
           description: found.description || day.description,
           // A new recipe: its ingredients replace the old recipe's (what is on the list is kept).
           ingredients: found.ingredients ? mergeIngredients(current.ingredients, found.ingredients) : current.ingredients,
-        }),
+        }, found.about),
       ],
     };
   } catch (error) {

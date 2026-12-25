@@ -1,15 +1,16 @@
 import "server-only";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, ne } from "drizzle-orm";
 import { cacheTag } from "next/cache";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { recordAiUsage } from "@/lib/ai-usage";
 import { getClaude } from "@/lib/claude";
 import { TAGS } from "@/lib/cache-tags";
+import { todayIso } from "@/lib/dates";
 import { db, schema } from "@/lib/db";
-import { isOwnRecipe, type CookingTime, type MealDayDto, type MealIngredient, type MealRecipe } from "@/lib/meal-types";
+import { type CookingTime, type MealDayDto, type MealIngredient, type MealRecipe } from "@/lib/meal-types";
 
-const { recipes } = schema;
+const { mealPlanDays, recipes } = schema;
 
 /** A saved recipe: the dish, what goes in it and, when one was found, its method from the web. */
 export type SavedRecipeDto = {
@@ -65,13 +66,14 @@ export async function getRatedRecipes(): Promise<SavedRecipeDto[]> {
 
 /**
  * A day's recipe from the web, kept as a saved recipe: every one found is, so it opens in the
- * app (with Lav mad) and can be rated. An unrated one found for the same dish before is updated;
- * a rated or hand-made one is never overwritten. Returns its id.
+ * app (with Lav mad) and can be rated. One found for the same dish before is replaced, but only
+ * if the family hasn't added, edited or rated it, and no other day uses it. `about` describes the
+ * dish itself: the day's own description may name this week's offers. Returns its id.
  */
-export async function keepDayAsRecipe(day: MealDayDto, ingredients: MealIngredient[]): Promise<string> {
+export async function keepDayAsRecipe(day: MealDayDto, ingredients: MealIngredient[], about: string): Promise<string> {
   const values = {
     dish: day.dish.trim(),
-    description: day.description,
+    description: about,
     cookingTime: day.cookingTime === "none" ? ("normal" as const) : day.cookingTime,
     ingredients: ingredients.map((item) => ({ name: item.name, amount: item.amount ?? null, emoji: item.emoji ?? null })),
     recipeUrl: day.recipe?.url ?? null,
@@ -83,17 +85,33 @@ export async function keepDayAsRecipe(day: MealDayDto, ingredients: MealIngredie
   // The same page saved before (rated or not): that one is the day's recipe.
   const same = day.recipe ? saved.find((recipe) => recipe.recipe?.url === day.recipe?.url) : undefined;
   if (same) return same.id;
-  const earlier = saved.find(
-    (recipe) =>
-      dishKey(recipe.dish) === dishKey(day.dish) &&
-      recipe.rating == null &&
-      !(recipe.recipe && isOwnRecipe(recipe.recipe.url)),
-  );
+  const candidates = await db
+    .select({ id: recipes.id, dish: recipes.dish })
+    .from(recipes)
+    .where(and(eq(recipes.replaceable, true), isNull(recipes.rating)));
+  const earlier = candidates.find((recipe) => dishKey(recipe.dish) === dishKey(day.dish));
   if (earlier) {
-    await db.update(recipes).set(values).where(and(eq(recipes.id, earlier.id), isNull(recipes.rating)));
-    return earlier.id;
+    const otherDays = await db
+      .select({ date: mealPlanDays.date })
+      .from(mealPlanDays)
+      .where(
+        and(
+          eq(mealPlanDays.recipeUrl, `/recipes/${earlier.id}`),
+          gte(mealPlanDays.date, todayIso()),
+          ne(mealPlanDays.date, day.date),
+        ),
+      )
+      .limit(1);
+    if (otherDays.length === 0) {
+      const [updated] = await db
+        .update(recipes)
+        .set(values)
+        .where(and(eq(recipes.id, earlier.id), eq(recipes.replaceable, true)))
+        .returning({ id: recipes.id });
+      if (updated) return updated.id;
+    }
   }
-  const [row] = await db.insert(recipes).values(values).returning({ id: recipes.id });
+  const [row] = await db.insert(recipes).values({ ...values, replaceable: true }).returning({ id: recipes.id });
   return row.id;
 }
 

@@ -17,7 +17,12 @@ export function DeleteRecipe({ id, dish }: { id: string; dish: string }) {
       onClick={() => {
         if (!window.confirm(t.confirmDelete(dish))) return;
         startTransition(async () => {
-          await deleteRecipe(id);
+          try {
+            await deleteRecipe(id);
+          } catch {
+            window.alert(t.deleteFailed);
+            return;
+          }
           router.push("/recipes");
         });
       }}

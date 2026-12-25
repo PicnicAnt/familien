@@ -60,7 +60,7 @@ export const AI_FLOWS: AiFlowDoc[] = [
       "Åbner du Opskrifter fra menuen (ikke til en bestemt dag), søger globussen på samme måde efter det, der står i feltet, uden en tidsgrænse. Den valgte gemmes som en ny opskrift og åbnes: Haiku skriver ingredienser, trin og en almindelig beskrivelse af retten (uden tilbud), og tiden sættes ud fra sidens egen tid (op til 30 min. er Hurtig, op til en time Normal, ellers God tid).",
       "Står der et link i søgefeltet, bliver globussen til et link-ikon: et tryk eller Enter gemmer sidens opskrift på samme måde, uden websøgning (kun Haikus tilpasning, under en halv cent). Et link, der allerede er gemt, gemmes ikke igen. Har siden ingen læsbar opskrift, står der det.",
     ],
-    saved: "Opskriften (link, trin, ingredienser) gemmes altid under Opskrifter, og dagen linker til den.",
+    saved: "Opskriften (link, trin, ingredienser) gemmes altid under Opskrifter, og dagen linker til den. Haiku skriver to beskrivelser: dagens, som gerne nævner ugens tilbud, og opskriftens egen uden tilbud. En opskrift, madplanen selv har fundet, og som ingen har rettet eller givet stjerner, erstattes, når der findes en ny til samme ret, medmindre en anden kommende dag bruger den.",
     code: "src/lib/recipe-finder.ts, src/lib/recipes.ts (matchSavedRecipe), src/app/(app)/recipes/actions.ts (findRecipesOnWeb, addRecipeFromWeb)",
   },
   {

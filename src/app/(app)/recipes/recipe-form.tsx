@@ -20,8 +20,19 @@ const newKey = () => `row-${rows++}`;
 const input =
   "rounded-lg bg-transparent px-3 py-2.5 text-stone-900 ring-1 ring-stone-300 outline-none placeholder:text-stone-400 focus:ring-2 focus:ring-lilac";
 
-/** Create or edit a recipe; "Ret med tale" changes it from a spoken message before it is saved. */
-export function RecipeForm({ id, initial }: { id: string | null; initial: RecipeDraft }) {
+type Props = { id: string | null; initial: RecipeDraft };
+
+/**
+ * Create or edit a recipe; "Ret med tale" changes it from a spoken message before it is saved.
+ * Next.js keeps a page's state when it is left, so the form starts over each time it is opened
+ * (a new bfcacheId); going back in the browser still finds what was typed.
+ */
+export function RecipeForm(props: Props) {
+  const { bfcacheId } = useRouter();
+  return <Form key={bfcacheId} {...props} />;
+}
+
+function Form({ id, initial }: Props) {
   const router = useRouter();
   const [draft, setDraft] = useState(initial);
   const [saving, startSaving] = useTransition();
@@ -69,7 +80,7 @@ export function RecipeForm({ id, initial }: { id: string | null; initial: Recipe
     setRevising(true);
     setSummary("");
     setError("");
-    const result = await reviseRecipeByVoice(clean(draft), instruction);
+    const result = await reviseRecipeByVoice(clean(draft), instruction).catch(() => ({ error: true }) as const);
     setRevising(false);
     if ("error" in result) {
       setError(t.voiceFailed);
@@ -100,9 +111,12 @@ export function RecipeForm({ id, initial }: { id: string | null; initial: Recipe
     }
     setError("");
     startSaving(async () => {
-      const result = await saveRecipe(id, clean(draft));
+      // No connection: a message, and what was typed stays.
+      const result = await saveRecipe(id, clean(draft)).catch(() => ({ error: true }) as const);
       if ("error" in result) setError(t.saveFailed);
-      else router.push(`/recipes/${result.id}`);
+      // A new recipe takes the form's place, so going back doesn't lead to saving it once more.
+      else if (id) router.push(`/recipes/${result.id}`);
+      else router.replace(`/recipes/${result.id}`);
     });
   }
 

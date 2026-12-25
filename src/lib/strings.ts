@@ -35,6 +35,7 @@ export const strings = {
     accessEmail: "Google-e-mail",
     accessAdd: "Giv adgang",
     accessAddHint: "De logger ind med Google med præcis den e-mail.",
+    accessExists: "Personen har allerede adgang. Ret navn og admin med blyanten i listen ovenfor.",
     accessFailed: "Det gik ikke. Tjek navn og e-mail, og prøv igen.",
     accessAdmin: "Admin",
     accessAdminHint: "Kan give og fjerne adgang",
@@ -331,6 +332,7 @@ export const strings = {
     rateFailed: "Kunne ikke gemme stjernerne. Prøv igen.",
     delete: "Slet opskrift",
     confirmDelete: (dish: string) => `Slet opskriften på ${dish}?`,
+    deleteFailed: "Kunne ikke slette opskriften. Prøv igen.",
     pickFor: (day: string) => `Vælg en opskrift til ${day}`,
     pick: "Vælg",
     pickDish: (dish: string) => `Vælg ${dish}`,
@@ -681,6 +683,12 @@ export const strings = {
   },
 
   roles: { adult: "Voksen", child: "Barn" },
+
+  pageError: {
+    title: "Siden kunne ikke vises",
+    intro: "Tjek forbindelsen, og prøv igen.",
+    retry: "Prøv igen",
+  },
 
   notFound: {
     title: "Siden er væk",
