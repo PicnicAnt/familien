@@ -30,7 +30,7 @@ export const DATA_MODEL: { group: string; tables: TableDoc[] }[] = [
       { table: schema.storeOffers, text: "Butikkernes tilbud fra Tjek. Erstattes ved hver hentning." },
       { table: schema.storeSyncs, text: "Hvornår hver butik sidst blev hentet, og den sidste fejl." },
       { table: schema.offerMatches, text: "Hvilke tilbud der passer til en vare (key som i grocery_categories). Gælder til næste hentning." },
-      { table: schema.shopRatings, text: "Webshoppers Trustpilot-score fra “Find side”." },
+      { table: schema.shopRatings, text: "Webshoppers Trustpilot-score, også når en butik ingen har." },
     ],
   },
   {

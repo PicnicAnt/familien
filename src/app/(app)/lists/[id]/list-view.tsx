@@ -62,6 +62,7 @@ import {
   setItemLink,
   findWishLink,
   lookUpLinkPrice,
+  lookUpLinkRatings,
   updateItemText,
 } from "../actions";
 import { WishLink, useWishLinkEditor } from "@/components/wish-link";
@@ -243,6 +244,24 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
     };
   }, [refetch]);
 
+  /** Trustpilot scores for wishes whose shop has none yet: a few seconds the first time a shop is seen. */
+  const lookUpRatings = useCallback(async () => {
+    const fresh = await lookUpLinkRatings(listId).catch(() => null);
+    if (!fresh) return;
+    if (pendingRef.current === 0 && !isBusy()) setItems(fresh);
+    else await refetch();
+  }, [listId, refetch]);
+
+  // Once when the list opens, for links added before their shop was looked up.
+  const ratingsChecked = useRef(false);
+  useEffect(() => {
+    if (ratingsChecked.current || type !== "wishlist") return;
+    ratingsChecked.current = true;
+    if (initialItems.some((item) => !item.isDone && item.link && (item.linkRating === null || /pricerunner\./i.test(item.linkReviews ?? "")))) {
+      void lookUpRatings();
+    }
+  }, [type, initialItems, lookUpRatings]);
+
   /** Applies a change locally right away, then saves it and takes the server's version. */
   async function mutate(
     optimistic: (current: ListItemDto[]) => ListItemDto[],
@@ -289,6 +308,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
       },
       () => addItems(listId, newItems),
     ).then(() => {
+      if (newItems.some((item) => item.link)) void lookUpRatings();
       for (const item of newItems) if (item.link) void lookUpPrice(item.id, item.link);
     });
   }
@@ -443,7 +463,9 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
       (current) => current.map((existing) => (existing.id === item.id ? { ...existing, link, linkRating: null, linkReviews: null, linkPriceOre: null, linkPriceSource: null } : existing)),
       () => setItemLink(listId, item.id, link),
     ).then(() => {
-      if (link) void lookUpPrice(item.id, link);
+      if (!link) return;
+      void lookUpRatings();
+      void lookUpPrice(item.id, link);
     });
   }
 

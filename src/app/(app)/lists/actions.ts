@@ -1,7 +1,7 @@
 "use server";
 
 import { changed } from "@/lib/cache-tags";
-import { and, eq, inArray, max, sql } from "drizzle-orm";
+import { and, eq, ilike, inArray, isNotNull, isNull, max, or, sql } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
@@ -20,7 +20,7 @@ import {
 import { insertItems, isGroceryList, isShoppingList, knownEmojis, nextSortOrder } from "@/lib/list-mutations";
 import { listExists, queryListItems } from "@/lib/lists";
 import { getOfferMatches } from "@/lib/offer-matching";
-import { findWishShop, rememberedRating } from "@/lib/wish-shop-finder";
+import { findWishShop, isShopLink, lookUpRating, rememberedRating } from "@/lib/wish-shop-finder";
 import { readPagePrice } from "@/lib/page-price";
 import type { MatchedOffer } from "@/lib/stores";
 import { requireUser } from "@/lib/session";
@@ -92,8 +92,8 @@ export async function setItemLink(listId: string, itemId: string, link: string |
   const value = link === null ? null : wishLink.parse(link);
   return withList(listId, async (list) => {
     if ((await listTypeOf(list)) !== "wishlist") throw new Error("Links are only for wish lists");
-    // A link set by hand gets the shop's Trustpilot score when we have it already; its price is
-    // read after (lookUpLinkPrice), so saving stays quick.
+    // A link set by hand gets the shop's Trustpilot score when we have it already; else it is
+    // looked up after (lookUpLinkRatings), like its price (lookUpLinkPrice), so saving stays quick.
     const known = value ? await rememberedRating(value) : null;
     await db
       .update(todoItems)
@@ -130,6 +130,55 @@ export async function lookUpLinkPrice(listId: string, itemId: string, link: stri
     return saved ? items : null;
   } catch (error) {
     console.error("Looking up the link's price failed:", error);
+    return null;
+  }
+}
+
+/** Shops looked up on Trustpilot in one go; the rest follow the next time the list is opened. */
+const MAX_RATING_LOOKUPS = 8;
+
+/**
+ * Finds the Trustpilot score for the open wishes whose shop has none yet (or only PriceRunner's
+ * own rating), and saves it. Null when there was nothing new.
+ */
+export async function lookUpLinkRatings(listId: string): Promise<ListItemDto[] | null> {
+  try {
+    await requireUser();
+    const list = uuid.parse(listId);
+    if ((await listTypeOf(list)) !== "wishlist") return null;
+    const wishes = await db
+      .select({ link: todoItems.link })
+      .from(todoItems)
+      .where(
+        and(
+          eq(todoItems.listId, list),
+          eq(todoItems.isDone, false),
+          isNotNull(todoItems.link),
+          or(isNull(todoItems.linkRating), ilike(todoItems.linkReviews, "%pricerunner.%")),
+        ),
+      );
+    // One lookup per shop, however many wishes link to it.
+    const shops = new Map<string, string[]>();
+    for (const link of new Set(wishes.map((wish) => wish.link!))) {
+      if (!isShopLink(link)) continue;
+      const host = new URL(link).hostname;
+      shops.set(host, [...(shops.get(host) ?? []), link]);
+    }
+    const found = await Promise.all(
+      [...shops.values()].slice(0, MAX_RATING_LOOKUPS).map(async (links) => ({ links, score: await lookUpRating(links[0]) })),
+    );
+    if (!found.some(({ score }) => score)) return null;
+    return await withList(listId, async (id) => {
+      for (const { links, score } of found) {
+        if (!score) continue;
+        await db
+          .update(todoItems)
+          .set({ linkRating: score.rating, linkReviews: score.reviewsUrl })
+          .where(and(eq(todoItems.listId, id), inArray(todoItems.link, links)));
+      }
+    });
+  } catch (error) {
+    console.error("Looking up the shops' ratings failed:", error);
     return null;
   }
 }

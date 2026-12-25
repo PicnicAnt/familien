@@ -14,6 +14,7 @@ export const AI_FEATURES = {
   "find-ingredients": "Find ingredienser",
   "find-recipe": "Find opskrift",
   "link-price": "Pris på link (ønskeseddel)",
+  "shop-rating": "Trustpilot-score (ønskeseddel)",
   "dinner-offers": "Tilbud til aftensmad (sortering)",
   "voice-recipe": "Ret opskrift med tale",
   "recipe-drawing": "Tegning af retten",

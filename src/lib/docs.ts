@@ -132,7 +132,7 @@ export const AI_FLOWS: AiFlowDoc[] = [
     tools: "websøgning og hentning af sider (højst 6 af hver)",
     steps: [
       "Haiku søger ønsket på PriceRunner og læser produktsiden.",
-      "Er der ét tydeligt produkt, vælges den billigste butik med mindst 3,5 stjerner. Scoren tages fra en Trustpilot-score, vi allerede kender, ellers fra PriceRunners egen butiksscore, ellers fra Trustpilot.",
+      "Er der ét tydeligt produkt, vælges den billigste butik med mindst 3,5 stjerner. Scoren tages fra en Trustpilot-score, vi allerede kender, ellers fra PriceRunners egen butiksscore, ellers fra Trustpilot. Kommer den fra PriceRunner, slås butikken bagefter op på Trustpilot, og har den en score der, er det den, der gælder. Er den for lav, prøves den næste butik.",
       "Serveren tjekker svaret i stedet for at stole på det: produktsiden er faktisk hentet, butikkens adresse kom fra søgningen, siden findes stadig (ingen 404 eller omstilling til forsiden), scoren står ved butikkens navn, og prisen står på siden.",
       "Holder det ikke, linkes til produktets side på PriceRunner. Er ønsket for uklart til ét produkt, linkes til PriceRunners søgning, og du får besked om at skrive ønsket mere præcist.",
       "Systemteksten genbruges fra cache (prompt caching), så den kun betales fuldt én gang ad gangen.",
@@ -148,13 +148,28 @@ export const AI_FLOWS: AiFlowDoc[] = [
     model: "Haiku 5.5",
     tools: "hentning af siden, kun når serveren ikke selv kan",
     steps: [
-      "Butikkens Trustpilot-score vises med det samme, hvis vi kender den. Det kræver ingen AI.",
       "Serveren henter siden og læser prisen fra sidens strukturerede data. Det er gratis og virker hos mange butikker.",
       "Ellers læser Haiku prisen i sidens tekst. Kan serveren slet ikke hente siden, henter Haiku den selv.",
       "En pris fra Claude bruges kun, hvis den faktisk står på siden.",
     ],
     saved: "Prisen på ønsket.",
     code: "src/lib/page-price.ts, src/app/(app)/lists/actions.ts (setItemLink, lookUpLinkPrice)",
+  },
+  {
+    feature: "shop-rating",
+    title: "Trustpilot-score",
+    where: "Ønskeseddel",
+    trigger: "et ønske har et link til en butik uden Trustpilot-score: når linket sættes ind, når ønskesedlen åbnes, og når “Find side” vælger en butik.",
+    model: "Haiku 5.5",
+    tools: "hentning af butikkens Trustpilot-side",
+    steps: [
+      "Kender vi butikkens score fra de sidste 30 dage, bruges den. Det kræver ingen AI.",
+      "Ellers henter Haiku butikkens side på Trustpilot, som ikke lader vores egen server hente den.",
+      "Serveren læser selv scoren i den hentede side, så den aldrig er gættet af Claude.",
+      "Findes butikken ikke på Trustpilot, huskes det også i 30 dage, så der ikke spørges igen, hver gang listen åbnes.",
+    ],
+    saved: "Scoren på ønsket og på butikken.",
+    code: "src/lib/wish-shop-finder.ts (lookUpRating), src/app/(app)/lists/actions.ts (lookUpLinkRatings)",
   },
   {
     feature: "scan-wishes",

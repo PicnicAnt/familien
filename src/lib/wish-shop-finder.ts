@@ -105,6 +105,8 @@ export async function findWishShop(wish: string, exclude: string | null): Promis
 
   // A chosen page that turns out to be gone is sent back once, for another shop.
   let deadLinksReported = 0;
+  // So is a shop that PriceRunner rates well but Trustpilot does not.
+  let lowRatingsReported = 0;
   for (let attempt = 0; attempt <= MAX_CONTINUATIONS + 1; attempt++) {
     const response = await getClaude().beta.messages.parse({
       model: MODEL,
@@ -178,6 +180,19 @@ export async function findWishShop(wish: string, exclude: string | null): Promis
       if (chosen.rating !== null && showsRatingBy(productPage!, shop, chosen.rating)) {
         rating = chosen.rating;
         reviewsUrl = product;
+        // Those are often a handful of reviews: the shop's TrustScore decides when it has one.
+        const trusted = await lookUpRating(url);
+        if (trusted) ({ rating, reviewsUrl } = trusted);
+        if (trusted && trusted.rating < MIN_SHOP_RATING && lowRatingsReported++ === 0) {
+          messages.push(
+            { role: "assistant", content: response.content },
+            {
+              role: "user",
+              content: `${shop} har kun ${trusted.rating.toLocaleString("da-DK")} på Trustpilot. Tag den næste butik på produktsiden, og svar igen.`,
+            },
+          );
+          continue;
+        }
       }
     } else if (chosen.trustpilotUrl) {
       // The shop's Trustpilot page must have been fetched, and be the page for this shop.
@@ -354,7 +369,11 @@ async function knownRatings(): Promise<Map<string, { rating: number; reviewsUrl:
       .select()
       .from(schema.shopRatings)
       .where(gt(schema.shopRatings.checkedAt, sql`now() - make_interval(days => ${RATING_DAYS})`));
-    return new Map(rows.map((row) => [row.domain, { rating: row.rating, reviewsUrl: row.reviewsUrl }]));
+    return new Map(
+      rows.flatMap(({ domain, rating, reviewsUrl }) =>
+        rating !== null && reviewsUrl !== null ? [[domain, { rating, reviewsUrl }] as const] : [],
+      ),
+    );
   } catch (error) {
     // Without them it just looks the shops up on Trustpilot.
     console.error("Reading shop ratings failed:", error);
@@ -364,19 +383,110 @@ async function knownRatings(): Promise<Map<string, { rating: number; reviewsUrl:
 
 /**
  * The Trustpilot score we already have for a link's shop (from earlier lookups, any age), or
- * null. Used for links typed by hand, which get no lookup of their own.
+ * null. Shown at once on a link typed by hand; a shop not known yet is looked up after (lookUpRating).
  */
-export async function rememberedRating(url: string): Promise<{ rating: number; reviewsUrl: string } | null> {
+export async function rememberedRating(url: string): Promise<ShopRating | null> {
   try {
     const shop = shopDomain(url);
     const rows = await db.select().from(schema.shopRatings);
     const row = rows
       .filter((entry) => shop === entry.domain || shop.endsWith(`.${entry.domain}`))
       .sort((a, b) => b.domain.length - a.domain.length)[0];
-    return row ? { rating: Math.round(row.rating * 10) / 10, reviewsUrl: row.reviewsUrl } : null;
+    return row ? asRating(row) : null;
   } catch (error) {
     console.error("Reading the shop's rating failed:", error);
     return null;
+  }
+}
+
+export type ShopRating = { rating: number; reviewsUrl: string };
+
+const asRating = (row: { rating: number | null; reviewsUrl: string | null }): ShopRating | null =>
+  row.rating === null || row.reviewsUrl === null
+    ? null
+    : { rating: Math.round(row.rating * 10) / 10, reviewsUrl: row.reviewsUrl };
+
+/** Whether a link is to a shop, and not to a price comparison (which has no score to show). */
+export const isShopLink = (url: string) => !COMPARISON_SITES.test(shopDomain(url));
+
+export const RATING_PROMPT = `Hent butikkens Trustpilot-side med web_fetch. Kan den første adresse ikke hentes, så prøv den anden. Svar kun "ok".`;
+
+/**
+ * The TrustScore of a link's shop: from an earlier lookup when it is recent, else read from the
+ * shop's Trustpilot page. Trustpilot refuses our server but lets Claude fetch the page (Haiku, a
+ * twentieth of a cent). The score is read here from the fetched page, never from Claude's answer.
+ * Null when the shop has none; that is remembered too, so it isn't looked up on every visit.
+ */
+export async function lookUpRating(url: string): Promise<ShopRating | null> {
+  const shop = shopDomain(url);
+  try {
+    const rows = await db
+      .select()
+      .from(schema.shopRatings)
+      .where(gt(schema.shopRatings.checkedAt, sql`now() - make_interval(days => ${RATING_DAYS})`));
+    const row = rows
+      .filter((entry) => shop === entry.domain || shop.endsWith(`.${entry.domain}`))
+      .sort((a, b) => b.domain.length - a.domain.length)[0];
+    if (row) return asRating(row);
+
+    const response = await getClaude().beta.messages.create({
+      model: MODEL,
+      max_tokens: 1000,
+      output_config: { effort: "low" },
+      tools: [
+        {
+          type: "web_fetch_20250910",
+          name: "web_fetch",
+          max_uses: 2,
+          // The score is in the page's title, at the top.
+          max_content_tokens: 2000,
+          allowed_domains: ["trustpilot.com"],
+        },
+      ],
+      system: RATING_PROMPT,
+      messages: [
+        {
+          role: "user",
+          content: `https://www.trustpilot.com/review/www.${shop}\nhttps://www.trustpilot.com/review/${shop}`,
+        },
+      ],
+    });
+    await recordAiUsage("shop-rating", MODEL, response.usage);
+
+    const fetched = new Map<string, string>();
+    collect(response.content, new Set(), fetched);
+    for (const [page, text] of fetched) {
+      const rating = trustpilotDomain(page) === shop ? readTrustScore(text) : null;
+      // 0 is a page without reviews.
+      if (rating === null || !(rating > 0 && rating <= 5)) continue;
+      const reviewsUrl = page.replace("https://trustpilot.com", "https://www.trustpilot.com");
+      await saveRating({ domain: shop, rating, reviewsUrl });
+      return asRating({ rating, reviewsUrl });
+    }
+    // Remember "none" only when Trustpilot answered so, not when the fetching itself had trouble.
+    const answers = response.content.filter((block) => block.type === "web_fetch_tool_result");
+    const settled =
+      answers.length > 0 &&
+      answers.every(({ content }) => content.type === "web_fetch_result" || content.error_code === "url_not_accessible");
+    if (settled) await saveRating({ domain: shop, rating: null, reviewsUrl: null });
+    return null;
+  } catch (error) {
+    console.error("Looking up the shop's rating failed:", shop, error);
+    return null;
+  }
+}
+
+async function saveRating(row: { domain: string; rating: number | null; reviewsUrl: string | null }) {
+  try {
+    await db
+      .insert(schema.shopRatings)
+      .values(row)
+      .onConflictDoUpdate({
+        target: schema.shopRatings.domain,
+        set: { rating: row.rating, reviewsUrl: row.reviewsUrl, checkedAt: sql`now()` },
+      });
+  } catch (error) {
+    console.error("Saving a shop rating failed:", error);
   }
 }
 
@@ -391,17 +501,5 @@ async function rememberRatings(fetched: Map<string, string>) {
     if (page.hostname === "trustpilot.com") page.hostname = "www.trustpilot.com";
     return [{ domain, rating, reviewsUrl: `${page.origin}${page.pathname}` }];
   });
-  for (const row of rows) {
-    try {
-      await db
-        .insert(schema.shopRatings)
-        .values(row)
-        .onConflictDoUpdate({
-          target: schema.shopRatings.domain,
-          set: { rating: row.rating, reviewsUrl: row.reviewsUrl, checkedAt: sql`now()` },
-        });
-    } catch (error) {
-      console.error("Saving a shop rating failed:", error);
-    }
-  }
+  for (const row of rows) await saveRating(row);
 }

@@ -92,9 +92,9 @@ export const todoItems = pgTable(
     sortOrder: integer("sort_order").notNull().default(0),
     /** Wish lists: where the wish can be bought (http(s) URL). */
     link: text("link"),
-    /** The shop's TrustScore on Trustpilot when "Find side" picked the link (cleared when the link is changed by hand). */
+    /** The shop's TrustScore on Trustpilot (or PriceRunner's shop rating, when "Find side" found no TrustScore). */
     linkRating: real("link_rating"),
-    /** The shop's Trustpilot page the rating was read from. */
+    /** The page the rating was read from. */
     linkReviews: text("link_reviews"),
     /** The price at that shop, in øre, from the price comparison "Find side" used (Prisjagt/PriceRunner). */
     linkPriceOre: integer("link_price_ore"),
@@ -248,15 +248,16 @@ export const aiCancellations = pgTable("ai_cancellations", {
 });
 
 /**
- * Shops' TrustScores read from their Trustpilot pages by "Find side". Kept so the next lookup
+ * Shops' TrustScores read from their Trustpilot pages for wishes' links. Kept so the next lookup
  * can skip Trustpilot for shops it already knows (scores older than 30 days are looked up again).
+ * No rating: Trustpilot had no page or score for the shop when it was checked.
  */
 export const shopRatings = pgTable("shop_ratings", {
   /** The shop's domain without "www.", e.g. "proshop.dk". */
   domain: text("domain").primaryKey(),
-  rating: real("rating").notNull(),
+  rating: real("rating"),
   /** The Trustpilot page it was read from. */
-  reviewsUrl: text("reviews_url").notNull(),
+  reviewsUrl: text("reviews_url"),
   checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

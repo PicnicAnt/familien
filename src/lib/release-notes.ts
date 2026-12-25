@@ -12,6 +12,13 @@ export type ReleaseNote = {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    date: "2026-12-25",
+    summary: "Trustpilot-score på alle links på ønskesedler",
+    items: [
+      "Ønskeseddel: butikkens score på Trustpilot bliver nu slået op for alle links, også dem du selv sætter ind, og ønsker, der allerede stod på listen uden score. Før kom den kun, hvis butikken var kendt i forvejen. “Find side” tjekker også Trustpilot, når PriceRunner har sin egen score, og springer butikken over, hvis den har under 3,5.",
+    ],
+  },
+  {
     date: "2026-12-24",
     summary: "Zoom til og fra i Lav mad, vejrudsigt på Overblik, gennemsigtig baggrund i Birkas tegneprogram",
     items: [
