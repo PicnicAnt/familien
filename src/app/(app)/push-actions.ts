@@ -6,7 +6,8 @@ import { db, schema } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 
 const subscription = z.object({
-  endpoint: z.url().max(2000),
+  // The browser's push service: always https on a named host.
+  endpoint: z.url({ protocol: /^https$/, hostname: z.regexes.domain }).max(2000),
   keys: z.object({ p256dh: z.string().min(1).max(200), auth: z.string().min(1).max(100) }),
 });
 

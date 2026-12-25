@@ -4,6 +4,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { recordAiUsage } from "@/lib/ai-usage";
 import { getClaude } from "@/lib/claude";
+import { fetchPage, readText } from "@/lib/fetch-page";
 import { asArray, findNode, jsonBlocks, text } from "@/lib/structured-data";
 
 // Reading one price off one page: the cheapest model, about a tenth of a cent.
@@ -27,15 +28,15 @@ export const PROMPT = `Du får en side fra en webshop. Svar med varens aktuelle 
 export async function readPagePrice(url: string): Promise<number | null> {
   let html: string | null = null;
   try {
-    const response = await fetch(url, {
-      signal: AbortSignal.timeout(8000),
+    const { response } = await fetchPage(url, {
+      timeout: 8000,
       headers: {
         "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36",
         accept: "text/html",
         "accept-language": "da-DK,da;q=0.9",
       },
     });
-    if (response.ok) html = await response.text();
+    if (response.ok) html = await readText(response);
   } catch {
     // Too slow or refused: Claude fetches it below.
   }

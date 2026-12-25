@@ -26,6 +26,21 @@ const nextConfig: NextConfig = {
   },
   serverExternalPackages: ["@electric-sql/pglite", "pg"],
   allowedDevOrigins: lanAddresses(),
+  // No other site may show the app in a frame (and trick someone into tapping in it), and
+  // links out don't tell which page they were on.
+  async headers() {
+    return [
+      {
+        source: "/(.*)",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+    ];
+  },
   images: {
     // Offer pictures from Tjek (eTilbudsavis). Shown unoptimised, straight from their CDN.
     remotePatterns: [{ protocol: "https", hostname: "image-transformer-api.tjek.com" }],

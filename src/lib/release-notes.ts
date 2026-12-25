@@ -13,8 +13,9 @@ export type ReleaseNote = {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-25",
-    summary: "Trustpilot-score på alle links på ønskesedler, og en række fejl rettet",
+    summary: "Trustpilot-score på alle links på ønskesedler, en række fejl rettet og strammere sikkerhed",
     items: [
+      "Sikkerheden er gennemgået og strammet op: alt i appen tjekker login, før noget bliver hentet, serveren henter kun sider fra det offentlige internet, og andre sider kan ikke vise appen inde i deres egen.",
       "Opskrifter: mister du forbindelsen, mens du gemmer, bliver det, du har skrevet, stående, og du får besked. “Ny opskrift” og “Ret opskrift” starter forfra hver gang i stedet for at vise det, du skrev sidst.",
       "Opskrifter: en opskrift, I selv har tilføjet, rettet eller givet stjerner, bliver aldrig overskrevet af en ny fra nettet til samme ret. Gemte opskrifter nævner ikke længere gamle tilbud i beskrivelsen.",
       "Madplan: sletter du en opskrift, der er brugt på en dag, åbner dagens ret stadig sin egen kopi i Lav mad i stedet for en side, der er væk.",

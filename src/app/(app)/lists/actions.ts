@@ -114,6 +114,8 @@ export async function setItemLink(listId: string, itemId: string, link: string |
  */
 export async function lookUpLinkPrice(listId: string, itemId: string, link: string): Promise<ListItemDto[] | null> {
   try {
+    // Before anything is fetched, not only when it is saved: an action can be called by anyone.
+    await requireUser();
     const id = uuid.parse(itemId);
     const value = wishLink.parse(link);
     const price = await readPagePrice(value);

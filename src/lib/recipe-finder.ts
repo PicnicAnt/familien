@@ -3,6 +3,7 @@ import type { BetaContentBlock, BetaMessageParam } from "@anthropic-ai/sdk/resou
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { getClaude } from "@/lib/claude";
+import { fetchPage, readText } from "@/lib/fetch-page";
 import { describeOffers, toIngredients } from "@/lib/meal-planner";
 import { COOKING_MINUTES, type CookingTime, type MealDayDto, type MealIngredient, type MealRecipe } from "@/lib/meal-types";
 import type { SavedRecipeDto } from "@/lib/recipes";
@@ -405,12 +406,12 @@ async function adapt(
 export async function readRecipePage(url: string): Promise<Source | null> {
   let html: string;
   try {
-    const response = await fetch(url, {
-      signal: AbortSignal.timeout(8000),
+    const { response } = await fetchPage(url, {
+      timeout: 8000,
       headers: { "user-agent": "Mozilla/5.0 (compatible; Familien/1.0)", accept: "text/html" },
     });
     if (!response.ok) return null;
-    html = await response.text();
+    html = await readText(response);
   } catch {
     return null;
   }

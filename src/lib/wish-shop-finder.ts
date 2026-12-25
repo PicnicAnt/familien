@@ -4,6 +4,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { gt, sql } from "drizzle-orm";
 import { getClaude } from "@/lib/claude";
+import { fetchPage } from "@/lib/fetch-page";
 import { db, schema } from "@/lib/db";
 import { MIN_SHOP_RATING, linkDomain, parseLink } from "@/lib/list-types";
 import { recordAiUsage } from "@/lib/ai-usage";
@@ -249,14 +250,13 @@ export async function findWishShop(wish: string, exclude: string | null): Promis
  */
 async function pageIsGone(url: string): Promise<boolean> {
   try {
-    const response = await fetch(url, {
-      redirect: "follow",
-      signal: AbortSignal.timeout(6000),
+    const { response, url: ended, redirected } = await fetchPage(url, {
+      timeout: 6000,
       headers: { "user-agent": "Mozilla/5.0 (compatible; Familien/1.0)", accept: "text/html" },
     });
     void response.body?.cancel();
     if (response.status === 404 || response.status === 410) return true;
-    return response.redirected && new URL(response.url).pathname.replace(/\/+$/, "") === "";
+    return redirected && new URL(ended).pathname.replace(/\/+$/, "") === "";
   } catch {
     return false;
   }
