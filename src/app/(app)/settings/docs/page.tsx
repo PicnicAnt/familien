@@ -6,6 +6,7 @@ import Link from "next/link";
 import { AI_FLOWS, OTHER_FLOWS, SITEMAP, type AiFlowDoc, type SitemapPage } from "@/lib/docs";
 import { ALL_TABLES, DATA_MODEL, describeTable } from "@/lib/docs-data-model";
 import { requireUser } from "@/lib/session";
+import { BEAUFORT_FROM, windColor } from "@/lib/sky";
 import { strings } from "@/lib/strings";
 import { SubpageHeader } from "../subpage-header";
 import { OpenFromHash } from "./open-from-hash";
@@ -34,6 +35,7 @@ export default function DocsPage() {
               <p key={line}>{line}</p>
             ))}
           </div>
+          {flow.id === "himmel" && <BeaufortScale />}
           {flow.code && <Code paths={flow.code} />}
         </Section>
       ))}
@@ -225,6 +227,43 @@ function Prompt({ prompt }: { prompt: AiPrompt }) {
         <p className="text-xs text-stone-500">{t.promptSentWith(prompt.sentWith)}</p>
       </div>
     </details>
+  );
+}
+
+const windFormat = new Intl.NumberFormat("da-DK", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** Every step of the wind's strength, with its name (as beside the temperature), its colour in the graphs, its wind and what it looks like outside. */
+function BeaufortScale() {
+  const { beaufort, beaufortSigns, beaufortTitle, beaufortIntro, beaufortRange } = strings.sky;
+  return (
+    <section className="mt-5">
+      <h3 className="font-semibold text-stone-900">{beaufortTitle}</h3>
+      <p className="text-sm text-stone-600">{beaufortIntro}</p>
+      <ol className="mt-2 divide-y divide-stone-200/70">
+        {beaufort.map((name, step) => {
+          // Step 0 is all the wind below the first limit; the last step has no upper one.
+          const from = step === 0 ? 0 : BEAUFORT_FROM[step - 1];
+          const next = BEAUFORT_FROM[step];
+          const range =
+            step === 0
+              ? beaufortRange(null, windFormat.format(next))
+              : beaufortRange(windFormat.format(from), next === undefined ? null : windFormat.format(next - 0.1));
+          return (
+            <li key={name} className="flex items-center gap-3 py-2">
+              <span className="w-5 shrink-0 text-right text-sm font-semibold text-stone-500 tabular-nums">{step}</span>
+              <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: windColor(from) }} />
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+                  <span className="font-semibold text-stone-900">{name}</span>
+                  <span className="text-xs whitespace-nowrap text-stone-500">{range}</span>
+                </span>
+                <span className="block text-sm leading-snug text-stone-600">{beaufortSigns[step]}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
   );
 }
 

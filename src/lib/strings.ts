@@ -500,6 +500,26 @@ export const strings = {
       "Stærk storm",
       "Orkan",
     ],
+    /** What each step looks like outside, for the documentation. */
+    beaufortSigns: [
+      "Røg stiger lige op.",
+      "Røgen driver en smule.",
+      "Du mærker vinden i ansigtet, og bladene rasler.",
+      "Blade og små kviste bevæger sig hele tiden.",
+      "Støv og papir flyver op, og små grene bevæger sig.",
+      "Små træer med blade svajer.",
+      "Store grene bevæger sig, og en paraply er svær at holde.",
+      "Hele træer svajer, og det er hårdt at gå mod vinden.",
+      "Kviste knækker af træerne.",
+      "Grene knækker, og tagsten kan blæse ned.",
+      "Træer kan vælte, og huse kan få skader.",
+      "Mange skader på huse og skove.",
+      "Voldsomme ødelæggelser.",
+    ],
+    beaufortTitle: "Vindens styrke, trin for trin",
+    beaufortIntro: "Beaufort-skalaen har 13 trin, fra 0 til 12. Navnet står ved temperaturen på Overblik, og farven er vindlinjens i vejrudsigten.",
+    beaufortRange: (from: string | null, to: string | null) =>
+      from === null ? `under ${to} m/s` : to === null ? `fra ${from} m/s` : `${from}–${to} m/s`,
     wet: (mm: string) => `${mm} mm`,
     /** Simulating another time of day or weather (under the forecast). */
     simulate: "Simulér vejr og tid",
@@ -508,7 +528,6 @@ export const strings = {
     simulateDay: "Dag",
     simulateWeather: "Vejr",
     simulateTemperature: "Temperatur",
-    simulateWind: "Vind",
     real: "Rigtig",
   },
 

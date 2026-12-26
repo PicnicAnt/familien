@@ -42,7 +42,7 @@ export function summarizeHours(hours: ForecastHour[]): ForecastPart | null {
 }
 
 /** The lowest wind (m/s) of each step on the Beaufort scale, from 1 (næsten stille) to 12 (orkan). */
-const BEAUFORT_FROM = [0.3, 1.6, 3.4, 5.5, 8, 10.8, 13.9, 17.2, 20.8, 24.5, 28.5, 32.7];
+export const BEAUFORT_FROM = [0.3, 1.6, 3.4, 5.5, 8, 10.8, 13.9, 17.2, 20.8, 24.5, 28.5, 32.7];
 
 /** The wind on the Beaufort scale, 0 to 12 (named in strings.sky.beaufort). */
 export const beaufort = (speed: number) => BEAUFORT_FROM.filter((from) => speed >= from).length;

@@ -13,10 +13,10 @@ export type ReleaseNote = {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-26",
-    summary: "Vejrudsigten viser hele ugen som kurve, og vinden kan ses ved siden af vejret, i vejrudsigten, på himlen og i græsset",
+    summary: "Vejrudsigten viser hele ugen som kurve, og vinden kan ses ved temperaturen, i vejrudsigten, på himlen og i græsset",
     items: [
-      "Ved siden af vejret på Overblik viser en lille vindpose, hvor meget det blæser, efter Beaufort-skalaen: den hænger ned, når det er stille, rejser sig trin for trin og skifter farve, og fra hård kuling kommer der vindstød under den. Fold vejrudsigten ud for at se navnet, fx “Stiv kuling”.",
-      "Vinden kan nu ses med det samme. I vejrudsigten er vinden en stiplet linje nederst i graferne, både for i dag og de næste dage: jo højere den ligger, og jo varmere farven er, jo mere blæser det (grøn er roligt, gul og orange blæser, rød er kuling). På himlen bag appen suser der hvide vindstød forbi, skyerne driver hurtigere, regn og sne falder skråt, og bladene i græsset hvirvler afsted, jo mere det blæser. Er det stille, ligger bladene bare på jorden. Prøv det under Simulér vejr og tid, hvor vinden også kan ændres.",
+      "Ved temperaturen på Overblik står nu, hvor meget det blæser, efter Beaufort-skalaen, fx “Frisk vind” eller “Stiv kuling”. Alle 13 trin er forklaret under Dokumentation, Himmel og vejr.",
+      "Vinden kan nu ses med det samme. I vejrudsigten er vinden en stiplet linje nederst i graferne, både for i dag og de næste dage: jo højere den ligger, og jo varmere farven er, jo mere blæser det (grøn er roligt, gul og orange blæser, rød er kuling). På himlen bag appen suser der hvide vindstød forbi, skyerne driver hurtigere, regn og sne falder skråt, og bladene i græsset hvirvler afsted, jo mere det blæser. Er det stille, ligger bladene bare på jorden.",
       "Vejrudsigten viser nu de næste 6 dage som en temperaturkurve ligesom resten af i dag, i stedet for kun i morgen. Hver dag har sin højeste og laveste temperatur, vejr og nedbør, og du kan holde fingeren på kurven for at se et bestemt tidspunkt.",
     ],
   },
