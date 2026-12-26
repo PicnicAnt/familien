@@ -12,6 +12,13 @@ export type ReleaseNote = {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    date: "2026-12-27",
+    summary: "Vinden kan simuleres",
+    items: [
+      "Under Simulér vejr og tid i vejrudsigten kan du trække i vinden og se, hvordan himlen, bladene i græsset og vindens navn ved temperaturen følger med.",
+    ],
+  },
+  {
     date: "2026-12-26",
     summary: "Vejrudsigten viser hele ugen som kurve, og vinden kan ses ved temperaturen, i vejrudsigten, på himlen og i græsset",
     items: [

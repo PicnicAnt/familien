@@ -528,6 +528,7 @@ export const strings = {
     simulateDay: "Dag",
     simulateWeather: "Vejr",
     simulateTemperature: "Temperatur",
+    simulateWind: "Vind",
     real: "Rigtig",
   },
 

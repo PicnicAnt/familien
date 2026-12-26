@@ -28,10 +28,10 @@ const FORECAST_DAYS = 8;
  * and what the family does on the grass by their schedules (kept on this device).
  * minutes: since midnight; weekday: Monday = 0.
  */
-export type SkySimulation = { minutes?: number; weekday?: number; weather?: WeatherKind; temperature?: number };
+export type SkySimulation = { minutes?: number; weekday?: number; weather?: WeatherKind; temperature?: number; wind?: number };
 
 const isSimulated = (value: SkySimulation) =>
-  value.minutes !== undefined || value.weekday !== undefined || Boolean(value.weather) || value.temperature !== undefined;
+  value.minutes !== undefined || value.weekday !== undefined || Boolean(value.weather) || value.temperature !== undefined || value.wind !== undefined;
 
 /** Now, or the pretend time and day of this week. */
 export function simulatedNow(simulation: SkySimulation): Date {
@@ -43,12 +43,14 @@ export function simulatedNow(simulation: SkySimulation): Date {
 /** The range of the pretend temperature, in °C. */
 const SIMULATED_MIN = -20;
 const SIMULATED_MAX = 35;
+/** The hardest pretend wind, in m/s. */
+const SIMULATED_WIND_MAX = 35;
 const SIMULATION_KEY = "familien.skySimulation";
 
 type SkyState = {
   phase: SkyPhase;
   weather: Weather | null;
-  /** The real wind this hour in m/s, never simulated; null until it is known. */
+  /** The wind this hour in m/s, or the pretend one; null until it is known. */
   wind: number | null;
   /** The real hours of today and the week ahead, never simulated. Null while loading, empty when it failed. */
   forecast: ForecastHour[] | null;
@@ -73,8 +75,7 @@ function readSimulation(): SkySimulation {
     const value = JSON.parse(localStorage.getItem(SIMULATION_KEY) ?? "{}") as SkySimulation;
     if (!value || typeof value !== "object") return {};
     if (typeof value.temperature !== "number") delete value.temperature;
-    // From before: a pretend wind.
-    delete (value as { wind?: unknown }).wind;
+    if (typeof value.wind !== "number") delete value.wind;
     if (typeof value.minutes !== "number") delete value.minutes;
     if (typeof value.weekday !== "number") delete value.weekday;
     // From before: a pretend part of the day, now a time.
@@ -263,7 +264,7 @@ export function SkyProvider({ initialPhase, children }: { initialPhase: SkyPhase
       value={{
         phase: simulation.minutes !== undefined ? phaseForHour(Math.floor(simulation.minutes / 60)) : phase,
         weather: shownWeather,
-        wind: forecast?.find((item) => item.time === hour)?.wind ?? null,
+        wind: simulation.wind ?? forecast?.find((item) => item.time === hour)?.wind ?? null,
         forecast,
         hour,
         simulation,
@@ -632,7 +633,7 @@ export function WeatherPill({ children }: { children: ReactNode }) {
  * sky and the grass look then.
  */
 export function WeatherSimulation() {
-  const { weather, simulation, setSimulation } = useSky();
+  const { weather, wind, simulation, setSimulation } = useSky();
   const [open, setOpen] = useState(false);
   if (!weather) return null;
   return (
@@ -671,6 +672,15 @@ export function WeatherSimulation() {
             shown={weather.temperature}
             text={(temperature) => `${temperature}°`}
             onChange={(temperature) => setSimulation({ temperature })}
+          />
+          <SliderRow
+            label={strings.sky.simulateWind}
+            min={0}
+            max={SIMULATED_WIND_MAX}
+            value={simulation.wind}
+            shown={wind ?? 0}
+            text={strings.sky.hourWind}
+            onChange={(speed) => setSimulation({ wind: speed })}
           />
         </div>
       </Fold>
@@ -752,7 +762,7 @@ function TimeRow({ value, onChange }: { value: number | undefined; onChange: (va
   );
 }
 
-/** "Rigtig" or a pretend number, such as the temperature, on a slider. */
+/** "Rigtig" or a pretend temperature or wind on a slider. */
 function SliderRow({
   label,
   min,
