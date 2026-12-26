@@ -484,6 +484,22 @@ export const strings = {
     hourWind: (speed: number) => `${speed} m/s`,
     degrees: (low: number, high: number) => (low === high ? `${low}°` : `${low}° til ${high}°`),
     wind: (speed: number) => `vind op til ${speed} m/s`,
+    /** The Beaufort scale, 0 to 12. */
+    beaufort: [
+      "Stille",
+      "Næsten stille",
+      "Svag vind",
+      "Let vind",
+      "Jævn vind",
+      "Frisk vind",
+      "Hård vind",
+      "Stiv kuling",
+      "Hård kuling",
+      "Stormende kuling",
+      "Storm",
+      "Stærk storm",
+      "Orkan",
+    ],
     wet: (mm: string) => `${mm} mm`,
     /** Simulating another time of day or weather (under the forecast). */
     simulate: "Simulér vejr og tid",

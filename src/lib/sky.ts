@@ -41,15 +41,19 @@ export function summarizeHours(hours: ForecastHour[]): ForecastPart | null {
   };
 }
 
-export type WindStrength = "light" | "moderate" | "fresh" | "strong" | "gale";
+/** The lowest wind (m/s) of each step on the Beaufort scale, from 1 (næsten stille) to 12 (orkan). */
+const BEAUFORT_FROM = [0.3, 1.6, 3.4, 5.5, 8, 10.8, 13.9, 17.2, 20.8, 24.5, 28.5, 32.7];
 
-/** How hard it blows, by the usual limits for m/s (Beaufort 0–3, 4, 5, 6 and 7 up). */
-export function windStrength(speed: number): WindStrength {
-  if (speed >= 14) return "gale";
-  if (speed >= 11) return "strong";
-  if (speed >= 8) return "fresh";
-  if (speed >= 5) return "moderate";
-  return "light";
+/** The wind on the Beaufort scale, 0 to 12 (named in strings.sky.beaufort). */
+export const beaufort = (speed: number) => BEAUFORT_FROM.filter((from) => speed >= from).length;
+
+/** The wind's colour: green up to 4 on the scale, yellow at 5, orange at 6, and red from 7 (kuling). */
+export function windColor(speed: number): string {
+  const step = beaufort(speed);
+  if (step >= 7) return "#ff6b6b";
+  if (step === 6) return "#ff9a4d";
+  if (step === 5) return "#ffc94d";
+  return "#7ee0c3";
 }
 
 /** Aabybro: used for the weather when the phone doesn't share its location. */

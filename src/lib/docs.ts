@@ -307,7 +307,7 @@ export const OTHER_FLOWS: FlowDoc[] = [
     id: "himmel",
     title: "Himmel og vejr",
     text: [
-      "Himlen følger tiden på dagen og vejret i Aabybro fra Open-Meteo, med en svag farve efter temperaturen. Vinden kan ses på himlen: jo mere det blæser, jo flere og hurtigere hvide vindstød, jo hurtigere skyer, og jo mere skrå regn og sne. Bladene i græsset ligger stille i svag vind og hvirvler afsted fra 4 m/s.",
+      "Himlen følger tiden på dagen og vejret i Aabybro fra Open-Meteo, med en svag farve efter temperaturen. Vinden kan ses på himlen: jo mere det blæser, jo flere og hurtigere hvide vindstød, jo hurtigere skyer, og jo mere skrå regn og sne. Vindposen ved siden af vejret følger Beaufort-skalaen fra 0 (stille) til 12 (orkan). Bladene i græsset ligger stille i svag vind og hvirvler afsted fra 4 m/s.",
       "Tryk på vejret på Overblik for at folde vejrudsigten ud. Den viser resten af i dag som en temperaturkurve, farvet efter vejret (gul er sol, grå er skyer, blå er regn, hvid er sne), med vinden som en stiplet linje nederst (højere og fra grøn over gul og orange til rød fra 14 m/s, jo mere det blæser), og de næste 6 dage som en kurve af samme slags, hvor hver dag har sin højeste og laveste temperatur, vejr og nedbør, også med vinden som stiplet linje. Hold fingeren på en kurve for at læse et bestemt tidspunkt. Den hentes sammen med vejret, højst hver halve time, og viser altid det rigtige vejr, også når noget andet simuleres.",
       "Nederst i vejrudsigten kan Simulér vejr og tid foldes ud for at prøve et andet klokkeslæt og en anden ugedag, andet vejr, en anden temperatur og en anden vind. Klokkeslættet og dagen styrer også, hvad familien laver efter deres skema.",
     ],

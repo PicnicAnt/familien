@@ -64,7 +64,7 @@ export function Grass() {
       )}
       {weather && (
         <div aria-hidden className={`pointer-events-none fixed inset-x-0 -z-10 h-[84px] overflow-x-clip sm:h-[96px] ${MEADOW_FLOOR}`}>
-          <Leaves wind={wind} />
+          <Leaves wind={wind ?? 0} />
         </div>
       )}
     </>

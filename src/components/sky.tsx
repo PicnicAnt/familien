@@ -4,8 +4,10 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import {
   HOME,
   SKIES,
+  beaufort,
   phaseForHour,
   weatherKind,
+  windColor,
   type ForecastHour,
   type SkyPhase,
   type Weather,
@@ -43,14 +45,14 @@ export function simulatedNow(simulation: SkySimulation): Date {
 const SIMULATED_MIN = -20;
 const SIMULATED_MAX = 35;
 /** The hardest pretend wind, in m/s. */
-const SIMULATED_WIND_MAX = 30;
+const SIMULATED_WIND_MAX = 35;
 const SIMULATION_KEY = "familien.skySimulation";
 
 type SkyState = {
   phase: SkyPhase;
   weather: Weather | null;
-  /** The wind this hour in m/s, or the pretend one; 0 until it is known. */
-  wind: number;
+  /** The wind this hour in m/s, or the pretend one; null until it is known. */
+  wind: number | null;
   /** The real hours of today and the week ahead, never simulated. Null while loading, empty when it failed. */
   forecast: ForecastHour[] | null;
   /** The current hour in the family's time zone, "2026-12-24T09:00"; null before the browser has started. */
@@ -62,7 +64,7 @@ type SkyState = {
 const SkyContext = createContext<SkyState>({
   phase: "night",
   weather: null,
-  wind: 0,
+  wind: null,
   forecast: null,
   hour: null,
   simulation: {},
@@ -263,7 +265,7 @@ export function SkyProvider({ initialPhase, children }: { initialPhase: SkyPhase
       value={{
         phase: simulation.minutes !== undefined ? phaseForHour(Math.floor(simulation.minutes / 60)) : phase,
         weather: shownWeather,
-        wind: simulation.wind ?? forecast?.find((item) => item.time === hour)?.wind ?? 0,
+        wind: simulation.wind ?? forecast?.find((item) => item.time === hour)?.wind ?? null,
         forecast,
         hour,
         simulation,
@@ -464,7 +466,8 @@ function Leaning({ lean, children }: { lean: number; children: ReactNode }) {
 
 /** The animated sky behind every page: gradient, sun or moon, stars, clouds, wind, rain or snow. */
 export function SkyBackground() {
-  const { phase, weather, wind } = useSky();
+  const { phase, weather, wind: knownWind } = useSky();
+  const wind = knownWind ?? 0;
   const sky = SKIES[phase];
   // Until the weather is known, only the gradient (and the stars at night): a sun drawn
   // for "clear" would flash and vanish when the weather turns out to be rain.
@@ -590,14 +593,55 @@ export const WEATHER_TEXT = {
 } as const;
 
 
+/** A windsock: it hangs in a calm and rises with each step on the Beaufort scale; from 8 with gusts under it. */
+function Windsock({ speed }: { speed: number }) {
+  const step = beaufort(speed);
+  const color = windColor(speed);
+  const gusts = step >= 12 ? 3 : step >= 10 ? 2 : step >= 8 ? 1 : 0;
+  return (
+    <svg aria-hidden width="26" height="26" viewBox="0 0 32 32" className="-my-0.5 shrink-0">
+      <path d="M5 3v27" stroke="#c3cee8" strokeWidth="2" strokeLinecap="round" />
+      <g transform={`rotate(${Math.max(0, 80 - step * 11.5)} 5 9)`}>
+        <g
+          className="sky-anim"
+          style={{
+            transformOrigin: "5px 9px",
+            animationName: step > 0 ? "sock-flap" : undefined,
+            animationDuration: `${Math.max(0.25, 1.8 - step * 0.16).toFixed(2)}s`,
+            animationTimingFunction: "ease-in-out",
+            animationDirection: "alternate",
+          }}
+        >
+          {/* Five bands, narrower towards the end. */}
+          {[0, 1, 2, 3, 4].map((band) => {
+            const [from, to] = [6 + band * 4.8, 6 + (band + 1) * 4.8];
+            const [wide, narrow] = [5 - band * 0.6, 5 - (band + 1) * 0.6];
+            return (
+              <path
+                key={band}
+                d={`M${from} ${9 - wide}L${to} ${9 - narrow}V${9 + narrow}L${from} ${9 + wide}Z`}
+                fill={band % 2 === 0 ? color : "#ffffff"}
+              />
+            );
+          })}
+        </g>
+      </g>
+      {Array.from({ length: gusts }, (_, index) => (
+        <path key={index} d={`M${10 + index * 2} ${19 + index * 5}h${18 - index * 3}`} stroke={color} strokeWidth="2" strokeLinecap="round" />
+      ))}
+    </svg>
+  );
+}
+
 /**
- * "Regn, 6° · Aabybro". Hidden until the weather is known. A tap opens the forecast (`children`).
+ * "Regn, 6° · Aabybro", and a windsock beside it. Hidden until the weather is known. A tap opens the forecast (`children`).
  */
 export function WeatherPill({ children }: { children: ReactNode }) {
-  const { weather, simulation } = useSky();
+  const { weather, wind, simulation } = useSky();
   const [open, setOpen] = useState(false);
   if (!weather) return null;
   const simulated = isSimulated(simulation);
+  const windName = strings.sky.beaufort[beaufort(wind ?? 0)];
   const text = `${WEATHER_TEXT[weather.kind]}, ${weather.temperature}°${weather.place ? ` · ${weather.place}` : ""}`;
   return (
     <div className="mt-2">
@@ -605,11 +649,20 @@ export function WeatherPill({ children }: { children: ReactNode }) {
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        className="sky-chip inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium"
+        className="flex flex-wrap items-center gap-2 text-left text-sm font-medium"
       >
-        {text}
-        {simulated && (
-          <span className="rounded-full bg-lilac px-2 text-xs font-semibold text-night">{strings.sky.simulated}</span>
+        <span className="sky-chip inline-flex items-center gap-2 rounded-full px-3 py-1">
+          {text}
+          {simulated && (
+            <span className="rounded-full bg-lilac px-2 text-xs font-semibold text-night">{strings.sky.simulated}</span>
+          )}
+        </span>
+        {wind !== null && (
+          // Its name is written out while the forecast is open.
+          <span className="sky-chip inline-flex items-center gap-1.5 rounded-full px-2 py-1" title={windName}>
+            <Windsock speed={wind} />
+            <span className={open ? "pr-1" : "sr-only"}>{windName}</span>
+          </span>
         )}
       </button>
       {/* The full width of the page: the header keeps room on the right (pr-24) for the sun. */}
@@ -670,7 +723,7 @@ export function WeatherSimulation() {
             min={0}
             max={SIMULATED_WIND_MAX}
             value={simulation.wind}
-            shown={wind}
+            shown={wind ?? 0}
             text={strings.sky.hourWind}
             onChange={(speed) => setSimulation({ wind: speed })}
           />

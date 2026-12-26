@@ -5,7 +5,7 @@ import { Card } from "@/components/card";
 import { WEATHER_TEXT, WeatherSimulation, useSky } from "@/components/sky";
 import { Bone } from "@/components/skeleton";
 import { addDaysIso, LOCALE } from "@/lib/dates";
-import { summarizeHours, windStrength, type ForecastHour, type ForecastPart, type WeatherKind, type WindStrength } from "@/lib/sky";
+import { summarizeHours, windColor, type ForecastHour, type ForecastPart, type WeatherKind } from "@/lib/sky";
 import { strings } from "@/lib/strings";
 
 /** The days after today that are shown, so today and they are a whole week. */
@@ -121,15 +121,6 @@ const KIND_COLOR: Record<WeatherKind, string> = {
   snow: "#ffffff",
 };
 
-/** The wind line's colour: the redder, the harder it blows. */
-const WIND_COLOR: Record<WindStrength, string> = {
-  light: "#7ee0c3",
-  moderate: "#7ee0c3",
-  fresh: "#ffc94d",
-  strong: "#ff9a4d",
-  gale: "#ff6b6b",
-};
-const windColor = (speed: number) => WIND_COLOR[windStrength(speed)];
 /** The wind that reaches the top of its strip (m/s). The same every day, so its height tells the strength. */
 const WIND_TOP = 20;
 
