@@ -12,6 +12,13 @@ export type ReleaseNote = {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    date: "2026-12-26",
+    summary: "Vejrudsigten viser hele ugen som kurve",
+    items: [
+      "Vejrudsigten viser nu de næste 6 dage som en temperaturkurve ligesom resten af i dag, i stedet for kun i morgen. Hver dag har sin højeste og laveste temperatur, vejr og nedbør, og du kan holde fingeren på kurven for at se et bestemt tidspunkt.",
+    ],
+  },
+  {
     date: "2026-12-25",
     summary: "Trustpilot-score på alle links på ønskesedler, en række fejl rettet og strammere sikkerhed",
     items: [

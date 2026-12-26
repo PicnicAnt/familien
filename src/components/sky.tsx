@@ -45,7 +45,7 @@ const SIMULATION_KEY = "familien.skySimulation";
 type SkyState = {
   phase: SkyPhase;
   weather: Weather | null;
-  /** The real hours of today and tomorrow, never simulated. Null while loading, empty when it failed. */
+  /** The real hours of today and the week ahead, never simulated. Null while loading, empty when it failed. */
   forecast: ForecastHour[] | null;
   /** The current hour in the family's time zone, "2026-12-24T09:00"; null before the browser has started. */
   hour: string | null;
@@ -148,7 +148,7 @@ async function loadWeather(): Promise<CachedWeather | null> {
   const response = await fetch(
     `${WEATHER_API}?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,weather_code` +
       `&hourly=temperature_2m,weather_code,is_day,precipitation,wind_speed_10m&wind_speed_unit=ms` +
-      `&timezone=${encodeURIComponent(TIME_ZONE)}&forecast_days=3`,
+      `&timezone=${encodeURIComponent(TIME_ZONE)}&forecast_days=8`,
   );
   if (!response.ok) return null;
   const body = (await response.json()) as {
