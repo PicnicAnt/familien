@@ -27,10 +27,10 @@ const FORECAST_DAYS = 8;
  * and what the family does on the grass by their schedules (kept on this device).
  * minutes: since midnight; weekday: Monday = 0.
  */
-export type SkySimulation = { minutes?: number; weekday?: number; weather?: WeatherKind; temperature?: number };
+export type SkySimulation = { minutes?: number; weekday?: number; weather?: WeatherKind; temperature?: number; wind?: number };
 
 const isSimulated = (value: SkySimulation) =>
-  value.minutes !== undefined || value.weekday !== undefined || Boolean(value.weather) || value.temperature !== undefined;
+  value.minutes !== undefined || value.weekday !== undefined || Boolean(value.weather) || value.temperature !== undefined || value.wind !== undefined;
 
 /** Now, or the pretend time and day of this week. */
 export function simulatedNow(simulation: SkySimulation): Date {
@@ -42,11 +42,15 @@ export function simulatedNow(simulation: SkySimulation): Date {
 /** The range of the pretend temperature, in °C. */
 const SIMULATED_MIN = -20;
 const SIMULATED_MAX = 35;
+/** The hardest pretend wind, in m/s. */
+const SIMULATED_WIND_MAX = 30;
 const SIMULATION_KEY = "familien.skySimulation";
 
 type SkyState = {
   phase: SkyPhase;
   weather: Weather | null;
+  /** The wind this hour in m/s, or the pretend one; 0 until it is known. */
+  wind: number;
   /** The real hours of today and the week ahead, never simulated. Null while loading, empty when it failed. */
   forecast: ForecastHour[] | null;
   /** The current hour in the family's time zone, "2026-12-24T09:00"; null before the browser has started. */
@@ -58,6 +62,7 @@ type SkyState = {
 const SkyContext = createContext<SkyState>({
   phase: "night",
   weather: null,
+  wind: 0,
   forecast: null,
   hour: null,
   simulation: {},
@@ -69,6 +74,7 @@ function readSimulation(): SkySimulation {
     const value = JSON.parse(localStorage.getItem(SIMULATION_KEY) ?? "{}") as SkySimulation;
     if (!value || typeof value !== "object") return {};
     if (typeof value.temperature !== "number") delete value.temperature;
+    if (typeof value.wind !== "number") delete value.wind;
     if (typeof value.minutes !== "number") delete value.minutes;
     if (typeof value.weekday !== "number") delete value.weekday;
     // From before: a pretend part of the day, now a time.
@@ -257,6 +263,7 @@ export function SkyProvider({ initialPhase, children }: { initialPhase: SkyPhase
       value={{
         phase: simulation.minutes !== undefined ? phaseForHour(Math.floor(simulation.minutes / 60)) : phase,
         weather: shownWeather,
+        wind: simulation.wind ?? forecast?.find((item) => item.time === hour)?.wind ?? 0,
         forecast,
         hour,
         simulation,
@@ -407,9 +414,57 @@ function temperatureTint(temperature: number): { color: string; opacity: number 
   return { color: "#7fc8ff", opacity: Math.min(-temperature / 15, 1) * 0.16 };
 }
 
-/** The animated sky behind every page: gradient, sun or moon, stars, clouds, rain or snow. */
+/** From this wind (m/s) gusts are drawn on the sky. */
+const GUSTS_FROM = 4;
+const GUST_PATHS = [
+  "M2 24h118a11 11 0 1 0-11-11",
+  "M2 12h96c14 0 24 4 24 12s-12 9-14 2",
+  "M2 18c30-10 52 8 84 0s40-6 52-2",
+];
+
+/** White streaks blown across the sky: more, faster and clearer the harder it blows. */
+function Gusts({ wind }: { wind: number }) {
+  if (wind < GUSTS_FROM) return null;
+  const count = Math.min(16, Math.round(wind * 0.8));
+  // Half of each cycle is the way across (sky-wind).
+  const cycle = 44 / wind;
+  return Array.from({ length: count }, (_, index) => (
+    <svg
+      key={index}
+      className="sky-anim absolute left-0 fill-none stroke-[#fff] opacity-0"
+      style={{
+        // Spread evenly down the screen, but not in order.
+        top: `${2 + ((index * 37) % 90)}%`,
+        ["--gust" as string]: Math.min(0.6, 0.2 + wind * 0.02),
+        animationName: "sky-wind",
+        animationDuration: `${(cycle * (1 + (index % 4) * 0.15)).toFixed(2)}s`,
+        animationDelay: `${(-cycle * ((index * 0.618) % 1)).toFixed(2)}s`,
+      }}
+      width={110 + (index % 3) * 40}
+      viewBox="0 0 140 30"
+      strokeWidth="2"
+      strokeLinecap="round"
+    >
+      <path d={GUST_PATHS[index % GUST_PATHS.length]} />
+    </svg>
+  ));
+}
+
+/** Rain or snow leaning with the wind. Starts further left, so the lean leaves no empty corner. */
+function Leaning({ lean, children }: { lean: number; children: ReactNode }) {
+  return (
+    <div
+      className="absolute inset-y-0 right-0 origin-top"
+      style={{ left: `${-lean * 100}vh`, transform: `skewX(${Math.atan(lean)}rad)` }}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** The animated sky behind every page: gradient, sun or moon, stars, clouds, wind, rain or snow. */
 export function SkyBackground() {
-  const { phase, weather } = useSky();
+  const { phase, weather, wind } = useSky();
   const sky = SKIES[phase];
   // Until the weather is known, only the gradient (and the stars at night): a sun drawn
   // for "clear" would flash and vanish when the weather turns out to be rain.
@@ -421,6 +476,12 @@ export function SkyBackground() {
   // The night has its own, fuller sky (NightSky).
   const starCount = phase === "evening" && clear ? 6 : 0;
   const cloudCount = !known ? 0 : clear ? (phase === "day" ? 1 : 0) : 3;
+
+  // How far rain and snow are blown aside for each step down, and more of them for the wider sky.
+  const lean = Math.min(1, wind * (kind === "snow" ? 0.06 : 0.035));
+  const drops = (count: number) => Math.round(count * (1 + lean));
+  // As before in a gentle wind (4 m/s), slower in a calm, and up to five times as fast in a storm.
+  const cloudSpeed = Math.min(5, 0.4 + wind * 0.15);
 
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" style={{ background: sky.base }}>
@@ -473,8 +534,8 @@ export function SkyBackground() {
             top: 40 + index * 70,
             opacity: clear ? 0.5 : 0.9 - index * 0.15,
             animationName: "sky-drift",
-            animationDuration: `${70 + index * 25}s`,
-            animationDelay: `${-(index * 31 + 10)}s`,
+            animationDuration: `${((70 + index * 25) / cloudSpeed).toFixed(1)}s`,
+            animationDelay: `${(-(index * 31 + 10) / cloudSpeed).toFixed(1)}s`,
           }}
           width={150 - index * 25}
           height={62 - index * 10}
@@ -486,26 +547,28 @@ export function SkyBackground() {
           />
         </svg>
       ))}
-      {kind === "rain" &&
-        Array.from({ length: 40 }, (_, index) => (
+      {known && <Gusts wind={wind} />}
+      {kind === "rain" && <Leaning lean={lean}>
+        {Array.from({ length: drops(40) }, (_, index) => (
           <span
             key={index}
             className="sky-anim absolute top-0 h-3.5 w-[1.5px] rounded-full bg-[#9fc3ff] opacity-50"
             style={{
-              left: `${(index * 2.5 + (index % 3) * 1.3) % 100}%`,
+              left: `${((index * 100) / drops(40) + (index % 3) * 1.3) % 100}%`,
               animationName: "sky-rain",
               animationDuration: `${0.8 + (index % 4) * 0.15}s`,
               animationDelay: `${-((index * 0.37) % 1.5)}s`,
             }}
           />
         ))}
-      {kind === "snow" &&
-        Array.from({ length: 34 }, (_, index) => (
+      </Leaning>}
+      {kind === "snow" && <Leaning lean={lean}>
+        {Array.from({ length: drops(34) }, (_, index) => (
           <span
             key={index}
             className="sky-anim absolute top-0 rounded-full bg-[#fff] opacity-80"
             style={{
-              left: `${(index * 3 + (index % 4) * 1.7) % 100}%`,
+              left: `${((index * 100) / drops(34) + (index % 4) * 1.7) % 100}%`,
               width: 3 + (index % 3),
               height: 3 + (index % 3),
               animationName: "sky-snow",
@@ -514,6 +577,7 @@ export function SkyBackground() {
             }}
           />
         ))}
+      </Leaning>}
     </div>
   );
 }
@@ -561,7 +625,7 @@ export function WeatherPill({ children }: { children: ReactNode }) {
  * sky and the grass look then.
  */
 export function WeatherSimulation() {
-  const { weather, simulation, setSimulation } = useSky();
+  const { weather, wind, simulation, setSimulation } = useSky();
   const [open, setOpen] = useState(false);
   if (!weather) return null;
   return (
@@ -592,7 +656,24 @@ export function WeatherSimulation() {
             value={simulation.weather}
             onChange={(kind) => setSimulation({ weather: kind })}
           />
-          <TemperatureRow value={simulation.temperature} shown={weather.temperature} onChange={(temperature) => setSimulation({ temperature })} />
+          <SliderRow
+            label={strings.sky.simulateTemperature}
+            min={SIMULATED_MIN}
+            max={SIMULATED_MAX}
+            value={simulation.temperature}
+            shown={weather.temperature}
+            text={(temperature) => `${temperature}°`}
+            onChange={(temperature) => setSimulation({ temperature })}
+          />
+          <SliderRow
+            label={strings.sky.simulateWind}
+            min={0}
+            max={SIMULATED_WIND_MAX}
+            value={simulation.wind}
+            shown={wind}
+            text={strings.sky.hourWind}
+            onChange={(speed) => setSimulation({ wind: speed })}
+          />
         </div>
       </Fold>
     </div>
@@ -673,20 +754,29 @@ function TimeRow({ value, onChange }: { value: number | undefined; onChange: (va
   );
 }
 
-/** "Rigtig" or a pretend temperature on a slider. */
-function TemperatureRow({
+/** "Rigtig" or a pretend temperature or wind on a slider. */
+function SliderRow({
+  label,
+  min,
+  max,
   value,
   shown,
+  text,
   onChange,
 }: {
+  label: string;
+  min: number;
+  max: number;
   value: number | undefined;
+  /** The one that is used now, real or not. */
   shown: number;
+  text: (value: number) => string;
   onChange: (value: number | undefined) => void;
 }) {
   const real = value === undefined;
   return (
     <fieldset>
-      <legend className="mb-1.5 text-xs font-medium text-stone-700">{strings.sky.simulateTemperature}</legend>
+      <legend className="mb-1.5 text-xs font-medium text-stone-700">{label}</legend>
       <div className="flex items-center gap-3">
         <button
           type="button"
@@ -700,16 +790,16 @@ function TemperatureRow({
         </button>
         <input
           type="range"
-          min={SIMULATED_MIN}
-          max={SIMULATED_MAX}
+          min={min}
+          max={max}
           step={1}
-          value={Math.min(Math.max(shown, SIMULATED_MIN), SIMULATED_MAX)}
+          value={Math.min(Math.max(shown, min), max)}
           onChange={(event) => onChange(Number(event.target.value))}
-          aria-label={strings.sky.simulateTemperature}
-          aria-valuetext={`${shown}°`}
+          aria-label={label}
+          aria-valuetext={text(shown)}
           className={`min-w-0 flex-1 accent-lilac ${real ? "opacity-60" : ""}`}
         />
-        <span className="w-10 shrink-0 text-right text-sm font-semibold text-stone-800 tabular-nums">{shown}°</span>
+        <span className="w-14 shrink-0 text-right text-sm font-semibold whitespace-nowrap text-stone-800 tabular-nums">{text(shown)}</span>
       </div>
     </fieldset>
   );

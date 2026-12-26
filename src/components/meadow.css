@@ -366,3 +366,17 @@ body:has(.minigame-see-through) [data-page] {
   85% { translate: 0 -10px; }
   to { translate: 0 0; }
 }
+
+/* A leaf in the wind (Leaves in meadow-weather.tsx): across the grass, hopping and rolling. */
+@keyframes leaf-blow {
+  from { transform: translateX(-40px); }
+  to { transform: translateX(105vw); }
+}
+@keyframes leaf-hop {
+  from { transform: translateY(0); }
+  to { transform: translateY(var(--hop)); }
+}
+@keyframes leaf-roll {
+  from { transform: rotate(0); }
+  to { transform: rotate(360deg); }
+}

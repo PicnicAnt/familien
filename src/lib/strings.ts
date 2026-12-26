@@ -484,6 +484,7 @@ export const strings = {
     hourWind: (speed: number) => `${speed} m/s`,
     degrees: (low: number, high: number) => (low === high ? `${low}°` : `${low}° til ${high}°`),
     wind: (speed: number) => `vind op til ${speed} m/s`,
+    windStrength: { light: "Svag vind", moderate: "Jævn vind", fresh: "Frisk vind", strong: "Hård vind", gale: "Kuling" },
     wet: (mm: string) => `${mm} mm`,
     /** Simulating another time of day or weather (under the forecast). */
     simulate: "Simulér vejr og tid",
@@ -492,6 +493,7 @@ export const strings = {
     simulateDay: "Dag",
     simulateWeather: "Vejr",
     simulateTemperature: "Temperatur",
+    simulateWind: "Vind",
     real: "Rigtig",
   },
 

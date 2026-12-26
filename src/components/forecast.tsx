@@ -5,7 +5,7 @@ import { Card } from "@/components/card";
 import { WEATHER_TEXT, WeatherSimulation, useSky } from "@/components/sky";
 import { Bone } from "@/components/skeleton";
 import { addDaysIso, LOCALE } from "@/lib/dates";
-import { summarizeHours, type ForecastHour, type ForecastPart, type WeatherKind } from "@/lib/sky";
+import { summarizeHours, windStrength, type ForecastHour, type ForecastPart, type WeatherKind, type WindStrength } from "@/lib/sky";
 import { strings } from "@/lib/strings";
 
 /** The days after today that are shown, so today and they are a whole week. */
@@ -160,7 +160,7 @@ const readHour = (time: string, item: ForecastHour) =>
     .filter(Boolean)
     .join(" · ");
 
-/** The temperature from now to midnight. A few hours have their temperature, icon and rain. */
+/** The temperature from now to midnight. A few hours have their temperature, icon, rain and wind. */
 function TodayGraph({ hours }: { hours: ForecastHour[] }) {
   const step = Math.ceil(hours.length / MAX_LABELS);
   const describe = (item: ForecastHour) => readHour(item.time.slice(11, 16), item);
@@ -168,6 +168,7 @@ function TodayGraph({ hours }: { hours: ForecastHour[] }) {
     <Graph
       title={strings.sky.restOfToday}
       today
+      showWind
       hours={hours}
       summary={summarizeHours(hours)}
       describe={describe}
@@ -250,6 +251,7 @@ function Graph({
   describe,
   spoken,
   marks,
+  showWind = false,
   dividers = [],
 }: {
   title: string;
@@ -261,6 +263,8 @@ function Graph({
   /** The graph for a screen reader. */
   spoken: string[];
   marks: Mark[];
+  /** The wind under each mark. */
+  showWind?: boolean;
   /** Hours (as indexes) with a line, where a new day starts. */
   dividers?: number[];
 }) {
@@ -270,6 +274,7 @@ function Graph({
   const temperatures = hours.map((item) => item.temperature);
   const middle = (Math.min(...temperatures) + Math.max(...temperatures)) / 2;
   const span = Math.max(MIN_SPAN, Math.max(...temperatures) - Math.min(...temperatures));
+  const hasWet = marks.some(({ part }) => part && wetText(part.wet));
   const hasLows = marks.some((mark) => mark.low);
   const xOf = (index: number) => (index / last) * BOX;
   // Room above for the numbers, and below as well when there are some there.
@@ -362,7 +367,7 @@ function Graph({
               </>
             )}
           </div>
-          <div className={`relative ${marks.some(({ part }) => part && wetText(part.wet)) ? "h-[4.5rem]" : "h-14"}`}>
+          <div className={`relative ${showWind ? (hasWet ? "h-[7.25rem]" : "h-[6.25rem]") : hasWet ? "h-[4.5rem]" : "h-14"}`}>
             {marks.map(({ key, at: index, part, name }) => (
               <span
                 key={key}
@@ -371,13 +376,42 @@ function Graph({
               >
                 {part && <WeatherIcon kind={part.kind} light={part.light} size={26} />}
                 <span className="text-xs text-stone-500">{name}</span>
-                {part && <span className="text-[0.6875rem] whitespace-nowrap text-sky-300">{wetText(part.wet)}</span>}
+                {part && hasWet && <span className="h-4 text-[0.6875rem] whitespace-nowrap text-sky-300">{wetText(part.wet)}</span>}
+                {part && showWind && (
+                  <>
+                    <WindIcon speed={part.wind} />
+                    <span className="text-[0.6875rem] leading-4 whitespace-nowrap text-stone-700">{strings.sky.hourWind(part.wind)}</span>
+                  </>
+                )}
               </span>
             ))}
           </div>
         </div>
       </div>
     </>
+  );
+}
+
+/** Streaks and colour for each strength: the harder it blows, the more and the redder. */
+const WIND_LOOK: Record<WindStrength, { streaks: number; color: string }> = {
+  light: { streaks: 1, color: "#7ee0c3" },
+  moderate: { streaks: 2, color: "#7ee0c3" },
+  fresh: { streaks: 3, color: "#ffc94d" },
+  strong: { streaks: 3, color: "#ff9a4d" },
+  gale: { streaks: 3, color: "#ff6b6b" },
+};
+const WIND_STREAKS = ["M3 16h23", "M3 10h15a3.5 3.5 0 1 0-3.5-3.5", "M3 22h17a3.5 3.5 0 1 1-3.5 3.5"];
+
+/** Three streaks of wind, as many of them lit as it blows. */
+function WindIcon({ speed }: { speed: number }) {
+  const strength = windStrength(speed);
+  const { streaks, color } = WIND_LOOK[strength];
+  return (
+    <svg width="28" height="28" viewBox="0 0 32 32" role="img" aria-label={strings.sky.windStrength[strength]} fill="none" strokeWidth="2.6" strokeLinecap="round" className="mt-0.5">
+      {WIND_STREAKS.map((path, index) => (
+        <path key={path} d={path} stroke={index < streaks ? color : "#ffffff"} opacity={index < streaks ? 1 : 0.15} />
+      ))}
+    </svg>
   );
 }
 

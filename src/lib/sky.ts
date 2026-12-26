@@ -41,6 +41,17 @@ export function summarizeHours(hours: ForecastHour[]): ForecastPart | null {
   };
 }
 
+export type WindStrength = "light" | "moderate" | "fresh" | "strong" | "gale";
+
+/** How hard it blows, by the usual limits for m/s (Beaufort 0–3, 4, 5, 6 and 7 up). */
+export function windStrength(speed: number): WindStrength {
+  if (speed >= 14) return "gale";
+  if (speed >= 11) return "strong";
+  if (speed >= 8) return "fresh";
+  if (speed >= 5) return "moderate";
+  return "light";
+}
+
 /** Aabybro: used for the weather when the phone doesn't share its location. */
 export const HOME = { latitude: 57.162, longitude: 9.731, name: "Aabybro" };
 

@@ -150,3 +150,78 @@ export function GroundWeather({ kind, phase }: { kind: WeatherKind; phase: SkyPh
     </div>
   );
 }
+
+const LEAF_COLORS = ["#d98a3d", "#c9603a", "#e0b04a", "#a8573a", "#8f9a45"];
+/** From this wind (m/s) leaves blow along the ground. */
+const LEAVES_FROM = 4;
+/** Leaves lying on the grass in a calm. */
+const RESTING_LEAVES = 7;
+
+function Leaf({ index }: { index: number }) {
+  const size = 11 + (index % 3) * 2;
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" className="block">
+      <path d="M2 14C1 6 6 1 14 2c1 8-4 13-12 12z" fill={LEAF_COLORS[index % LEAF_COLORS.length]} />
+      <path d="M1 15 11 5" stroke="rgba(60,30,15,0.55)" strokeWidth="1.2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Leaves on the grass: they lie still in a calm; the harder it blows, the more of them tumble past, faster and higher. */
+export function Leaves({ wind }: { wind: number }) {
+  const blowing = wind >= LEAVES_FROM ? Math.min(16, Math.round(2 + wind * 0.6)) : 0;
+  const resting = Math.max(0, RESTING_LEAVES - Math.floor(blowing / 2));
+  const spot = (index: number) => 6 + ((index * 41) % 56);
+  // Seconds across the screen, and how high they are thrown (px).
+  const across = 60 / Math.max(wind, 1);
+  const hop = Math.min(70, 6 + wind * 2.6);
+  return (
+    <>
+      {Array.from({ length: resting }, (_, index) => (
+        <span
+          key={`rest${index}`}
+          className="absolute"
+          style={{ left: `${4 + ((index * 61.8) % 92)}%`, bottom: spot(index), transform: `rotate(${index * 73}deg)` }}
+        >
+          <Leaf index={index} />
+        </span>
+      ))}
+      {Array.from({ length: blowing }, (_, index) => {
+        const pace = across * (0.8 + (index % 5) * 0.12);
+        const roll = 0.7 + (index % 4) * 0.17;
+        return (
+          <span
+            key={`blow${index}`}
+            className="sky-anim absolute left-0"
+            style={{
+              bottom: spot(index + 3),
+              // Where it lies with reduced motion.
+              transform: `translateX(${(index * 61.8) % 95}vw)`,
+              animationName: "leaf-blow",
+              animationDuration: `${pace.toFixed(2)}s`,
+              animationDelay: `${(-pace * ((index * 0.618) % 1)).toFixed(2)}s`,
+            }}
+          >
+            <span
+              className="sky-anim block"
+              style={{
+                ["--hop" as string]: `${(-hop * (0.5 + (index % 3) * 0.25)).toFixed(0)}px`,
+                animationName: "leaf-hop",
+                animationDuration: `${roll.toFixed(2)}s`,
+                animationTimingFunction: "ease-out",
+                animationDirection: "alternate",
+              }}
+            >
+              <span
+                className="sky-anim block"
+                style={{ animationName: "leaf-roll", animationDuration: `${(roll * 1.4).toFixed(2)}s` }}
+              >
+                <Leaf index={index} />
+              </span>
+            </span>
+          </span>
+        );
+      })}
+    </>
+  );
+}

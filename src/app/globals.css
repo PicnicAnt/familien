@@ -83,6 +83,13 @@ h2 {
   50% { transform: translate(14px, 55vh); }
   100% { transform: translate(0, 110vh); }
 }
+/* A gust: across the sky in the first part of each cycle, then away until the next. */
+@keyframes sky-wind {
+  0% { opacity: 0; transform: translateX(-220px); }
+  8% { opacity: var(--gust); }
+  42% { opacity: var(--gust); }
+  50%, 100% { opacity: 0; transform: translateX(110vw); }
+}
 @keyframes sky-glow {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.07); }

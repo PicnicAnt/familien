@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { simulatedNow, useSky, type SkySimulation } from "@/components/sky";
 import { Character } from "@/components/meadow-character";
-import { GroundWeather, SnowCover } from "@/components/meadow-weather";
+import { GroundWeather, Leaves, SnowCover } from "@/components/meadow-weather";
 import { Minigame } from "@/components/minigames";
 import { strings } from "@/lib/strings";
 import type { ActivityId } from "@/lib/activities";
@@ -43,7 +43,7 @@ function bladesImage(color: string) {
  * before the family (which needs the login) streams in; the weather shows once known.
  */
 export function Grass() {
-  const { phase, weather } = useSky();
+  const { phase, weather, wind } = useSky();
   const grass = GRASS[phase];
   return (
     <>
@@ -60,6 +60,11 @@ export function Grass() {
         // The part of the grass that shows above the phone's menu; the family walks over it.
         <div aria-hidden className={`pointer-events-none fixed inset-x-0 -z-10 h-[84px] sm:h-[96px] ${MEADOW_FLOOR}`}>
           <GroundWeather kind={weather.kind} phase={phase} />
+        </div>
+      )}
+      {weather && (
+        <div aria-hidden className={`pointer-events-none fixed inset-x-0 -z-10 h-[84px] overflow-x-clip sm:h-[96px] ${MEADOW_FLOOR}`}>
+          <Leaves wind={wind} />
         </div>
       )}
     </>
