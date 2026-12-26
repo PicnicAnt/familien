@@ -15,7 +15,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     date: "2026-12-26",
     summary: "Vejrudsigten viser hele ugen som kurve, og vinden kan ses i dagens vejr, på himlen og i græsset",
     items: [
-      "Vinden kan nu ses med det samme. I vejrudsigten for i dag er der små vindstreger under kurven: flere streger og varmere farve betyder mere vind (grøn er roligt, gul og orange blæser, rød er kuling). På himlen bag appen suser der hvide vindstød forbi, skyerne driver hurtigere, regn og sne falder skråt, og bladene i græsset hvirvler afsted, jo mere det blæser. Er det stille, ligger bladene bare på jorden. Prøv det under Simulér vejr og tid, hvor vinden også kan ændres.",
+      "Vinden kan nu ses med det samme. I vejrudsigten for i dag er vinden en stiplet linje nederst i grafen: jo højere den ligger, og jo varmere farven er, jo mere blæser det (grøn er roligt, gul og orange blæser, rød er kuling). På himlen bag appen suser der hvide vindstød forbi, skyerne driver hurtigere, regn og sne falder skråt, og bladene i græsset hvirvler afsted, jo mere det blæser. Er det stille, ligger bladene bare på jorden. Prøv det under Simulér vejr og tid, hvor vinden også kan ændres.",
       "Vejrudsigten viser nu de næste 6 dage som en temperaturkurve ligesom resten af i dag, i stedet for kun i morgen. Hver dag har sin højeste og laveste temperatur, vejr og nedbør, og du kan holde fingeren på kurven for at se et bestemt tidspunkt.",
     ],
   },

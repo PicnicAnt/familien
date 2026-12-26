@@ -88,12 +88,15 @@ function PartHeading({
   summary,
   detail,
   today = false,
+  windLine = false,
 }: {
   title: string;
   summary: ForecastPart | null;
   /** Shown instead of the summary. */
   detail?: string;
   today?: boolean;
+  /** Marks the wind with a piece of its line in the graph. */
+  windLine?: boolean;
 }) {
   return (
     <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3">
@@ -101,7 +104,13 @@ function PartHeading({
       {detail && <p className="text-xs font-medium text-stone-800">{detail}</p>}
       {!detail && summary && (
         <p className="text-xs text-stone-500">
-          {strings.sky.degrees(summary.low, summary.high)} · {strings.sky.wind(summary.wind)}
+          {strings.sky.degrees(summary.low, summary.high)} ·{" "}
+          {windLine && (
+            <svg aria-hidden width="16" height="4" className="mr-1 inline-block align-middle">
+              <path d="M0 2h16" stroke={windColor(summary.wind)} strokeWidth="2" strokeDasharray="6 4" />
+            </svg>
+          )}
+          {strings.sky.wind(summary.wind)}
         </p>
       )}
     </div>
@@ -115,6 +124,18 @@ const KIND_COLOR: Record<WeatherKind, string> = {
   rain: "#2f8fff",
   snow: "#ffffff",
 };
+
+/** The wind line's colour: the redder, the harder it blows. */
+const WIND_COLOR: Record<WindStrength, string> = {
+  light: "#7ee0c3",
+  moderate: "#7ee0c3",
+  fresh: "#ffc94d",
+  strong: "#ff9a4d",
+  gale: "#ff6b6b",
+};
+const windColor = (speed: number) => WIND_COLOR[windStrength(speed)];
+/** The wind that reaches the top of its strip (m/s). The same every day, so its height tells the strength. */
+const WIND_TOP = 20;
 
 /** The curve is drawn in a box of 100 by 100, stretched to the card. */
 const BOX = 100;
@@ -160,7 +181,7 @@ const readHour = (time: string, item: ForecastHour) =>
     .filter(Boolean)
     .join(" · ");
 
-/** The temperature from now to midnight. A few hours have their temperature, icon, rain and wind. */
+/** The temperature from now to midnight. A few hours have their temperature, icon and rain; the wind is a line of its own. */
 function TodayGraph({ hours }: { hours: ForecastHour[] }) {
   const step = Math.ceil(hours.length / MAX_LABELS);
   const describe = (item: ForecastHour) => readHour(item.time.slice(11, 16), item);
@@ -263,12 +284,13 @@ function Graph({
   /** The graph for a screen reader. */
   spoken: string[];
   marks: Mark[];
-  /** The wind under each mark. */
+  /** The wind as a dashed line in a strip at the bottom of the graph, below the temperature. */
   showWind?: boolean;
   /** Hours (as indexes) with a line, where a new day starts. */
   dividers?: number[];
 }) {
   const gradient = useId();
+  const windGradient = useId();
   const [picked, setPicked] = useState<number | null>(null);
   const last = hours.length - 1;
   const temperatures = hours.map((item) => item.temperature);
@@ -278,9 +300,13 @@ function Graph({
   const hasLows = marks.some((mark) => mark.low);
   const xOf = (index: number) => (index / last) * BOX;
   // Room above for the numbers, and below as well when there are some there.
-  const yOf = (temperature: number) => (hasLows ? 50 : 60) - ((temperature - middle) / span) * 50;
+  // The wind's strip takes the bottom, so the two lines never cross.
+  const [center, room] = showWind ? [46, 32] : [hasLows ? 50 : 60, 50];
+  const yOf = (temperature: number) => center - ((temperature - middle) / span) * room;
+  const windY = (speed: number) => 96 - (Math.min(speed, WIND_TOP) / WIND_TOP) * 28;
   const points = hours.map((item, i) => ({ x: xOf(i), y: yOf(item.temperature) }));
   const path = curvePath(points);
+  const windPath = curvePath(hours.map((item, i) => ({ x: xOf(i), y: windY(item.wind) })));
   const at = picked === null ? null : Math.min(picked, last);
   const current = at === null ? undefined : hours[at];
   const pick = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -293,7 +319,7 @@ function Graph({
 
   return (
     <>
-      <PartHeading title={title} summary={summary} detail={current && describe(current)} today={today} />
+      <PartHeading title={title} summary={summary} detail={current && describe(current)} today={today} windLine={showWind} />
       <ul className="sr-only">
         {spoken.map((line) => (
           <li key={line}>{line}</li>
@@ -327,6 +353,13 @@ function Graph({
                     )),
                   )}
                 </linearGradient>
+                {showWind && (
+                  <linearGradient id={windGradient} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2={BOX} y2="0">
+                    {hours.map((item, i) => (
+                      <stop key={i} offset={i / last} stopColor={windColor(item.wind)} />
+                    ))}
+                  </linearGradient>
+                )}
               </defs>
               <path d={`${path} L${BOX} ${BOX} L0 ${BOX} Z`} fill={`url(#${gradient})`} opacity="0.16" />
               <path
@@ -338,6 +371,16 @@ function Graph({
                 strokeLinejoin="round"
                 vectorEffect="non-scaling-stroke"
               />
+              {showWind && (
+                <path
+                  d={windPath}
+                  fill="none"
+                  stroke={`url(#${windGradient})`}
+                  strokeWidth="2"
+                  strokeDasharray="6 4"
+                  vectorEffect="non-scaling-stroke"
+                />
+              )}
             </svg>
             {marks.map(({ key, at: index, high, low }) => (
               <Fragment key={key}>
@@ -364,10 +407,16 @@ function Graph({
                   className="absolute size-3 -translate-1/2 rounded-full ring-2 ring-night"
                   style={{ left: `${points[at].x}%`, top: `${points[at].y}%`, background: KIND_COLOR[current.kind] }}
                 />
+                {showWind && (
+                  <span
+                    className="absolute size-2.5 -translate-1/2 rounded-full ring-2 ring-night"
+                    style={{ left: `${points[at].x}%`, top: `${windY(current.wind)}%`, background: windColor(current.wind) }}
+                  />
+                )}
               </>
             )}
           </div>
-          <div className={`relative ${showWind ? (hasWet ? "h-[7.25rem]" : "h-[6.25rem]") : hasWet ? "h-[4.5rem]" : "h-14"}`}>
+          <div className={`relative ${hasWet ? "h-[4.5rem]" : "h-14"}`}>
             {marks.map(({ key, at: index, part, name }) => (
               <span
                 key={key}
@@ -377,41 +426,12 @@ function Graph({
                 {part && <WeatherIcon kind={part.kind} light={part.light} size={26} />}
                 <span className="text-xs text-stone-500">{name}</span>
                 {part && hasWet && <span className="h-4 text-[0.6875rem] whitespace-nowrap text-sky-300">{wetText(part.wet)}</span>}
-                {part && showWind && (
-                  <>
-                    <WindIcon speed={part.wind} />
-                    <span className="text-[0.6875rem] leading-4 whitespace-nowrap text-stone-700">{strings.sky.hourWind(part.wind)}</span>
-                  </>
-                )}
               </span>
             ))}
           </div>
         </div>
       </div>
     </>
-  );
-}
-
-/** Streaks and colour for each strength: the harder it blows, the more and the redder. */
-const WIND_LOOK: Record<WindStrength, { streaks: number; color: string }> = {
-  light: { streaks: 1, color: "#7ee0c3" },
-  moderate: { streaks: 2, color: "#7ee0c3" },
-  fresh: { streaks: 3, color: "#ffc94d" },
-  strong: { streaks: 3, color: "#ff9a4d" },
-  gale: { streaks: 3, color: "#ff6b6b" },
-};
-const WIND_STREAKS = ["M3 16h23", "M3 10h15a3.5 3.5 0 1 0-3.5-3.5", "M3 22h17a3.5 3.5 0 1 1-3.5 3.5"];
-
-/** Three streaks of wind, as many of them lit as it blows. */
-function WindIcon({ speed }: { speed: number }) {
-  const strength = windStrength(speed);
-  const { streaks, color } = WIND_LOOK[strength];
-  return (
-    <svg width="28" height="28" viewBox="0 0 32 32" role="img" aria-label={strings.sky.windStrength[strength]} fill="none" strokeWidth="2.6" strokeLinecap="round" className="mt-0.5">
-      {WIND_STREAKS.map((path, index) => (
-        <path key={path} d={path} stroke={index < streaks ? color : "#ffffff"} opacity={index < streaks ? 1 : 0.15} />
-      ))}
-    </svg>
   );
 }
 
