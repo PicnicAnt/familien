@@ -19,6 +19,8 @@ import { WEEKDAYS } from "@/lib/schedule";
 const WEATHER_API = "https://api.open-meteo.com/v1/forecast";
 const CACHE_KEY = "familien.weather";
 const CACHE_MS = 30 * 60 * 1000;
+/** Today and the week after it, so the last day shown has its closing midnight. */
+const FORECAST_DAYS = 8;
 
 /**
  * A pretend time of day, day of the week and/or weather, to see how the app looks then: the sky,
@@ -140,7 +142,9 @@ function forecastHours(hourly: HourlyBody | undefined): ForecastHour[] {
 
 async function loadWeather(): Promise<CachedWeather | null> {
   const cached = cachedWeather();
-  if (cached?.hours && Date.now() - cached.at < CACHE_MS) return cached;
+  // One saved by an older version of the app has fewer days: fetched again at once.
+  const isWhole = (cached?.hours?.length ?? 0) > (FORECAST_DAYS - 1) * 24;
+  if (cached && isWhole && Date.now() - cached.at < CACHE_MS) return cached;
   const coords = await currentPosition();
   // Two decimals (about 1 km) is plenty for the weather.
   const latitude = (coords?.latitude ?? HOME.latitude).toFixed(2);
@@ -148,7 +152,7 @@ async function loadWeather(): Promise<CachedWeather | null> {
   const response = await fetch(
     `${WEATHER_API}?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,weather_code` +
       `&hourly=temperature_2m,weather_code,is_day,precipitation,wind_speed_10m&wind_speed_unit=ms` +
-      `&timezone=${encodeURIComponent(TIME_ZONE)}&forecast_days=8`,
+      `&timezone=${encodeURIComponent(TIME_ZONE)}&forecast_days=${FORECAST_DAYS}`,
   );
   if (!response.ok) return null;
   const body = (await response.json()) as {
