@@ -31,7 +31,8 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { categoryKey } from "@/lib/grocery-sections";
+import { AmountTag } from "@/components/amount-tag";
+import { isGroceryType, itemKey, listItemKey, splitAmount, textAddedAgain } from "@/lib/item-amount";
 import type { RestockSuggestion } from "@/lib/restock";
 import { recommendStores, type Recommendation } from "@/lib/store-recommendation";
 import { formatKroner, offerDetail, storeName, type MatchedOffer } from "@/lib/stores";
@@ -134,20 +135,21 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
     setEditingId(id);
   }
 
+  const keyOf = (text: string) => listItemKey(type, text);
   const openItems = items.filter((item) => !item.isDone);
   const doneItems = items.filter((item) => item.isDone);
-  const matches = matchSuggestions(suggestions, draft, openItems);
+  const matches = matchSuggestions(type, suggestions, draft, openItems);
   const timesTicked = new Map(suggestions.map((suggestion) => [suggestion.key, suggestion.daysTicked]));
-  const ticksOf = (text: string) => timesTicked.get(categoryKey(text)) ?? 0;
+  const ticksOf = (text: string) => timesTicked.get(keyOf(text)) ?? 0;
   // Shopping and inventory: what is ticked most often (★) comes first among the ticked off items,
   // and they can be moved by hand (the moved item's ★ count is adjusted to fit).
-  const sortsDone = type === "shopping" || type === "inventory";
+  const sortsDone = isGroceryType(type);
   const shownDone = sortsDone
     ? [...doneItems].sort((a, b) => ticksOf(b.text) - ticksOf(a.text) || a.sortOrder - b.sortOrder)
     : doneItems;
   const canReorder = openItems.length >= 2 || (sortsDone && doneItems.length >= 2);
   // Look up offers again only when the set of open item texts changes.
-  const openKeys = type === "shopping" ? [...new Set(openItems.map((item) => categoryKey(item.text)))].sort().join("\n") : "";
+  const openKeys = type === "shopping" ? [...new Set(openItems.map((item) => keyOf(item.text)))].sort().join("\n") : "";
 
   // Offers are only looked up after "Vis tilbud".
   const offersEnabled = offerStores !== null && openKeys !== "";
@@ -178,7 +180,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listId, openKeys, offersEnabled]);
 
-  const openItemKeys = [...new Set(openItems.map((item) => categoryKey(item.text)))];
+  const openItemKeys = [...new Set(openItems.map((item) => keyOf(item.text)))];
   const recommendation: Recommendation | null =
     offersEnabled && offers
       ? recommendStores(openItemKeys.map((key) => offers[key] ?? []), openItemKeys.length)
@@ -190,7 +192,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
   /** The offer tags to show under an item: the chosen stores' offers. */
   function tagsFor(text: string): MatchedOffer[] | undefined {
     if (!offersEnabled || !offers) return undefined;
-    return offers[categoryKey(text)]?.filter((offer) => shownStores.includes(offer.storeId));
+    return offers[keyOf(text)]?.filter((offer) => shownStores.includes(offer.storeId));
   }
 
   const suggestionsOpen = showSuggestions && matches.length > 0;
@@ -289,19 +291,17 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
     // A link in a wish ("Lego https://…") becomes its link.
     const newItems = texts.map((text) => ({ id: newId(), ...(type === "wishlist" ? splitLink(text) : { text, link: null }) }));
     const emojiOf = (text: string) =>
-      suggestions.find((suggestion) => suggestion.key === categoryKey(text))?.emoji ?? null;
+      suggestions.find((suggestion) => suggestion.key === keyOf(text))?.emoji ?? null;
     void mutate(
       (current) => {
-        const known = new Map(current.map((item) => [item.text.toLocaleLowerCase("da-DK"), item]));
+        const known = byKey(type, current);
         let next = Math.max(-1, ...current.map((item) => item.sortOrder)) + 1;
         let result = [...current];
         for (const item of newItems) {
-          const match = known.get(item.text.toLocaleLowerCase("da-DK"));
-          if (match && !match.isDone) continue;
+          const match = known.get(keyOf(item.text));
           if (match) {
-            result = result.map((existing) =>
-              existing.id === match.id ? { ...existing, isDone: false, sortOrder: next++ } : existing,
-            );
+            const again = { text: textAddedAgain(type, match, item.text), isDone: false, sortOrder: match.isDone ? next++ : match.sortOrder };
+            result = result.map((existing) => (existing.id === match.id ? { ...existing, ...again } : existing));
           } else {
             result.push({ ...item, emoji: emojiOf(item.text), isDone: false, sortOrder: next++, linkCertified: null, linkRating: null, linkReviews: null, linkPriceOre: null, linkPriceSource: null, reservation: null, time: null, note: null, responsible: [], onShoppingList: false });
           }
@@ -319,7 +319,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
   function applyVoice(change: ListVoiceChange) {
     const added = change.add.map((text) => ({ id: newId(), text }));
     const emojiOf = (text: string) =>
-      suggestions.find((suggestion) => suggestion.key === categoryKey(text))?.emoji ?? null;
+      suggestions.find((suggestion) => suggestion.key === keyOf(text))?.emoji ?? null;
     void mutate(
       (current) => {
         const removed = new Set(change.remove);
@@ -335,10 +335,11 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
             isDone: done.has(item.id) ? true : undone.has(item.id) ? false : item.isDone,
             sortOrder: undone.has(item.id) ? next++ : item.sortOrder,
           }));
-        const known = new Map(result.map((item) => [item.text.toLocaleLowerCase("da-DK"), item]));
+        const known = byKey(type, result);
         for (const item of added) {
-          const match = known.get(item.text.toLocaleLowerCase("da-DK"));
+          const match = known.get(keyOf(item.text));
           if (match) {
+            match.text = textAddedAgain(type, match, item.text);
             match.isDone = false;
             continue;
           }
@@ -402,7 +403,9 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
   }
 
   function pickSuggestion(suggestion: SuggestionDto) {
-    add([suggestion.text]);
+    // An amount typed with it ("3 l mæ") goes along.
+    const amount = isGroceryType(type) ? splitAmount(draft).amount : null;
+    add([amount ? `${suggestion.text} ${amount}` : suggestion.text]);
     changeDraft("");
   }
 
@@ -436,7 +439,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
 
   function toggle(item: ListItemDto) {
     const isDone = !item.isDone;
-    if (isDone) setSuggestions((current) => rememberSuggestion(current, item));
+    if (isDone) setSuggestions((current) => rememberSuggestion(type, current, item));
     void mutate(
       (current) =>
         sortItems(
@@ -600,7 +603,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
     const highest = above ? ticksOf(above.text) : Infinity;
     const lowest = Math.max(1, below ? ticksOf(below.text) : 1);
     const days = Math.min(highest, Math.max(lowest, ticksOf(item.text)));
-    const key = categoryKey(item.text);
+    const key = keyOf(item.text);
     setSuggestions((current) =>
       current.map((suggestion) => (suggestion.key === key ? { ...suggestion, daysTicked: days } : suggestion)),
     );
@@ -815,6 +818,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
                   <SortableRow key={item.id} id={item.id} label={strings.lists.moveItem(item.text)}>
                     {(handle) => (
                       <ItemRow
+                        showAmount={isGroceryType(type)}
                         item={item}
                         offers={tagsFor(item.text)}
                         reservation={reservationOf(item)}
@@ -886,6 +890,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
                       <SortableRow key={item.id} id={item.id} label={strings.lists.moveItem(item.text)}>
                         {(handle) => (
                           <ItemRow
+                            showAmount={isGroceryType(type)}
                             item={item}
                             timesTicked={ticksOf(item.text)}
                             // As the open items: the handle with "Sortér" on, else a small gap, so the checkboxes line up.
@@ -906,6 +911,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
                 {shownDone.map((item) => (
                   <li key={item.id}>
                     <ItemRow
+                      showAmount={isGroceryType(type)}
                       item={item}
                       // Wishes are not bought again, so no count.
                       timesTicked={type === "wishlist" ? 0 : ticksOf(item.text)}
@@ -933,13 +939,14 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
  * texts starting with it first, then texts with a word starting with it; most used first.
  */
 function matchSuggestions(
+  type: ListType,
   suggestions: SuggestionDto[],
   draft: string,
   openItems: ListItemDto[],
 ): SuggestionDto[] {
-  const query = categoryKey(draft);
+  const query = listItemKey(type, draft);
   if (!query) return [];
-  const onList = new Set(openItems.map((item) => categoryKey(item.text)));
+  const onList = new Set(openItems.map((item) => listItemKey(type, item.text)));
   const available = suggestions.filter((suggestion) => !onList.has(suggestion.key));
   const starts = available.filter((suggestion) => suggestion.key.startsWith(query));
   const words = available.filter(
@@ -949,12 +956,12 @@ function matchSuggestions(
 }
 
 /** Local copy of what the server records when an item is ticked off. */
-function rememberSuggestion(current: SuggestionDto[], item: ListItemDto): SuggestionDto[] {
-  const key = categoryKey(item.text);
+function rememberSuggestion(type: ListType, current: SuggestionDto[], item: ListItemDto): SuggestionDto[] {
+  const key = listItemKey(type, item.text);
   const existing = current.find((suggestion) => suggestion.key === key);
   const updated: SuggestionDto = {
     key,
-    text: item.text.trim(),
+    text: isGroceryType(type) ? splitAmount(item.text).name : item.text.trim(),
     emoji: item.emoji ?? existing?.emoji ?? null,
     timesCompleted: (existing?.timesCompleted ?? 0) + 1,
     // Days, not ticks: a second tick on the same day doesn't count.
@@ -964,6 +971,11 @@ function rememberSuggestion(current: SuggestionDto[], item: ListItemDto): Sugges
   return [...current.filter((suggestion) => suggestion.key !== key), updated].sort(
     (a, b) => b.timesCompleted - a.timesCompleted,
   );
+}
+
+/** The items by what they are known by; an open one goes before a ticked one. */
+function byKey(type: ListType, items: ListItemDto[]): Map<string, ListItemDto> {
+  return new Map([...items].sort((a, b) => Number(b.isDone) - Number(a.isDone)).map((item) => [listItemKey(type, item.text), item]));
 }
 
 function sortItems(items: ListItemDto[]): ListItemDto[] {
@@ -1032,6 +1044,7 @@ function ItemRow({
   handle,
   isEditing,
   onToggle,
+  showAmount,
   noCheckbox = false,
   onDelete,
   onStartEdit,
@@ -1056,6 +1069,8 @@ function ItemRow({
    * "put back" arrow undoes it and the cross deletes.
    */
   noCheckbox?: boolean;
+  /** Shopping and inventory: the amount in the text ("Mælk 3l") is shown by itself. */
+  showAmount: boolean;
   onDelete: () => void;
   onStartEdit?: () => void;
   onSaveEdit?: (text: string) => void;
@@ -1064,6 +1079,7 @@ function ItemRow({
   onSaveLink?: (link: string | null) => void;
   onFindLink?: (token: string) => Promise<"ok" | "vague" | "none" | "error" | "stopped">;
 }) {
+  const { name, amount } = showAmount ? splitAmount(item.text) : { name: item.text, amount: null };
   const wish = useWishLinkEditor({
     link: item.link,
     certified: item.linkCertified,
@@ -1156,16 +1172,17 @@ function ItemRow({
             onClick={onStartEdit}
             disabled={!onStartEdit}
             aria-label={onStartEdit ? strings.lists.editItem(item.text) : undefined}
-            className={`block w-full py-2 text-left break-words ${
-              item.isDone ? "text-stone-400 line-through" : ""
-            }`}
+            className={`flex w-full items-center gap-2 py-2 text-left ${item.isDone ? "text-stone-400" : ""}`}
           >
-            {item.text}
-            {item.emoji && (
-              <span aria-hidden className="ml-2">
-                {item.emoji}
-              </span>
-            )}
+            <span className={`min-w-0 flex-1 break-words ${item.isDone ? "line-through" : ""}`}>
+              {name}
+              {item.emoji && (
+                <span aria-hidden className="ml-2">
+                  {item.emoji}
+                </span>
+              )}
+            </span>
+            {amount && <AmountTag amount={amount} />}
           </button>
           {reservation && <ReservationTag reservation={reservation} />}
           {wish.body ?? (
@@ -1280,7 +1297,7 @@ function RestockChips({
   openItems: { text: string }[];
   onAdd: (text: string) => void;
 }) {
-  const onList = new Set(openItems.map((item) => categoryKey(item.text)));
+  const onList = new Set(openItems.map((item) => itemKey(item.text)));
   const shown = restock.filter((item) => !onList.has(item.key));
   if (shown.length === 0) return null;
   return (

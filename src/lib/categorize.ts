@@ -10,6 +10,7 @@ import {
   GROCERY_SECTIONS,
   type GrocerySection,
 } from "@/lib/grocery-sections";
+import { itemKey } from "@/lib/item-amount";
 import { recordAiUsage } from "@/lib/ai-usage";
 
 const { groceryCategories } = schema;
@@ -78,9 +79,9 @@ function isSection(value: string): value is GrocerySection {
   return (GROCERY_SECTIONS as readonly string[]).includes(value);
 }
 
-/** Cached info for the given texts, keyed by categoryKey(text). Never calls Claude. */
+/** Cached info for the given texts, keyed by itemKey(text). Never calls Claude. */
 export async function getCachedInfo(texts: string[]): Promise<Map<string, Partial<ItemInfo>>> {
-  const keys = [...new Set(texts.map(categoryKey).filter(Boolean))];
+  const keys = [...new Set(texts.map(itemKey).filter(Boolean))];
   const info = new Map<string, Partial<ItemInfo>>();
   if (keys.length === 0) return info;
 
@@ -103,14 +104,14 @@ export async function getCachedInfo(texts: string[]): Promise<Map<string, Partia
 }
 
 /**
- * Returns the store section and emoji for each item text, keyed by categoryKey(text).
+ * Returns the store section and emoji for each item text, keyed by itemKey(text).
  * Known texts come from the database; only new ones are sent to Claude, and the answers are saved.
  */
 export async function getItemInfo(texts: string[]): Promise<Map<string, ItemInfo>> {
   const cached = await getCachedInfo(texts);
   const result = new Map<string, ItemInfo>();
   const unknown: string[] = [];
-  for (const key of new Set(texts.map(categoryKey).filter(Boolean))) {
+  for (const key of new Set(texts.map(itemKey).filter(Boolean))) {
     const info = cached.get(key);
     if (info?.section !== undefined && info.emoji !== undefined) {
       result.set(key, { section: info.section, emoji: info.emoji });

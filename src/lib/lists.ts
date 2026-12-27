@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, count, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/lib/db";
-import { categoryKey } from "@/lib/grocery-sections";
+import { isGroceryType, itemKey, splitAmount } from "@/lib/item-amount";
 import { addDaysIso } from "@/lib/dates";
 import type { ListItemDto, SuggestionDto } from "@/lib/list-types";
 import { restockSuggestions, type RestockSuggestion } from "@/lib/restock";
@@ -13,6 +13,18 @@ const { listItemHistory, listItemTicks, todoItems, todoLists } = schema;
 
 /** Today in Copenhagen, as YYYY-MM-DD. */
 const today = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Copenhagen" }).format(new Date());
+
+/** Rows about the same item, whatever its amount, as one: its name without the amount. */
+function mergeByItem<T extends { key: string; text: string }>(rows: T[], merge: (a: T, b: T) => T): T[] {
+  const merged = new Map<string, T>();
+  for (const row of rows) {
+    const key = itemKey(row.text);
+    const one = { ...row, key, text: splitAmount(row.text).name };
+    const known = merged.get(key);
+    merged.set(key, known ? merge(known, one) : one);
+  }
+  return [...merged.values()];
+}
 
 /** "Mangler vi?" for a list: what is usually bought by now and isn't on it. */
 async function getRestock(listId: string, items: ListItemDto[]): Promise<RestockSuggestion[]> {
@@ -33,8 +45,16 @@ async function getRestock(listId: string, items: ListItemDto[]): Promise<Restock
     // The last half year: habits change.
     .where(and(eq(listItemTicks.listId, listId), sql`${listItemTicks.day} > current_date - 180`))
     .groupBy(listItemTicks.key, listItemHistory.text, listItemHistory.emoji);
-  const onList = new Set(items.filter((item) => !item.isDone).map((item) => categoryKey(item.text)));
-  return restockSuggestions(stats, today(), onList);
+  // What was remembered with its amount ("Mælk 3l") counts as the item itself.
+  const merged = mergeByItem(stats, (a, b) => ({
+    ...a,
+    emoji: a.emoji ?? b.emoji,
+    days: a.days + b.days,
+    firstDay: a.firstDay < b.firstDay ? a.firstDay : b.firstDay,
+    lastDay: a.lastDay > b.lastDay ? a.lastDay : b.lastDay,
+  }));
+  const onList = new Set(items.filter((item) => !item.isDone).map((item) => itemKey(item.text)));
+  return restockSuggestions(merged, today(), onList);
 }
 
 export const isUuid = (value: string) => z.uuid().safeParse(value).success;
@@ -177,7 +197,7 @@ export async function getListWithItems(id: string) {
   const [list] = await db.select().from(todoLists).where(eq(todoLists.id, id)).limit(1);
   if (!list) return null;
 
-  const [items, suggestions] = await Promise.all([queryListItems(id), getSuggestions(id)]);
+  const [items, suggestions] = await Promise.all([queryListItems(id), getSuggestions(id, isGroceryType(list.type))]);
   const restock = list.type === "shopping" ? await getRestock(id, items) : [];
   return {
     id: list.id,
@@ -193,8 +213,8 @@ export async function getListWithItems(id: string) {
   };
 }
 
-/** Items ticked off on this list before, most used first. Callers must have checked the user. */
-export async function getSuggestions(listId: string, limit = 500): Promise<SuggestionDto[]> {
+/** Items ticked off on this list before, most used first; groceries without their amounts. */
+async function getSuggestions(listId: string, isGrocery: boolean, limit = 500): Promise<SuggestionDto[]> {
   const ticks = db
     .select({
       key: listItemTicks.key,
@@ -205,7 +225,7 @@ export async function getSuggestions(listId: string, limit = 500): Promise<Sugge
     .where(eq(listItemTicks.listId, listId))
     .groupBy(listItemTicks.key)
     .as("ticks");
-  return db
+  const rows = await db
     .select({
       key: listItemHistory.key,
       text: listItemHistory.text,
@@ -219,6 +239,14 @@ export async function getSuggestions(listId: string, limit = 500): Promise<Sugge
     .where(eq(listItemHistory.listId, listId))
     .orderBy(desc(listItemHistory.timesCompleted), desc(listItemHistory.lastCompletedAt))
     .limit(limit);
+  if (!isGrocery) return rows;
+  return mergeByItem(rows, (a, b) => ({
+    ...a,
+    emoji: a.emoji ?? b.emoji,
+    timesCompleted: a.timesCompleted + b.timesCompleted,
+    daysTicked: a.daysTicked + b.daysTicked,
+    tickedToday: a.tickedToday || b.tickedToday,
+  })).sort((a, b) => b.timesCompleted - a.timesCompleted);
 }
 
 /** Shopping lists with their first few open items, for the overview page. */

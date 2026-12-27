@@ -287,6 +287,7 @@ export const OTHER_FLOWS: FlowDoc[] = [
     title: "Lister og deling",
     text: [
       "Indkøbslister, huskelister og ønskesedler. En vare, der skrives igen, genbruges i stedet for at blive lagt ind to gange.",
+      "På indkøb og inventar bliver mængden læst ud af teksten, både “Mælk 3l” og “3 l mælk”, og vist for sig selv. Varen huskes uden mængden, så forslag, stjerner, afdelinger og tilbud er de samme, uanset hvor meget der skal købes.",
       "“Mangler vi?” foreslår varer ud fra, hvor ofte og hvornår I plejer at købe dem.",
       "En liste kan deles med et link, som andre kan se uden at logge ind. På en delt ønskeseddel kan de reservere ønsker, og i en delt plan kan de skrive sig på opgaver.",
       "En plan er til en begivenhed, fx nytår. Punkter med et tidspunkt er programmet, resten er opgaver, der kan krydses af. Tider før kl. 5 hører til natten efter og står sidst i programmet. Hvert punkt kan have en eller flere ansvarlige, både familiemedlemmer og andre navne, som ikke behøver adgang til appen, og en lille beskrivelse, som også vises i den delte plan.",

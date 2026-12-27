@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Card } from "@/components/card";
 import { ListIcon } from "@/components/list-icons";
 import { useLiveLists, type ShoppingPreview } from "@/components/live-lists";
+import { splitAmount } from "@/lib/item-amount";
 import { strings } from "@/lib/strings";
 
 /** The overview's shopping lists, kept up to date with other phones' changes. */
@@ -29,12 +30,16 @@ export function ShoppingCards({ initial }: { initial: ShoppingPreview[] }) {
     >
       {list.preview.length > 0 && (
         <Link href={`/lists/${list.id}`} className="flex flex-wrap items-center gap-1.5">
-          {list.preview.map((item) => (
+          {list.preview.map((item) => {
+            const { name, amount } = splitAmount(item.text);
+            return (
             <span key={item.id} className="rounded-full bg-stone-100/80 px-3 py-1.5 text-sm">
-              {item.text}
+              {name}
               {item.emoji && <span className="ml-1">{item.emoji}</span>}
+              {amount && <span className="ml-1.5 text-lilac tabular-nums">{amount}</span>}
             </span>
-          ))}
+            );
+          })}
           {list.openCount > list.preview.length && (
             <span className="px-1 text-sm text-stone-500">
               {strings.overview.more(list.openCount - list.preview.length)}

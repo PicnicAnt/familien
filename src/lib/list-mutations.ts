@@ -1,8 +1,8 @@
 import "server-only";
-import { asc, eq, max } from "drizzle-orm";
+import { asc, desc, eq, max } from "drizzle-orm";
 import { getCachedInfo } from "@/lib/categorize";
 import { db, schema } from "@/lib/db";
-import { categoryKey } from "@/lib/grocery-sections";
+import { isGroceryType, itemKey, listItemKey, textAddedAgain } from "@/lib/item-amount";
 
 const { todoItems, todoLists } = schema;
 
@@ -13,8 +13,6 @@ export async function nextSortOrder(listId: string): Promise<number> {
     .where(eq(todoItems.listId, listId));
   return (row?.value ?? -1) + 1;
 }
-
-const normalize = (text: string) => text.trim().toLocaleLowerCase("da-DK");
 
 export async function isShoppingList(listId: string): Promise<boolean> {
   const [row] = await db
@@ -30,7 +28,7 @@ export async function isGroceryList(listId: string): Promise<boolean> {
     .select({ type: todoLists.type })
     .from(todoLists)
     .where(eq(todoLists.id, listId));
-  return row?.type === "shopping" || row?.type === "inventory";
+  return row !== undefined && isGroceryType(row.type);
 }
 
 /** Emojis already known for these texts (from earlier auto-sorts). Never calls Claude. */
@@ -44,8 +42,9 @@ export async function knownEmojis(listId: string, texts: string[]): Promise<Map<
 }
 
 /**
- * Adds items to a list. An item that is already on the list is skipped;
- * one that was ticked off earlier is put back on the list instead of duplicated.
+ * Adds items to a list. An item that is already on the list is skipped (a grocery written with
+ * another amount gets that one); one that was ticked off earlier is put back on the list instead
+ * of duplicated.
  * Returns the id each item has on the list, in order: the existing item's id when it was
  * already there. Callers must have checked the user and that the list exists.
  */
@@ -55,24 +54,31 @@ export async function insertItems(
   userId: string | null,
 ): Promise<string[]> {
   const ids: string[] = [];
+  const [list] = await db.select({ type: todoLists.type }).from(todoLists).where(eq(todoLists.id, listId));
+  if (!list) throw new Error("List not found");
+  const keyOf = (text: string) => listItemKey(list.type, text);
   const existing = await db
     .select({ id: todoItems.id, text: todoItems.text, isDone: todoItems.isDone })
     .from(todoItems)
-    .where(eq(todoItems.listId, listId));
-  const byText = new Map(existing.map((item) => [normalize(item.text), item]));
+    .where(eq(todoItems.listId, listId))
+    // Open items last: they are the ones found below, when the same thing is ticked off too.
+    .orderBy(desc(todoItems.isDone));
+  const known = new Map(existing.map((item) => [keyOf(item.text), item]));
   const emojis = await knownEmojis(listId, items.map((item) => item.text));
   let sortOrder = await nextSortOrder(listId);
 
   for (const item of items) {
-    const match = byText.get(normalize(item.text));
+    const match = known.get(keyOf(item.text));
     ids.push(match?.id ?? item.id);
-    if (match && !match.isDone) continue;
 
     if (match) {
+      const text = textAddedAgain(list.type, match, item.text);
+      if (!match.isDone && text === match.text) continue;
       await db
         .update(todoItems)
-        .set({ isDone: false, completedAt: null, sortOrder: sortOrder++ })
+        .set(match.isDone ? { text, isDone: false, completedAt: null, sortOrder: sortOrder++ } : { text })
         .where(eq(todoItems.id, match.id));
+      match.text = text;
       match.isDone = false;
     } else {
       await db
@@ -82,12 +88,12 @@ export async function insertItems(
           listId,
           text: item.text,
           link: item.link ?? null,
-          emoji: emojis.get(categoryKey(item.text)) ?? null,
+          emoji: emojis.get(itemKey(item.text)) ?? null,
           createdBy: userId,
           sortOrder: sortOrder++,
         })
         .onConflictDoNothing({ target: todoItems.id });
-      byText.set(normalize(item.text), { id: item.id, text: item.text, isDone: false });
+      known.set(keyOf(item.text), { id: item.id, text: item.text, isDone: false });
     }
   }
   return ids;

@@ -4,7 +4,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { changed } from "@/lib/cache-tags";
 import { getItemInfo } from "@/lib/categorize";
-import { categoryKey } from "@/lib/grocery-sections";
+import { itemKey } from "@/lib/item-amount";
 import { db, schema } from "@/lib/db";
 import { CookingChangeSchema, RecipeDraftSchema, servingsText, type CookingChange, type RecipeDraft } from "@/lib/recipe-draft";
 import { reviseRecipe } from "@/lib/recipe-voice";
@@ -165,7 +165,7 @@ async function withEmojis(ingredients: RecipeDraft["ingredients"]): Promise<Reci
   try {
     const info = await getItemInfo(missing);
     return ingredients.map((item) =>
-      item.emoji ? item : { ...item, emoji: info.get(categoryKey(item.name))?.emoji || null },
+      item.emoji ? item : { ...item, emoji: info.get(itemKey(item.name))?.emoji || null },
     );
   } catch (error) {
     console.error("Emojis for the recipe failed:", error);

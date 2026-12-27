@@ -3,7 +3,9 @@
 import { useState, useTransition, useOptimistic } from "react";
 import { MAX_RESERVER_NAME_LENGTH, type ListType } from "@/lib/list-types";
 import type { PublicItem } from "@/lib/shared-lists";
+import { isGroceryType, splitAmount } from "@/lib/item-amount";
 import { strings } from "@/lib/strings";
+import { AmountTag } from "@/components/amount-tag";
 import { WishLink } from "@/components/wish-link";
 import { reserveWish, undoReservation } from "./actions";
 import { saveName, savedName } from "./visitor-name";
@@ -70,7 +72,7 @@ export function SharedListView({
               <li key={item.id} className="px-5 py-3">
                 {/* One line: the wish's text wraps, the reserve button stays beside it. */}
                 <div className="flex min-h-10 items-center justify-between gap-2">
-                  <ItemText item={item} circle={!isWishlist} />
+                  <ItemText item={item} circle={!isWishlist} showAmount={isGroceryType(type)} />
                   {isWishlist &&
                     (item.myReservation !== null ? (
                       <span className="flex shrink-0 items-center gap-2 text-right text-sm">
@@ -154,7 +156,7 @@ export function SharedListView({
           <ul className="divide-y divide-stone-100 border-t border-stone-100">
             {doneItems.map((item) => (
               <li key={item.id} className="flex min-h-12 items-center px-5 py-2">
-                <ItemText item={item} circle={!isWishlist} />
+                <ItemText item={item} circle={!isWishlist} showAmount={isGroceryType(type)} />
               </li>
             ))}
           </ul>
@@ -165,9 +167,10 @@ export function SharedListView({
 }
 
 /** The item's text; on other lists than wish lists with a round tick before it (wishes are not ticked off). */
-function ItemText({ item, circle }: { item: PublicItem; circle: boolean }) {
+function ItemText({ item, circle, showAmount }: { item: PublicItem; circle: boolean; showAmount: boolean }) {
+  const { name, amount } = showAmount ? splitAmount(item.text) : { name: item.text, amount: null };
   return (
-    <span className="flex min-w-0 items-center gap-3">
+    <span className="flex min-w-0 flex-1 items-center gap-3">
       {circle && (
       <span
         aria-hidden
@@ -182,15 +185,16 @@ function ItemText({ item, circle }: { item: PublicItem; circle: boolean }) {
         )}
       </span>
       )}
-      <span className={`min-w-0 break-words ${item.isDone ? "text-stone-400 line-through" : ""}`}>
+      <span className={`min-w-0 flex-1 break-words ${item.isDone ? "text-stone-400 line-through" : ""}`}>
         {item.isDone && <span className="sr-only">{strings.shared.done}: </span>}
-        {item.text}
+        {name}
         {item.emoji && (
           <span aria-hidden className="ml-2">
             {item.emoji}
           </span>
         )}
       </span>
+      {amount && <AmountTag amount={amount} />}
     </span>
   );
 }

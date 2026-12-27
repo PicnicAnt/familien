@@ -5,6 +5,7 @@ import { z } from "zod";
 import { getClaude } from "@/lib/claude";
 import { db, schema } from "@/lib/db";
 import { categoryKey } from "@/lib/grocery-sections";
+import { itemKey } from "@/lib/item-amount";
 import { getOffers, lastOfferSync, refreshOffers } from "@/lib/offers";
 import { storeName, type MatchedOffer, type OfferDto } from "@/lib/stores";
 import { recordAiUsage } from "@/lib/ai-usage";
@@ -45,9 +46,9 @@ function isEntries(value: unknown): value is Entry[] {
   return Array.isArray(value) && value.every((entry) => typeof entry === "object" && entry !== null && "id" in entry);
 }
 
-/** Offers for each item text, keyed by categoryKey(text), cheapest first. Uses Claude for new texts. */
+/** Offers for each item text, keyed by itemKey(text), cheapest first. Uses Claude for new texts. */
 export async function getOfferMatches(texts: string[]): Promise<Map<string, MatchedOffer[]>> {
-  const keys = [...new Set(texts.map(categoryKey).filter(Boolean))];
+  const keys = [...new Set(texts.map(itemKey).filter(Boolean))];
   const result = new Map<string, MatchedOffer[]>();
   if (keys.length === 0) return result;
 

@@ -13,13 +13,14 @@ export type ReleaseNote = {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-27",
-    summary: "Planer til fx nytår med program, opgaver og ansvarlige, som også kan scannes fra papir, dokumentation af alle eksterne tjenester og pakker, vinden kan simuleres, og ønskesedler viser, om butikken er e-mærket",
+    summary: "Planer til fx nytår med program, opgaver og ansvarlige, som også kan scannes fra papir, dokumentation af alle eksterne tjenester og pakker, vinden kan simuleres, ønskesedler viser, om butikken er e-mærket, og mængder står for sig selv på indkøbslisten",
     items: [
       "Ny listetype: Plan, til fx nytår eller en fødselsdag. Skriv “18:00 Middag”, så kommer det i programmet, eller bare “Lav dessert”, så er det en opgave. Tryk på et punkt for at give det en lille beskrivelse og vælge, hvem der gør det, både i familien og andre, fx venner. Tryk på et navn øverst for at se, hvad den person mangler. En opgave kan lægges på indkøbslisten og bliver krydset af i planen, når varen er købt. Slår du deling til under Rediger, kan venner se planen med et link og selv skrive sig på opgaver uden at logge ind. Planen vises på Overblik de sidste to uger før.",
       "En plan kan scannes fra papir: Tryk på Scan i planen, og tag et billede. Tidspunkter, opgaver, navne og dato bliver læst og lagt ind.",
       "Dokumentation har fået to nye afsnit. Eksterne afhængigheder er alle tjenester, appen bruger (fx databasen, vejret og tilbuddene), hvad de får at vide, hvad de koster, og hvad der sker, hvis de er nede. Pakker er den færdige kode, appen er bygget med. Hver del af dokumentationen linker til dem, den benytter, og omvendt. Login og adgang samt Drift og udgivelse er også beskrevet, og listerne over filer i bunden af hvert afsnit er væk.",
       "Under Simulér vejr og tid i vejrudsigten kan du trække i vinden og se, hvordan himlen, bladene i græsset og vindens navn ved temperaturen følger med.",
       "Ønskeseddel: ved linket står nu, om butikken er e-mærket, altså godkendt til sikker handel, og der er et link til dens anmeldelser på Trustpilot. Appen henter ikke længere selv scoren derfra. “Find side” vælger helst en e-mærket butik. “Ikke e-mærket” betyder ikke, at butikken er dårlig, for mange gode butikker er ikke med.",
+      "Indkøb og inventar: skriver du en mængde, fx “Mælk 3l” eller “2 poser is”, står den nu for sig selv til højre for varen. Forslagene, når du tilføjer en vare, viser kun selve varen, og skriver du en ny mængde på noget, der allerede er på listen, bliver mængden rettet.",
     ],
   },
   {

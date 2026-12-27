@@ -17,7 +17,8 @@ import {
   type WebRecipeOption,
 } from "@/lib/recipe-finder";
 import { getItemInfo } from "@/lib/categorize";
-import { categoryKey, type GrocerySection } from "@/lib/grocery-sections";
+import type { GrocerySection } from "@/lib/grocery-sections";
+import { itemKey } from "@/lib/item-amount";
 import { COOKING_TIMES, PLAN_DAYS, isOwnRecipe, type MealDayDto, type MealIngredient } from "@/lib/meal-types";
 import { getMealDay, getMealPlan, getRecentDishes, toDto } from "@/lib/meals";
 import { getOffers, refreshOffers } from "@/lib/offers";
@@ -56,7 +57,7 @@ async function withEmojis(ingredients: MealIngredient[]): Promise<MealIngredient
   try {
     const info = await getItemInfo(missing.map((item) => item.name));
     return capitalized.map((item) =>
-      item.emoji ? item : { ...item, emoji: info.get(categoryKey(item.name))?.emoji || null },
+      item.emoji ? item : { ...item, emoji: info.get(itemKey(item.name))?.emoji || null },
     );
   } catch (error) {
     console.error("Ingredient emojis failed:", error);
@@ -315,7 +316,7 @@ export async function findFridgeRecipes(date: string, token?: string): Promise<F
     // Sections are cached per text; only things never seen before are asked about (Haiku).
     const info = await getItemInfo(items);
     const fresh = items.filter((item) => {
-      const section = info.get(categoryKey(item))?.section;
+      const section = info.get(itemKey(item))?.section;
       return section !== undefined && SHORT_SHELF_LIFE.includes(section);
     });
     if (fresh.length === 0 || (await wasCancelled(workToken))) return { ok: true, fresh, options: [] };

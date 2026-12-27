@@ -14,7 +14,7 @@ import { getFamilyMembers } from "@/lib/family";
 import { readPlanPhoto } from "@/lib/plan-photo-reader";
 import { requireUser } from "@/lib/session";
 import { getItemInfo } from "@/lib/categorize";
-import { categoryKey } from "@/lib/grocery-sections";
+import { itemKey } from "@/lib/item-amount";
 import { readInventoryPhoto } from "@/lib/inventory-photo-reader";
 import { readWishPhoto } from "@/lib/wish-photo-reader";
 
@@ -26,7 +26,7 @@ async function addEmojis(listId: string): Promise<void> {
   if (missing.length === 0) return;
   const info = await getItemInfo(missing.map((item) => item.text));
   for (const item of missing) {
-    const emoji = info.get(categoryKey(item.text))?.emoji;
+    const emoji = info.get(itemKey(item.text))?.emoji;
     if (emoji) await db.update(todoItems).set({ emoji }).where(eq(todoItems.id, item.id));
   }
 }

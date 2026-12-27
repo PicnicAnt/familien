@@ -10,6 +10,7 @@ import { LIST_ICONS } from "@/components/list-icons";
 import { getItemInfo } from "@/lib/categorize";
 import { db, schema } from "@/lib/db";
 import { categoryKey, sectionRank } from "@/lib/grocery-sections";
+import { itemKey, splitAmount } from "@/lib/item-amount";
 import {
   LIST_TYPE_ICON,
   MAX_ITEM_LENGTH,
@@ -306,7 +307,7 @@ export async function updateItemText(
   const value = itemText.parse(text);
 
   return withList(listId, async (list) => {
-    const emoji = (await knownEmojis(list, [value])).get(categoryKey(value)) ?? null;
+    const emoji = (await knownEmojis(list, [value])).get(itemKey(value)) ?? null;
     await db
       .update(todoItems)
       .set({ text: value, emoji })
@@ -322,8 +323,9 @@ export async function deleteItem(listId: string, itemId: string): Promise<ListIt
   });
 }
 
-/** Records a ticked-off item so it can be suggested later. */
-async function rememberItem(listId: string, text: string, emoji: string | null): Promise<void> {
+/** Records a ticked-off item so it can be suggested later; a grocery without its amount. */
+async function rememberItem(listId: string, written: string, emoji: string | null): Promise<void> {
+  const text = (await isGroceryList(listId)) ? splitAmount(written).name : written;
   const key = categoryKey(text);
   if (!key) return;
   await db
@@ -403,25 +405,28 @@ export async function placeDoneItem(
   days: number,
 ): Promise<ListItemDto[]> {
   const ids = z.array(uuid).min(1).max(500).parse(orderedIds);
-  const key = categoryKey(itemText.parse(text));
+  const key = itemKey(itemText.parse(text));
   const wanted = z.number().int().min(1).max(500).parse(days);
   return withList(listId, async (list) => {
     if (!(await isGroceryList(list))) throw new Error("Only shopping and inventory lists count ticks");
     await writeOrder(list, ids);
     if (!key) return;
-    const rows = await db
-      .select({ day: listItemTicks.day })
-      .from(listItemTicks)
-      .where(and(eq(listItemTicks.listId, list), eq(listItemTicks.key, key)))
-      .orderBy(listItemTicks.day);
-    const have = rows.map((row) => row.day);
+    // Also days remembered with an amount ("mælk 3l"), from before amounts were left out.
+    const rows = (
+      await db
+        .select({ key: listItemTicks.key, day: listItemTicks.day })
+        .from(listItemTicks)
+        .where(eq(listItemTicks.listId, list))
+        .orderBy(listItemTicks.day)
+    ).filter((row) => itemKey(row.key) === key);
+    const have = [...new Set(rows.map((row) => row.day))];
     if (have.length > wanted) {
       await db
         .delete(listItemTicks)
         .where(
           and(
             eq(listItemTicks.listId, list),
-            eq(listItemTicks.key, key),
+            inArray(listItemTicks.key, [...new Set(rows.map((row) => row.key))]),
             inArray(listItemTicks.day, have.slice(0, have.length - wanted)),
           ),
         );
@@ -459,7 +464,7 @@ export async function autoSortItems(listId: string, token?: string): Promise<Aut
       const info = await getItemInfo(open.map((item) => item.text));
       const ordered = open
         .map((item, position) => {
-          const known = info.get(categoryKey(item.text));
+          const known = info.get(itemKey(item.text));
           return {
             id: item.id,
             text: capitalize(item.text),
@@ -483,7 +488,7 @@ export async function autoSortItems(listId: string, token?: string): Promise<Aut
 
 export type ListOffersResult = { ok: true; offers: Record<string, MatchedOffer[]> } | { ok: false };
 
-/** Current offers for the open items of a shopping list, keyed by categoryKey(text). */
+/** Current offers for the open items of a shopping list, keyed by itemKey(text). */
 export async function getListOffers(listId: string): Promise<ListOffersResult> {
   try {
     await requireUser();
@@ -611,7 +616,7 @@ export async function applyListVoiceChange(
       await db.delete(todoItems).where(and(eq(todoItems.listId, list), inArray(todoItems.id, change.remove)));
     }
     for (const entry of change.rename) {
-      const emoji = (await knownEmojis(list, [entry.text])).get(categoryKey(entry.text)) ?? null;
+      const emoji = (await knownEmojis(list, [entry.text])).get(itemKey(entry.text)) ?? null;
       await db
         .update(todoItems)
         .set({ text: entry.text, emoji })
