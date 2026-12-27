@@ -299,7 +299,7 @@ export async function findWebRecipeOptions(date: string, dish: string, token?: s
 export type FridgeResult = { ok: true; fresh: string[]; options: FridgeRecipeOption[] } | { ok: false };
 
 /** Sections whose things keep only a short while: fruit and vegetables, bread, meat and fish, the chilled. */
-const SHORT_SHELF_LIFE: GrocerySection[] = ["produce", "bakery", "meat_fish", "dairy_chilled"];
+const SHORT_SHELF_LIFE: GrocerySection[] = ["produce", "bakery", "meat_fish", "cold_cuts", "cheese", "dairy", "eggs"];
 
 /**
  * "Tøm køleskabet": recipes from the web for the day that use what is at home and keeps only a

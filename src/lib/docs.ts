@@ -206,7 +206,7 @@ export const AI_FLOWS: AiFlowDoc[] = [
     trigger: "du trykker “Sortér | Efter butik”.",
     model: "Haiku 5.5",
     steps: [
-      "Hver vare får en afdeling i butikken og en emoji.",
+      "Hver vare får en afdeling i butikken og en emoji. Afdelingerne er små nok til, at ting fra samme hylde står samlet, fx mayonnaise og remoulade, mens æg har deres egen.",
       "Kun varer, appen ikke har set før, sendes til Claude. Resten kendes fra databasen.",
       "Varerne sorteres i butikkens rækkefølge, og nye varer med samme navn får emojien med det samme.",
     ],

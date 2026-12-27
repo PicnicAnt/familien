@@ -21,6 +21,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       "Under Simulér vejr og tid i vejrudsigten kan du trække i vinden og se, hvordan himlen, bladene i græsset og vindens navn ved temperaturen følger med.",
       "Ønskeseddel: ved linket står nu, om butikken er e-mærket, altså godkendt til sikker handel, og der er et link til dens anmeldelser på Trustpilot. Appen henter ikke længere selv scoren derfra. “Find side” vælger helst en e-mærket butik. “Ikke e-mærket” betyder ikke, at butikken er dårlig, for mange gode butikker er ikke med.",
       "Indkøb og inventar: skriver du en mængde, fx “Mælk 3l” eller “2 poser is”, står den nu for sig selv til højre for varen. Forslagene, når du tilføjer en vare, viser kun selve varen, og skriver du en ny mængde på noget, der allerede er på listen, bliver mængden rettet.",
+      "Sortér efter butik deler varerne op i flere og mindre afdelinger, så ting fra samme hylde står samlet: mayonnaise, remoulade, ketchup og sennep for sig, og æg, ost, pålæg, krydderier og bagevarer hver for sig.",
     ],
   },
   {

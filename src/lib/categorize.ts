@@ -122,6 +122,8 @@ export async function getItemInfo(texts: string[]): Promise<Map<string, ItemInfo
   if (unknown.length === 0) return result;
 
   const classified = await classifyWithClaude(unknown);
+  // Asked again only for its section: the emoji the family knows it by stays.
+  for (const [key, info] of classified) info.emoji = cached.get(key)?.emoji || info.emoji;
   const rows = [...classified].map(([key, info]) => ({ key, ...info }));
   if (rows.length > 0) {
     await db
