@@ -741,6 +741,7 @@ export const strings = {
     typeProgramme: "Program",
     typeTask: "Opgave",
     taskUnder: "Opgave under",
+    holdToMove: "Tryk for at krydse af, hold nede for at flytte",
     addTask: "Tilføj opgave herunder",
     addTaskTo: (text: string) => `Ny opgave under ${text}`,
     newTask: "Ny opgave…",

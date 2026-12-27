@@ -12,6 +12,13 @@ export type ReleaseNote = {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    date: "2026-12-28",
+    summary: "Opgaver under et programpunkt fylder mindre i planer",
+    items: [
+      "Planer: opgaver under et punkt i programmet står nu med lille skrift på linje med punktets beskrivelse. Tryk på det lille ikon til venstre for at markere en opgave som udført, så bliver den streget over. Hold ikonet nede for at flytte opgaven til et andet punkt eller gøre den selvstændig igen.",
+    ],
+  },
+  {
     date: "2026-12-27",
     summary: "Planer til fx nytår med program, opgaver og ansvarlige, som også kan scannes fra papir, dokumentation af alle eksterne tjenester og pakker, vinden kan simuleres, ønskesedler viser, om butikken er e-mærket, og mængder står for sig selv på indkøbslisten",
     items: [

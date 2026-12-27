@@ -1,6 +1,7 @@
 "use client";
 
 import { useOptimistic, useState, useTransition } from "react";
+import { TypeIcon } from "@/components/plan-type-icon";
 import { MAX_RESERVER_NAME_LENGTH } from "@/lib/list-types";
 import { formatPlanDate, planCountdown, splitPlan } from "@/lib/plans";
 import type { PublicItem } from "@/lib/shared-lists";
@@ -51,12 +52,12 @@ export function SharedPlanView({
   }
 
   /** A task, with a button to take it when nobody has. */
-  const openTask = (item: PublicItem) => (
+  const openTask = (item: PublicItem, nested = false) => (
     <>
-      <div className="flex min-h-10 items-center justify-between gap-2">
+      <div className={`flex items-center justify-between gap-2 ${nested ? "min-h-7" : "min-h-10"}`}>
         <span className="min-w-0 flex-1">
-          <TitleAndNames text={item.text} names={item.responsible} />
-          <Note note={item.note} />
+          <TitleAndNames text={item.text} names={item.responsible} nested={nested} />
+          <Note note={item.note} nested={nested} />
         </span>
         {item.takenByMe ? (
           <button
@@ -77,7 +78,7 @@ export function SharedPlanView({
                 setTakingId(item.id);
               }}
               aria-label={strings.plan.takeTask(item.text)}
-              className="shrink-0 rounded-xl bg-stone-900 px-3 py-2 text-sm font-medium text-white hover:bg-stone-700"
+              className={`shrink-0 rounded-xl bg-stone-900 px-3 font-medium text-white hover:bg-stone-700 ${nested ? "py-1.5 text-xs" : "py-2 text-sm"}`}
             >
               {strings.plan.take}
             </button>
@@ -142,16 +143,16 @@ export function SharedPlanView({
                   <TitleAndNames text={item.text} names={item.responsible} />
                   <Note note={item.note} />
                   {under.get(item.id)!.length > 0 && (
-                    <ul aria-label={strings.plan.tasksFor(item.text)} className="mt-2 space-y-1 border-l border-stone-200 pl-3">
+                    <ul aria-label={strings.plan.tasksFor(item.text)} className="mt-1 space-y-1 text-sm">
                       {under.get(item.id)!.map((task) => (
                         <li key={task.id}>
                           {task.isDone ? (
                             <>
-                              <TitleAndNames text={task.text} names={task.responsible} done />
-                              <Note note={task.note} />
+                              <TitleAndNames text={task.text} names={task.responsible} done nested />
+                              <Note note={task.note} nested />
                             </>
                           ) : (
-                            openTask(task)
+                            openTask(task, true)
                           )}
                         </li>
                       ))}
@@ -198,17 +199,22 @@ export function SharedPlanView({
   );
 }
 
-/** Who does it always stands to the right; a title without room for itself wraps. */
-function TitleAndNames({ text, names, done = false }: { text: string; names: string[]; done?: boolean }) {
+/** Who does it always stands to the right; a title without room for itself wraps. A nested task has its icon in front, left of the text's edge. */
+function TitleAndNames({ text, names, done = false, nested = false }: { text: string; names: string[]; done?: boolean; nested?: boolean }) {
   return (
-    <span className="flex items-baseline justify-between gap-x-3">
+    <span className="relative flex items-baseline justify-between gap-x-3">
+      {nested && (
+        <span className={`absolute top-0.5 -left-6 ${done ? "opacity-60" : ""}`}>
+          <TypeIcon programme={false} className="size-4" />
+        </span>
+      )}
       <span className={`min-w-0 break-words ${done ? "text-stone-400 line-through" : ""}`}>{text}</span>
-      {names.length > 0 && <span className="max-w-1/2 shrink-0 text-right text-sm break-words text-lilac">{names.join(", ")}</span>}
+      {names.length > 0 && <span className={`max-w-1/2 shrink-0 text-right break-words text-lilac ${nested ? "text-xs" : "text-sm"}`}>{names.join(", ")}</span>}
     </span>
   );
 }
 
-function Note({ note }: { note: string | null }) {
+function Note({ note, nested = false }: { note: string | null; nested?: boolean }) {
   if (!note) return null;
-  return <span className="block text-sm break-words whitespace-pre-line text-stone-600">{note}</span>;
+  return <span className={`block break-words whitespace-pre-line text-stone-600 ${nested ? "text-xs" : "text-sm"}`}>{note}</span>;
 }

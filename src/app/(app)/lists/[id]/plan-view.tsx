@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, useTransition, type FormEvent
 import { Avatar } from "@/components/avatar";
 import { Fold } from "@/components/fold";
 import { AvatarStack, PeoplePicker } from "@/components/people-picker";
+import { TypeIcon } from "@/components/plan-type-icon";
 import { useDismiss } from "@/components/use-dismiss";
 import { MAX_ITEM_LENGTH, MAX_NOTE_LENGTH, MAX_RESERVER_NAME_LENGTH, newId, splitItemText, type ListItemDto } from "@/lib/list-types";
 import { cleanName, FRIEND_COLORS, formatPlanDate, MAX_RESPONSIBLE, planCountdown, splitPlan, splitTime, withFriendColors } from "@/lib/plans";
@@ -182,12 +183,13 @@ export function PlanView({
     );
   }
 
-  const pointRow = (item: ListItemDto) => {
+  const pointRow = (item: ListItemDto, nested = false) => {
     const change = (changes: Partial<PlanPoint>) =>
       save(item, { text: item.text, time: item.time, note: item.note, parentId: item.parentId, responsible: item.responsible, ...changes });
     return (
       <PointRow
         item={item}
+        nested={nested}
         programme={programme}
         people={people}
         colors={colors}
@@ -204,9 +206,9 @@ export function PlanView({
       <li key={item.id}>
         {pointRow(item)}
         {tasks.length > 0 && (
-          <ul aria-label={strings.plan.tasksFor(item.text)} className="-mt-1.5 pb-1 pl-8">
+          <ul aria-label={strings.plan.tasksFor(item.text)} className="-mt-2.5 pb-2">
             {tasks.map((task) => (
-              <li key={task.id}>{pointRow(task)}</li>
+              <li key={task.id}>{pointRow(task, true)}</li>
             ))}
           </ul>
         )}
@@ -480,6 +482,7 @@ function PlanDate({ listId, eventDate, today }: { listId: string; eventDate: str
 
 function PointRow({
   item,
+  nested,
   programme,
   people,
   colors,
@@ -489,6 +492,8 @@ function PointRow({
   onAddTask,
 }: {
   item: ListItemDto;
+  /** A task under a point in the programme: small, in line with the point's description. */
+  nested: boolean;
   programme: ListItemDto[];
   people: string[];
   colors: Map<string, string>;
@@ -515,7 +520,7 @@ function PointRow({
 
   return (
     // The time stands on the title's line, also when a description follows below it.
-    <div className="flex min-h-13 items-start gap-1 px-2 py-1">
+    <div className={`flex items-start gap-1 px-2 ${nested ? "min-h-8" : "min-h-13 py-1"}`}>
       <TypePicker
         item={item}
         programme={programme}
@@ -523,6 +528,7 @@ function PointRow({
         onProgramme={() => setSettingTime(true)}
         onTask={(parentId) => onChange({ time: null, parentId })}
         onAddTask={onAddTask}
+        onToggle={nested ? onToggle : undefined}
       />
       {settingTime ? (
         <QuickTime
@@ -537,7 +543,7 @@ function PointRow({
         <button type="button" onClick={() => setSettingTime(true)} aria-label={strings.plan.editTime(item.text, item.time)} className="w-12 shrink-0 py-2.5 text-left font-semibold text-mint tabular-nums">
           {item.time}
         </button>
-      ) : (
+      ) : nested ? null : (
         <button
           type="button"
           role="checkbox"
@@ -559,7 +565,7 @@ function PointRow({
           </span>
         </button>
       )}
-      <div className="min-w-0 flex-1 pr-2 pb-2.5 pl-1">
+      <div className={`min-w-0 flex-1 pr-2 pl-1 ${nested ? "pb-1.5 text-sm" : "pb-2.5"}`}>
         <div className="flex items-start justify-between gap-3">
           {renaming ? (
             // Exactly as big as the title it stands in for: its frame reaches out into the space around.
@@ -580,14 +586,14 @@ function PointRow({
                 }
                 if (event.key === "Escape") setRenaming(false);
               }}
-              className="-mx-[9px] mt-1.5 -mb-1 block field-sizing-content min-w-0 flex-1 resize-none overflow-hidden rounded-lg border border-stone-300 bg-white px-2 py-[3px] text-base break-words"
+              className={`-mx-[9px] -mb-1 block field-sizing-content min-w-0 flex-1 resize-none overflow-hidden rounded-lg border border-stone-300 bg-white px-2 py-[3px] break-words ${nested ? "mt-0.5 text-sm" : "mt-1.5 text-base"}`}
             />
           ) : (
             <button
               type="button"
               onClick={() => setRenaming(true)}
               aria-label={strings.lists.editItem(item.text)}
-              className={`min-w-0 pt-2.5 text-left break-words ${item.isDone ? "text-stone-400 line-through" : ""}`}
+              className={`min-w-0 text-left break-words ${nested ? "pt-1.5" : "pt-2.5"} ${item.isDone ? "text-stone-400 line-through" : ""}`}
             >
               {item.text}
             </button>
@@ -602,10 +608,10 @@ function PointRow({
                 responsible={item.responsible}
                 colors={colors}
                 onChange={(responsible) => onChange({ responsible })}
-                className={`flex items-start pt-2.5 pl-1 ${item.isDone ? "opacity-60" : ""}`}
+                className={`flex items-start pl-1 ${nested ? "pt-1" : "pt-2.5"} ${item.isDone ? "opacity-60" : ""}`}
               />
             )}
-            <button type="button" onClick={onDelete} aria-label={strings.plan.remove(item.text)} className="-mr-2 flex items-start pt-2.5 pr-2 pl-2.5">
+            <button type="button" onClick={onDelete} aria-label={strings.plan.remove(item.text)} className={`-mr-2 flex items-start pr-2 pl-2.5 ${nested ? "pt-1" : "pt-2.5"}`}>
               <svg aria-hidden viewBox="0 0 20 20" strokeLinecap="round" strokeLinejoin="round" className="my-1 size-4 fill-none stroke-current stroke-[1.6] text-stone-500">
                 <path d="M3.5 5.5h13M8 5.5V3.3h4v2.2M5.2 5.5l.8 11.2h8l.8-11.2M8.4 8.8v4.8M11.6 8.8v4.8" />
               </svg>
@@ -625,14 +631,14 @@ function PointRow({
             onFocus={(event) => event.currentTarget.setSelectionRange(event.currentTarget.value.length, event.currentTarget.value.length)}
             onBlur={(event) => describe(event.currentTarget.value)}
             onKeyDown={(event) => event.key === "Escape" && setNoting(false)}
-            className="-mx-[9px] -my-1 block field-sizing-content w-[calc(100%+18px)] resize-none overflow-hidden rounded-lg border border-stone-300 bg-white px-2 py-[3px] text-sm break-words"
+            className={`-mx-[9px] -my-1 block field-sizing-content w-[calc(100%+18px)] resize-none overflow-hidden rounded-lg border border-stone-300 bg-white px-2 py-[3px] break-words ${nested ? "text-xs" : "text-sm"}`}
           />
         ) : (
           item.note && (
             <button
               type="button"
               onClick={() => setNoting(true)}
-              className="block w-full text-left text-sm break-words whitespace-pre-line text-stone-600"
+              className={`block w-full text-left break-words whitespace-pre-line text-stone-600 ${nested ? "text-xs" : "text-sm"}`}
             >
               {item.note}
             </button>
@@ -697,13 +703,17 @@ function ResponsiblePicker({
   );
 }
 
-/** What a point is, as an icon: a tap opens a small menu to make it the other. */
+/**
+ * What a point is, as an icon: a tap opens a small menu to make it the other. Under a point in the
+ * programme the icon ticks the task off instead (`onToggle`), and holding it opens the menu.
+ */
 function TypePicker({
   item,
   programme,
   onProgramme,
   onTask,
   onAddTask,
+  onToggle,
 }: {
   item: ListItemDto;
   programme: ListItemDto[];
@@ -711,11 +721,17 @@ function TypePicker({
   /** A task under a point in the programme, or by itself. */
   onTask: (parentId: string | null) => void;
   onAddTask: () => void;
+  onToggle?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState({ up: false, height: 0 });
   const menu = useRef<HTMLDivElement>(null);
   useDismiss(open, menu, () => setOpen(false));
+  const button = useRef<HTMLButtonElement>(null);
+  const holding = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** The menu was opened by holding, so letting go must not tick the task off. */
+  const held = useRef(false);
+  useEffect(() => () => clearTimeout(holding.current), []);
   const isProgramme = item.time !== null;
   const parent = programme.find((point) => point.id === item.parentId);
 
@@ -734,23 +750,63 @@ function TypePicker({
     </button>
   );
 
+  function show() {
+    if (!button.current) return;
+    const box = button.current.getBoundingClientRect();
+    const below = window.innerHeight - box.bottom - 98;
+    const up = below < 110 + (isProgramme ? 48 : programme.length * 44 + 36) && box.top > below;
+    setPlace({ up, height: Math.max(160, (up ? box.top : below) - 12) });
+    setOpen(true);
+  }
+  const letGo = () => clearTimeout(holding.current);
+
   return (
     <div ref={menu} className="relative shrink-0">
-      <button
-        type="button"
-        onClick={(event) => {
-          const box = event.currentTarget.getBoundingClientRect();
-          const below = window.innerHeight - box.bottom - 98;
-          const up = below < 110 + (isProgramme ? 48 : programme.length * 44 + 36) && box.top > below;
-          setPlace({ up, height: Math.max(160, (up ? box.top : below) - 12) });
-          setOpen((value) => !value);
-        }}
-        aria-expanded={open}
-        aria-label={strings.plan.changeType(item.text, isProgramme ? strings.plan.typeProgramme : strings.plan.typeTask)}
-        className="flex min-h-11 w-8 items-center justify-center"
-      >
-        <TypeIcon programme={isProgramme} />
-      </button>
+      {onToggle ? (
+        <button
+          ref={button}
+          type="button"
+          role="checkbox"
+          aria-checked={item.isDone}
+          aria-label={item.isDone ? strings.lists.markOpen(item.text) : strings.lists.markDone(item.text)}
+          title={strings.plan.holdToMove}
+          onPointerDown={() => {
+            held.current = false;
+            letGo();
+            holding.current = setTimeout(() => {
+              held.current = true;
+              show();
+            }, 500);
+          }}
+          onPointerUp={letGo}
+          onPointerLeave={letGo}
+          onPointerCancel={letGo}
+          // A right click, a long press on Android and the keyboard's menu key.
+          onContextMenu={(event) => {
+            event.preventDefault();
+            letGo();
+            show();
+          }}
+          onClick={() => {
+            if (held.current) held.current = false;
+            else onToggle();
+          }}
+          className={`flex min-h-8 w-21 touch-manipulation items-start justify-end pt-2 pr-1 select-none [-webkit-touch-callout:none] ${item.isDone ? "opacity-60" : ""}`}
+        >
+          <TypeIcon programme={false} className="size-4" />
+        </button>
+      ) : (
+        <button
+          ref={button}
+          type="button"
+          onClick={() => (open ? setOpen(false) : show())}
+          aria-expanded={open}
+          aria-label={strings.plan.changeType(item.text, isProgramme ? strings.plan.typeProgramme : strings.plan.typeTask)}
+          className="flex min-h-11 w-8 items-center justify-center"
+        >
+          <TypeIcon programme={isProgramme} />
+        </button>
+      )}
       {open && (
         <div
           role="group"
@@ -804,7 +860,7 @@ function NewTask({ label, onAdd, onClose }: { label: string; onAdd: (text: strin
     setText("");
   }
   return (
-    <div className="pr-4 pb-3 pl-12">
+    <div className="-mt-1 pr-4 pb-3 pl-[89px]">
       <input
         value={text}
         autoFocus
@@ -825,28 +881,9 @@ function NewTask({ label, onAdd, onClose }: { label: string; onAdd: (text: strin
         autoComplete="off"
         placeholder={strings.plan.newTask}
         aria-label={label}
-        className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-base"
+        className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-sm"
       />
     </div>
-  );
-}
-
-/** A clock for the programme, a clipboard for a task. */
-function TypeIcon({ programme }: { programme: boolean }) {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 20 20"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={`size-4.5 shrink-0 fill-none stroke-current stroke-[1.6] ${programme ? "text-mint" : "text-lilac"}`}
-    >
-      {programme ? (
-        <path d="M10 2.8a7.2 7.2 0 100 14.4 7.2 7.2 0 000-14.4zM10 6v4l2.6 1.8" />
-      ) : (
-        <path d="M7.5 3.8H5.2v13.4h9.6V3.8h-2.3M7.5 2.6h5v2.6h-5zM7.6 11l1.7 1.7 3.2-3.4" />
-      )}
-    </svg>
   );
 }
 
