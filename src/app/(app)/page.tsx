@@ -11,12 +11,13 @@ import { getCalendarEvents, groupByDay } from "@/lib/calendar";
 import { pageTime } from "@/lib/clock";
 import { addDaysIso, formatFullDate, formatWeekday, todayIso } from "@/lib/dates";
 import { getFamilyMembers } from "@/lib/family";
-import { SHOPPING_PREVIEW } from "@/lib/list-types";
-import { getShoppingOverview } from "@/lib/lists";
+import { PLAN_PREVIEW, SHOPPING_PREVIEW } from "@/lib/list-types";
+import { getShoppingOverview, getUpcomingPlans } from "@/lib/lists";
 import { getCachedMealPlan } from "@/lib/meals";
 import { requireUser } from "@/lib/session";
 import { strings } from "@/lib/strings";
 import OverviewLoading from "./loading";
+import { PlanCards } from "./plan-cards";
 import { ShoppingCards } from "./shopping-cards";
 
 /** How many days of the meal plan the overview shows, from today. */
@@ -35,10 +36,11 @@ async function OverviewContent() {
   const user = await requireUser();
   const now = await pageTime();
   const today = todayIso(new Date(now));
-  const [shoppingLists, family, meals] = await Promise.all([
+  const [shoppingLists, family, meals, plans] = await Promise.all([
     getShoppingOverview(SHOPPING_PREVIEW),
     getFamilyMembers(),
     getCachedMealPlan(today, MEAL_DAYS),
+    getUpcomingPlans(today, PLAN_PREVIEW),
   ]);
   const firstName = user.name.split(" ")[0];
 
@@ -67,6 +69,8 @@ async function OverviewContent() {
           <UpcomingEvents />
         </Suspense>
       </Card>
+
+      <PlanCards initial={plans} today={today} />
 
       <ShoppingCards initial={shoppingLists} />
 

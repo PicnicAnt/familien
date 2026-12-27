@@ -47,7 +47,7 @@ async function ListsContent() {
             name="type"
             defaultValue="todo"
             aria-label={strings.lists.newListType}
-            options={(["shopping", "todo", "wishlist", "inventory"] as const).map((type) => ({
+            options={(["shopping", "todo", "wishlist", "inventory", "plan"] as const).map((type) => ({
               value: type,
               label: strings.lists.types[type],
               icon: <ListIcon icon={LIST_TYPE_ICON[type]} size={18} />,

@@ -13,8 +13,9 @@ export type ReleaseNote = {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-27",
-    summary: "Dokumentation af alle eksterne tjenester og pakker, og vinden kan simuleres",
+    summary: "Planer til fx nytår med program, opgaver og ansvarlige, dokumentation af alle eksterne tjenester og pakker, og vinden kan simuleres",
     items: [
+      "Ny listetype: Plan, til fx nytår eller en fødselsdag. Skriv “18:00 Middag”, så kommer det i programmet, eller bare “Lav dessert”, så er det en opgave. Tryk på et punkt for at vælge, hvem der gør det, både i familien og andre, fx venner. Tryk på et navn øverst for at se, hvad den person mangler. En opgave kan lægges på indkøbslisten og bliver krydset af i planen, når varen er købt. Slår du deling til under Rediger, kan venner se planen med et link og selv skrive sig på opgaver uden at logge ind. Planen vises på Overblik de sidste to uger før.",
       "Dokumentation har fået to nye afsnit. Eksterne afhængigheder er alle tjenester, appen bruger (fx databasen, vejret og tilbuddene), hvad de får at vide, hvad de koster, og hvad der sker, hvis de er nede. Pakker er den færdige kode, appen er bygget med. Hver del af dokumentationen linker til dem, den benytter, og omvendt. Login og adgang samt Drift og udgivelse er også beskrevet, og listerne over filer i bunden af hvert afsnit er væk.",
       "Under Simulér vejr og tid i vejrudsigten kan du trække i vinden og se, hvordan himlen, bladene i græsset og vindens navn ved temperaturen følger med.",
     ],

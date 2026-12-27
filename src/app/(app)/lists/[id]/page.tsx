@@ -5,6 +5,9 @@ import { ListHeader } from "./list-header";
 import { ListMenuSettings } from "./list-menu-settings";
 import { ListShareSettings } from "./list-share-settings";
 import { ListView } from "./list-view";
+import { PlanView } from "./plan-view";
+import { getFamilyMembers } from "@/lib/family";
+import { pageToday } from "@/lib/clock";
 import { Suspense } from "react";
 import ListLoading from "./loading";
 import { requireUser } from "@/lib/session";
@@ -23,6 +26,8 @@ async function ListContent({ params }: Pick<PageProps<"/lists/[id]">, "params">)
   const { id } = await params;
   const list = await getListWithItems(id);
   if (!list) notFound();
+  const isPlan = list.type === "plan";
+  const [family, today] = isPlan ? await Promise.all([getFamilyMembers(), pageToday()]) : [[], ""];
 
   return (
     <div className="space-y-4">
@@ -50,6 +55,17 @@ async function ListContent({ params }: Pick<PageProps<"/lists/[id]">, "params">)
         }
       />
 
+      {isPlan ? (
+      <PlanView
+        key={`plan-${list.id}`}
+        listId={list.id}
+        initialItems={list.items}
+        eventDate={list.eventDate}
+        today={today}
+        members={family.map(({ name, color }) => ({ name, color }))}
+        shareToken={list.shareToken}
+      />
+      ) : (
       <ListView
         key={`view-${list.id}`}
         listId={list.id}
@@ -59,6 +75,7 @@ async function ListContent({ params }: Pick<PageProps<"/lists/[id]">, "params">)
         restock={list.restock}
         shareToken={list.shareToken}
       />
+      )}
     </div>
   );
 }

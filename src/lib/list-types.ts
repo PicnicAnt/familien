@@ -1,8 +1,8 @@
 /** Shapes shared between the server and the client list UI (plain JSON, no Dates). */
 
-export type ListType = "shopping" | "todo" | "wishlist" | "inventory";
+export type ListType = "shopping" | "todo" | "wishlist" | "inventory" | "plan";
 /** The icon (from list-icons) shown with each type when a new list is made. */
-export const LIST_TYPE_ICON: Record<ListType, string> = { shopping: "basket", todo: "check", wishlist: "gift", inventory: "box" };
+export const LIST_TYPE_ICON: Record<ListType, string> = { shopping: "basket", todo: "check", wishlist: "gift", inventory: "box", plan: "flag" };
 
 export type ListItemDto = {
   id: string;
@@ -21,6 +21,12 @@ export type ListItemDto = {
   linkPriceSource: string | null;
   /** Wish lists: who reserved it on the shared link. Always loaded; shown only on "Reservationer". */
   reservation: ReservationDto | null;
+  /** Plans: "18:00" (part of the programme), or null (a task). */
+  time: string | null;
+  /** Plans: the names of those who do it. */
+  responsible: string[];
+  /** Plans: it is on the shopping list too. */
+  onShoppingList: boolean;
 };
 
 /** A reservation on a wish list, made on its shared link: the name and when ("16. dec. 14.05"). */
@@ -113,3 +119,5 @@ export function splitItemText(raw: string, max = MAX_ITEM_LENGTH): string[] {
 
 /** How many items each shopping list shows on the overview. */
 export const SHOPPING_PREVIEW = 4;
+/** How many open tasks each plan shows there. */
+export const PLAN_PREVIEW = 4;

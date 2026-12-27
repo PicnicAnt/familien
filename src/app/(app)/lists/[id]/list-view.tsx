@@ -302,7 +302,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
               existing.id === match.id ? { ...existing, isDone: false, sortOrder: next++ } : existing,
             );
           } else {
-            result.push({ ...item, emoji: emojiOf(item.text), isDone: false, sortOrder: next++, linkRating: null, linkReviews: null, linkPriceOre: null, linkPriceSource: null, reservation: null });
+            result.push({ ...item, emoji: emojiOf(item.text), isDone: false, sortOrder: next++, linkRating: null, linkReviews: null, linkPriceOre: null, linkPriceSource: null, reservation: null, time: null, responsible: [], onShoppingList: false });
           }
         }
         return sortItems(result);
@@ -341,7 +341,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
             match.isDone = false;
             continue;
           }
-          result.push({ ...item, link: null, emoji: emojiOf(item.text), isDone: false, sortOrder: next++, linkRating: null, linkReviews: null, linkPriceOre: null, linkPriceSource: null, reservation: null });
+          result.push({ ...item, link: null, emoji: emojiOf(item.text), isDone: false, sortOrder: next++, linkRating: null, linkReviews: null, linkPriceOre: null, linkPriceSource: null, reservation: null, time: null, responsible: [], onShoppingList: false });
         }
         return sortItems(result);
       },

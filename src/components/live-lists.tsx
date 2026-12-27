@@ -6,7 +6,8 @@ import type { ListType } from "@/lib/list-types";
 /** `icon` is the one chosen under Rediger (as in the menu). */
 export type ListCount = { id: string; name: string; type: ListType; icon: string; openCount: number };
 export type ShoppingPreview = ListCount & { preview: { id: string; text: string; emoji: string | null }[] };
-type Overview = { lists: ListCount[]; shopping: ShoppingPreview[] };
+export type PlanPreview = ListCount & { eventDate: string; preview: { id: string; text: string; responsible: string[] }[] };
+type Overview = { lists: ListCount[]; shopping: ShoppingPreview[]; plans: PlanPreview[] };
 
 /** How often the lists are asked for again while the page is on screen. */
 const POLL_MS = 10_000;

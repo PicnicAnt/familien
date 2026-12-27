@@ -24,7 +24,7 @@ export async function getSharedList(token: string) {
   if (!shareToken.safeParse(token).success) return null;
 
   const [list] = await db
-    .select({ id: todoLists.id, name: todoLists.name, type: todoLists.type })
+    .select({ id: todoLists.id, name: todoLists.name, type: todoLists.type, eventDate: todoLists.eventDate })
     .from(todoLists)
     .where(eq(todoLists.shareToken, token))
     .limit(1);
@@ -43,6 +43,8 @@ export async function getSharedList(token: string) {
       linkPriceSource: todoItems.linkPriceSource,
       reservedBy: todoItems.reservedBy,
       reservedGuest: todoItems.reservedGuest,
+      time: todoItems.time,
+      responsible: todoItems.responsible,
     })
     .from(todoItems)
     .where(eq(todoItems.listId, list.id))
@@ -66,6 +68,10 @@ export type PublicItem = {
   reserved: boolean;
   /** The name this visitor reserved it under; null if someone else did, or nobody. */
   myReservation: string | null;
+  /** Plans: when it happens, who does it, and whether this visitor took it. */
+  time: string | null;
+  responsible: string[];
+  takenByMe: boolean;
 };
 
 /** Leaves out who reserved what, except the visitor's own reservations. */
@@ -85,6 +91,9 @@ export function toPublicItems(
     linkPriceSource: item.linkPriceSource,
     reserved: item.reservedBy !== null,
     myReservation: guestHash !== null && item.reservedGuest === guestHash ? item.reservedBy : null,
+    time: item.time,
+    responsible: item.responsible,
+    takenByMe: guestHash !== null && item.reservedGuest === guestHash && item.responsible.length > 0,
   }));
 }
 
@@ -113,12 +122,12 @@ export async function ensureGuestHash(): Promise<string> {
   return hashGuest(id);
 }
 
-/** The shared wish list's id, or null when the token shares no wish list. */
-export async function sharedWishlistId(token: string): Promise<string | null> {
+/** The id of the list shared under the token, or null when it shares no list of that type. */
+export async function sharedListId(token: string, type: "wishlist" | "plan"): Promise<string | null> {
   const [list] = await db
     .select({ id: todoLists.id })
     .from(todoLists)
-    .where(and(eq(todoLists.shareToken, token), eq(todoLists.type, "wishlist")))
+    .where(and(eq(todoLists.shareToken, token), eq(todoLists.type, type)))
     .limit(1);
   return list?.id ?? null;
 }

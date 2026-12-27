@@ -6,7 +6,7 @@ import { strings } from "@/lib/strings";
 import { setListShared } from "../actions";
 
 /**
- * "Del" on a shared wish list, next to "Reservationer": the phone's own share sheet where
+ * "Del" on a shared wish list (next to "Reservationer") or plan: the phone's own share sheet where
  * there is one, else the link is copied.
  */
 export function CopyShareLink({ token }: { token: string }) {
@@ -118,7 +118,9 @@ export function ListShareSettings({
           <span className="block text-sm text-stone-500">
             {type === "wishlist"
               ? strings.lists.shareHintWishlist
-              : strings.lists.shareHint}
+              : type === "plan"
+                ? strings.plan.shareHint
+                : strings.lists.shareHint}
           </span>
         </span>
         <input
@@ -139,8 +141,8 @@ export function ListShareSettings({
             onFocus={(event) => event.currentTarget.select()}
             className="min-w-0 flex-1 rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm"
           />
-          {/* Wish lists have "Del" next to "Reservationer" instead. */}
-          {type !== "wishlist" && (
+          {/* Wish lists and plans have "Del" on the page itself instead. */}
+          {type !== "wishlist" && type !== "plan" && (
             <button
               type="button"
               onClick={(event) =>

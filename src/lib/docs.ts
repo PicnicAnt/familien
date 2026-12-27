@@ -288,7 +288,9 @@ export const OTHER_FLOWS: FlowDoc[] = [
     text: [
       "Indkøbslister, huskelister og ønskesedler. En vare, der skrives igen, genbruges i stedet for at blive lagt ind to gange.",
       "“Mangler vi?” foreslår varer ud fra, hvor ofte og hvornår I plejer at købe dem.",
-      "En liste kan deles med et link, som andre kan se uden at logge ind. På en delt ønskeseddel kan de reservere ønsker.",
+      "En liste kan deles med et link, som andre kan se uden at logge ind. På en delt ønskeseddel kan de reservere ønsker, og i en delt plan kan de skrive sig på opgaver.",
+      "En plan er til en begivenhed, fx nytår. Punkter med et tidspunkt er programmet, resten er opgaver, der kan krydses af. Tider før kl. 5 hører til natten efter og står sidst i programmet. Hvert punkt kan have en eller flere ansvarlige, både familiemedlemmer og andre navne, som ikke behøver adgang til appen.",
+      "En opgave i en plan kan lægges på indkøbslisten (den øverste). De to hænger sammen, så opgaven bliver krydset af, når varen bliver det. Planer med en dato vises på Overblik de sidste 14 dage før.",
     ],
   },
   {
@@ -393,6 +395,6 @@ export const SITEMAP: SitemapPage[] = [
     ],
   },
   { path: "/login", title: "Log ind", text: "Med Google. Kun e-mails i allowed_users kommer ind." },
-  { path: "/del/[token]", title: "Delt liste", text: "En liste delt med et link. Kan ses uden at logge ind; ønsker kan reserveres." },
+  { path: "/del/[token]", title: "Delt liste", text: "En liste delt med et link. Kan ses uden at logge ind; ønsker kan reserveres, og opgaver i en plan kan tages." },
   { path: "/api/…", title: "API", text: "Login (Auth.js), listernes varer, annullering af AI-arbejde, og timerne, som en ekstern tjeneste kalder hvert minut." },
 ];

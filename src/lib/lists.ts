@@ -1,8 +1,9 @@
 import "server-only";
-import { and, asc, count, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/lib/db";
 import { categoryKey } from "@/lib/grocery-sections";
+import { addDaysIso } from "@/lib/dates";
 import type { ListItemDto, SuggestionDto } from "@/lib/list-types";
 import { restockSuggestions, type RestockSuggestion } from "@/lib/restock";
 import { cacheLife, cacheTag } from "next/cache";
@@ -60,7 +61,7 @@ export async function getInventory(): Promise<{ listId: string | null; items: st
   return { listId: first?.id ?? null, items: rows.map((row) => row.text) };
 }
 
-/** All lists with the number of items not yet done. Cached: callers check the login first. */
+/** All lists with the number of items not yet done (a plan's programme is not to be done). Cached: callers check the login first. */
 export async function getListsWithOpenCounts() {
   "use cache";
   cacheTag(TAGS.lists);
@@ -73,7 +74,7 @@ export async function getListsWithOpenCounts() {
       openCount: count(todoItems.id),
     })
     .from(todoLists)
-    .leftJoin(todoItems, and(eq(todoItems.listId, todoLists.id), eq(todoItems.isDone, false)))
+    .leftJoin(todoItems, and(eq(todoItems.listId, todoLists.id), eq(todoItems.isDone, false), isNull(todoItems.time)))
     .groupBy(todoLists.id)
     .orderBy(asc(todoLists.sortOrder), asc(todoLists.name));
 }
@@ -134,6 +135,9 @@ export async function queryListItems(listId: string): Promise<ListItemDto[]> {
       linkPriceSource: todoItems.linkPriceSource,
       reservedBy: todoItems.reservedBy,
       reservedAt: todoItems.reservedAt,
+      time: todoItems.time,
+      responsible: todoItems.responsible,
+      shoppingItemId: todoItems.shoppingItemId,
     })
     .from(todoItems)
     .where(eq(todoItems.listId, listId))
@@ -143,8 +147,9 @@ export async function queryListItems(listId: string): Promise<ListItemDto[]> {
       desc(todoItems.completedAt),
       asc(todoItems.createdAt),
     );
-  return rows.map(({ reservedBy, reservedAt, ...item }) => ({
+  return rows.map(({ reservedBy, reservedAt, shoppingItemId, ...item }) => ({
     ...item,
+    onShoppingList: shoppingItemId !== null,
     reservation: reservedAt ? { name: reservedBy ?? "", when: reservedAtFormat.format(reservedAt) } : null,
   }));
 }
@@ -179,6 +184,7 @@ export async function getListWithItems(id: string) {
     icon: list.icon,
     showInMenu: list.showInMenu,
     shareToken: list.shareToken,
+    eventDate: list.eventDate,
     items,
     suggestions,
     restock,
@@ -229,6 +235,42 @@ export async function getShoppingOverview(previewCount = 5) {
       return { ...list, preview };
     }),
   );
+}
+
+/** How long before its day a plan shows on the overview. */
+const PLAN_DAYS_AHEAD = 14;
+
+/** Plans with a date, with their first open tasks. Cached: callers check the login first. */
+async function getDatedPlans(previewCount: number) {
+  "use cache";
+  cacheTag(TAGS.lists);
+  const [lists, dates] = await Promise.all([
+    getListsWithOpenCounts(),
+    db
+      .select({ id: todoLists.id, eventDate: todoLists.eventDate })
+      .from(todoLists)
+      .where(and(eq(todoLists.type, "plan"), isNotNull(todoLists.eventDate)))
+      .orderBy(asc(todoLists.eventDate)),
+  ]);
+  return Promise.all(
+    dates.flatMap(({ id, eventDate }) => {
+      const list = lists.find((entry) => entry.id === id);
+      if (!list || !eventDate) return [];
+      return db
+        .select({ id: todoItems.id, text: todoItems.text, responsible: todoItems.responsible })
+        .from(todoItems)
+        .where(and(eq(todoItems.listId, id), eq(todoItems.isDone, false), isNull(todoItems.time)))
+        .orderBy(asc(todoItems.sortOrder), asc(todoItems.createdAt))
+        .limit(previewCount)
+        .then((preview) => ({ ...list, eventDate, preview }));
+    }),
+  );
+}
+
+/** The plans coming up (or today), soonest first, for the overview. */
+export async function getUpcomingPlans(todayDate: string, previewCount: number) {
+  const last = addDaysIso(todayDate, PLAN_DAYS_AHEAD);
+  return (await getDatedPlans(previewCount)).filter((plan) => plan.eventDate >= todayDate && plan.eventDate <= last);
 }
 
 /** An item the family has ticked off on its shopping lists, and how often (see listItemHistory). */

@@ -11,6 +11,7 @@ import { getItemInfo } from "@/lib/categorize";
 import { db, schema } from "@/lib/db";
 import { categoryKey, sectionRank } from "@/lib/grocery-sections";
 import {
+  LIST_TYPE_ICON,
   MAX_ITEM_LENGTH,
   MAX_LINK_LENGTH,
   parseLink,
@@ -38,8 +39,7 @@ const wishLink = z
   .transform((value) => parseLink(value) ?? "")
   .pipe(z.url({ protocol: /^https?$/ }).max(MAX_LINK_LENGTH));
 const listName = z.string().trim().min(1).max(MAX_LIST_NAME_LENGTH);
-const listType = z.enum(["shopping", "todo", "wishlist", "inventory"]);
-const LIST_TYPE_ICONS = { shopping: "basket", todo: "check", wishlist: "gift", inventory: "box" } as const;
+const listType = z.enum(["shopping", "todo", "wishlist", "inventory", "plan"]);
 
 /** Every item action checks the user and the list, and returns the list's fresh items. */
 async function withList(
@@ -276,7 +276,16 @@ export async function setItemDone(
             { isDone: false, completedAt: null, sortOrder: await nextSortOrder(list) },
       )
       .where(and(eq(todoItems.id, id), eq(todoItems.listId, list)));
+    await tickPlanCopies([id], done);
   });
+}
+
+/** Tasks of a plan that were put on the shopping list are ticked with the item there. */
+async function tickPlanCopies(shoppingItemIds: string[], done: boolean): Promise<void> {
+  await db
+    .update(todoItems)
+    .set({ isDone: done, completedAt: done ? new Date() : null })
+    .where(inArray(todoItems.shoppingItemId, shoppingItemIds));
 }
 
 export async function updateItemText(
@@ -497,7 +506,7 @@ export async function createList(formData: FormData): Promise<void> {
   const [row] = await db.select({ value: max(todoLists.sortOrder) }).from(todoLists);
   const [list] = await db
     .insert(todoLists)
-    .values({ name, type, icon: LIST_TYPE_ICONS[type], sortOrder: (row?.value ?? -1) + 1 })
+    .values({ name, type, icon: LIST_TYPE_ICON[type], sortOrder: (row?.value ?? -1) + 1 })
     .returning({ id: todoLists.id });
 
   changed("lists");
@@ -563,7 +572,8 @@ export async function planListVoiceChange(
     const id = uuid.parse(listId);
     const text = z.string().trim().min(2).max(1000).parse(message);
     const [type, items] = await Promise.all([listTypeOf(id), queryListItems(id)]);
-    if (!type) return { error: true };
+    // Plans have no "Ret med tale".
+    if (!type || type === "plan") return { error: true };
     const planned = await planListChange(type, items, text);
     return planned ?? { error: true };
   } catch (error) {
@@ -608,12 +618,14 @@ export async function applyListVoiceChange(
         .update(todoItems)
         .set({ isDone: true, completedAt: new Date() })
         .where(and(eq(todoItems.listId, list), inArray(todoItems.id, change.done)));
+      await tickPlanCopies(change.done, true);
     }
     for (const itemId of change.undone) {
       await db
         .update(todoItems)
         .set({ isDone: false, completedAt: null, sortOrder: await nextSortOrder(list) })
         .where(and(eq(todoItems.id, itemId), eq(todoItems.listId, list)));
+      await tickPlanCopies([itemId], false);
     }
     if (change.add.length > 0) {
       await insertItems(list, change.add, userId);

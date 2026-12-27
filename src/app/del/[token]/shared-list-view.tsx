@@ -6,9 +6,7 @@ import type { PublicItem } from "@/lib/shared-lists";
 import { strings } from "@/lib/strings";
 import { WishLink } from "@/components/wish-link";
 import { reserveWish, undoReservation } from "./actions";
-
-/** The visitor's name, remembered in this browser for the next wish. */
-const NAME_KEY = "familien-reserver-name";
+import { saveName, savedName } from "./visitor-name";
 
 /** A shared list, read-only. On a wish list, open wishes can be reserved under a name. */
 export function SharedListView({
@@ -46,9 +44,7 @@ export function SharedListView({
   function reserve(item: PublicItem, formData: FormData) {
     const reserver = String(formData.get("name") ?? "").trim();
     if (!reserver) return;
-    try {
-      localStorage.setItem(NAME_KEY, reserver);
-    } catch {}
+    saveName(reserver);
     run({ id: item.id, name: reserver }, () => reserveWish(token, item.id, reserver));
   }
 
@@ -165,14 +161,6 @@ export function SharedListView({
       )}
     </div>
   );
-}
-
-function savedName(): string {
-  try {
-    return localStorage.getItem(NAME_KEY) ?? "";
-  } catch {
-    return "";
-  }
 }
 
 /** The item's text; on other lists than wish lists with a round tick before it (wishes are not ticked off). */

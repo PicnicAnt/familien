@@ -17,8 +17,8 @@ export const DATA_MODEL: { group: string; tables: TableDoc[] }[] = [
   {
     group: "Lister",
     tables: [
-      { table: schema.todoLists, text: "Listerne. type er shopping, todo, wishlist eller inventory. share_token er sat, mens listen er delt." },
-      { table: schema.todoItems, text: "Varerne på listerne, med link, pris og reservation på ønskesedler." },
+      { table: schema.todoLists, text: "Listerne. type er shopping, todo, wishlist, inventory eller plan. share_token er sat, mens listen er delt. event_date er planens dag." },
+      { table: schema.todoItems, text: "Varerne på listerne, med link, pris og reservation på ønskesedler. I planer også tidspunkt, ansvarlige (navne) og varen på indkøbslisten, opgaven hænger sammen med." },
       { table: schema.listItemHistory, text: "Hvad der er krydset af før: forslag, mens man skriver." },
       { table: schema.listItemTicks, text: "Hvilke dage en vare blev krydset af: til “Mangler vi?”." },
       { table: schema.groceryCategories, text: "Afdeling og emoji pr. vare, så Claude kun spørges én gang. key er varens tekst med små bogstaver." },

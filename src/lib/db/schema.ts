@@ -12,11 +12,15 @@ import {
   text,
   timestamp,
   uuid,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
 export const familyRole = pgEnum("family_role", ["adult", "child"]);
-/** inventory: what the family has at home (fridge, cupboards), used by the meal plan. */
-export const listType = pgEnum("list_type", ["shopping", "todo", "wishlist", "inventory"]);
+/**
+ * inventory: what the family has at home (fridge, cupboards), used by the meal plan.
+ * plan: an occasion (New Year's Eve), with a programme and tasks, each with who does it.
+ */
+export const listType = pgEnum("list_type", ["shopping", "todo", "wishlist", "inventory", "plan"]);
 
 /** Emails that are allowed to log in. Checked on every Google sign-in. */
 export const allowedUsers = pgTable("allowed_users", {
@@ -70,6 +74,8 @@ export const todoLists = pgTable("todo_lists", {
    * reserving wishes). Null = not shared. Sharing again makes a new token.
    */
   shareToken: text("share_token").unique(),
+  /** Plans: the day it is about. */
+  eventDate: date("event_date"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -103,10 +109,19 @@ export const todoItems = pgTable(
     /** Wish lists: reserved by a visitor of the shared link, under this name. */
     reservedBy: text("reserved_by"),
     reservedAt: timestamp("reserved_at", { withTimezone: true }),
-    /** SHA-256 of the reserving visitor's guest cookie, so only they can undo it. */
+    /** SHA-256 of the guest cookie of the visitor who reserved the wish (or took the plan's task), so only they can undo it. */
     reservedGuest: text("reserved_guest"),
+    /** Plans: when it happens ("18:00"), which makes it part of the programme. Null: a task. */
+    time: text("time"),
+    /** Plans: the names of those who do it: family members, or friends without access to the app. */
+    responsible: text("responsible").array().notNull().default([]),
+    /** Plans: the item on the shopping list this task was put there as. They are ticked together. */
+    shoppingItemId: uuid("shopping_item_id").references((): AnyPgColumn => todoItems.id, { onDelete: "set null" }),
   },
-  (table) => [index("todo_items_list_id_idx").on(table.listId)],
+  (table) => [
+    index("todo_items_list_id_idx").on(table.listId),
+    index("todo_items_shopping_item_id_idx").on(table.shoppingItemId),
+  ],
 );
 
 /**

@@ -3,7 +3,9 @@ import { Suspense } from "react";
 import { Bone } from "@/components/skeleton";
 import { getGuestHash, getSharedList, toPublicItems } from "@/lib/shared-lists";
 import { strings } from "@/lib/strings";
+import { pageToday } from "@/lib/clock";
 import { SharedListView } from "./shared-list-view";
+import { SharedPlanView } from "./shared-plan-view";
 
 export const metadata: Metadata = {
   title: strings.appName,
@@ -14,7 +16,7 @@ export const metadata: Metadata = {
 
 /**
  * A list shared with a link (/del/<token>). Public: no login (see `authorized` in src/auth.ts),
- * no family data and no menu, only this list. Read-only, except reserving wishes on a wish list.
+ * no family data and no menu, only this list. Read-only, except reserving wishes on a wish list and taking tasks on a plan.
  */
 export default function SharedListPage({ params }: PageProps<"/del/[token]">) {
   return (
@@ -38,6 +40,9 @@ async function SharedList({ params }: Pick<PageProps<"/del/[token]">, "params">)
     );
   }
   const items = toPublicItems(list.items, await getGuestHash());
+  if (list.type === "plan") {
+    return <SharedPlanView token={token} name={list.name} eventDate={list.eventDate} today={await pageToday()} items={items} />;
+  }
   return <SharedListView token={token} name={list.name} type={list.type} items={items} />;
 }
 
