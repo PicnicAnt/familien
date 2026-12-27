@@ -44,6 +44,8 @@ export function PlanView({
   const [items, setItems] = useState(initialItems);
   const [draft, setDraft] = useState("");
   const [filter, setFilter] = useState<Filter>({ kind: "all" });
+  /** The point in the programme a task is being written under. */
+  const [addingTo, setAddingTo] = useState<string | null>(null);
   const [folded, setFolded] = useState({ programme: false, tasks: false });
   const [showDone, setShowDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -97,33 +99,37 @@ export function PlanView({
     }
   }
 
-  const { programme, openTasks, doneTasks } = splitPlan(items);
-  const toDo = [...programme, ...openTasks];
+  const { programme, under, openTasks, doneTasks } = splitPlan(items);
+  const allOpenTasks = [...programme.flatMap((point) => under.get(point.id)!.filter((task) => !task.isDone)), ...openTasks];
+  const toDo = [...programme, ...allOpenTasks];
   const familyColors = new Map(members.map((member) => [member.name, member.color]));
   // The family first, then everyone else the plan mentions.
   const others = [...new Set(items.flatMap((item) => item.responsible))].filter((name) => !familyColors.has(name)).sort((a, b) => a.localeCompare(b, "da"));
   const colors = withFriendColors(familyColors, others);
   const people = [...members.map((member) => member.name), ...others];
   const countOf = (name: string) => toDo.filter((item) => item.responsible.includes(name)).length;
-  const unassigned = openTasks.filter((item) => item.responsible.length === 0).length;
+  const unassigned = allOpenTasks.filter((item) => item.responsible.length === 0).length;
   const involved = people.filter((name) => countOf(name) > 0 || (filter.kind === "person" && filter.name === name));
 
   const shown = (item: ListItemDto) =>
     filter.kind === "all" ||
     (filter.kind === "nobody" ? item.time === null && item.responsible.length === 0 : item.responsible.includes(filter.name));
-  const shownProgramme = programme.filter(shown);
+  // With a point come its tasks, and with a task the point it belongs to.
+  const shownUnder = (point: ListItemDto) => under.get(point.id)!.filter((task) => shown(task) && (filter.kind !== "nobody" || !task.isDone));
+  const shownProgramme = programme.filter((point) => shown(point) || shownUnder(point).length > 0);
   const shownTasks = openTasks.filter(shown);
   const shownDone = doneTasks.filter(shown);
 
-  function add(texts: string[]) {
+  function add(texts: string[], parentId: string | null = null) {
     // While one person's points are shown, a new one is theirs, so it doesn't vanish at once.
     const responsible = filter.kind === "person" ? [filter.name] : [];
-    const points = texts.map((text) => ({ id: newId(), ...splitTime(text), note: null, responsible }));
+    const points = texts.map((text) => ({ id: newId(), ...(parentId ? { text, time: null } : splitTime(text)), note: null, parentId, responsible }));
     if (points.length === 0) return;
     // What was just written should be seen.
+    const inProgramme = (point: { time: string | null }) => parentId !== null || point.time !== null;
     setFolded((current) => ({
-      programme: current.programme && points.every((point) => point.time === null),
-      tasks: current.tasks && points.every((point) => point.time !== null),
+      programme: current.programme && !points.some(inProgramme),
+      tasks: current.tasks && points.every(inProgramme),
     }));
     void mutate(
       (current) => [
@@ -176,12 +182,37 @@ export function PlanView({
     );
   }
 
-  const row = (item: ListItemDto) => {
+  const pointRow = (item: ListItemDto) => {
     const change = (changes: Partial<PlanPoint>) =>
-      save(item, { text: item.text, time: item.time, note: item.note, responsible: item.responsible, ...changes });
+      save(item, { text: item.text, time: item.time, note: item.note, parentId: item.parentId, responsible: item.responsible, ...changes });
+    return (
+      <PointRow
+        item={item}
+        programme={programme}
+        people={people}
+        colors={colors}
+        onToggle={() => toggle(item)}
+        onChange={change}
+        onDelete={() => remove(item)}
+        onAddTask={() => setAddingTo(item.id)}
+      />
+    );
+  };
+  const row = (item: ListItemDto) => {
+    const tasks = item.time === null ? [] : shownUnder(item);
     return (
       <li key={item.id}>
-        <PointRow item={item} people={people} colors={colors} onToggle={() => toggle(item)} onChange={change} onDelete={() => remove(item)} />
+        {pointRow(item)}
+        {tasks.length > 0 && (
+          <ul aria-label={strings.plan.tasksFor(item.text)} className="-mt-1.5 pb-1 pl-8">
+            {tasks.map((task) => (
+              <li key={task.id}>{pointRow(task)}</li>
+            ))}
+          </ul>
+        )}
+        {addingTo === item.id && item.time !== null && (
+          <NewTask label={strings.plan.addTaskTo(item.text)} onAdd={(text) => add([text], item.id)} onClose={() => setAddingTo(null)} />
+        )}
       </li>
     );
   };
@@ -449,18 +480,22 @@ function PlanDate({ listId, eventDate, today }: { listId: string; eventDate: str
 
 function PointRow({
   item,
+  programme,
   people,
   colors,
   onToggle,
   onChange,
   onDelete,
+  onAddTask,
 }: {
   item: ListItemDto;
+  programme: ListItemDto[];
   people: string[];
   colors: Map<string, string>;
   onToggle: () => void;
   onChange: (changes: Partial<PlanPoint>) => void;
   onDelete: () => void;
+  onAddTask: () => void;
 }) {
   const [renaming, setRenaming] = useState(false);
   const [settingTime, setSettingTime] = useState(false);
@@ -482,11 +517,12 @@ function PointRow({
     // The time stands on the title's line, also when a description follows below it.
     <div className="flex min-h-13 items-start gap-1 px-2 py-1">
       <TypePicker
-        text={item.text}
-        isProgramme={item.time !== null}
+        item={item}
+        programme={programme}
         // What is in the programme has a time, so becoming part of it is choosing one.
         onProgramme={() => setSettingTime(true)}
-        onTask={() => onChange({ time: null })}
+        onTask={(parentId) => onChange({ time: null, parentId })}
+        onAddTask={onAddTask}
       />
       {settingTime ? (
         <QuickTime
@@ -663,35 +699,54 @@ function ResponsiblePicker({
 
 /** What a point is, as an icon: a tap opens a small menu to make it the other. */
 function TypePicker({
-  text,
-  isProgramme,
+  item,
+  programme,
   onProgramme,
   onTask,
+  onAddTask,
 }: {
-  text: string;
-  isProgramme: boolean;
+  item: ListItemDto;
+  programme: ListItemDto[];
   onProgramme: () => void;
-  onTask: () => void;
+  /** A task under a point in the programme, or by itself. */
+  onTask: (parentId: string | null) => void;
+  onAddTask: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [up, setUp] = useState(false);
+  const [place, setPlace] = useState({ up: false, height: 0 });
   const menu = useRef<HTMLDivElement>(null);
   useDismiss(open, menu, () => setOpen(false));
-  const types = [
-    { name: strings.plan.typeProgramme, programme: true, choose: onProgramme },
-    { name: strings.plan.typeTask, programme: false, choose: onTask },
-  ];
+  const isProgramme = item.time !== null;
+  const parent = programme.find((point) => point.id === item.parentId);
+
+  const choice = (key: string, label: React.ReactNode, chosen: boolean, choose: () => void) => (
+    <button
+      key={key}
+      type="button"
+      aria-pressed={chosen}
+      onClick={() => {
+        setOpen(false);
+        if (!chosen) choose();
+      }}
+      className={`flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2.5 text-left text-sm hover:bg-stone-100 ${chosen ? "bg-stone-100 font-medium" : ""}`}
+    >
+      {label}
+    </button>
+  );
 
   return (
     <div ref={menu} className="relative shrink-0">
       <button
         type="button"
         onClick={(event) => {
-          setUp(window.innerHeight - event.currentTarget.getBoundingClientRect().bottom < 210);
+          const box = event.currentTarget.getBoundingClientRect();
+          const below = window.innerHeight - box.bottom - 98;
+          const up = below < 110 + (isProgramme ? 48 : programme.length * 44 + 36) && box.top > below;
+          setPlace({ up, height: Math.max(160, (up ? box.top : below) - 12) });
           setOpen((value) => !value);
         }}
         aria-expanded={open}
-        aria-label={strings.plan.changeType(text, isProgramme ? strings.plan.typeProgramme : strings.plan.typeTask)}
+        aria-label={strings.plan.changeType(item.text, isProgramme ? strings.plan.typeProgramme : strings.plan.typeTask)}
         className="flex min-h-11 w-8 items-center justify-center"
       >
         <TypeIcon programme={isProgramme} />
@@ -700,25 +755,78 @@ function TypePicker({
         <div
           role="group"
           aria-label={strings.plan.type}
-          className={`absolute left-0 z-20 min-w-48 rounded-2xl bg-night p-1.5 shadow-xl ring-1 ring-[rgba(255,255,255,0.14)] ${up ? "bottom-full mb-0.5" : "top-full mt-0.5"}`}
+          style={{ maxHeight: place.height }}
+          className={`absolute left-0 z-20 w-60 overflow-y-auto rounded-2xl bg-night p-1.5 shadow-xl ring-1 ring-[rgba(255,255,255,0.14)] ${place.up ? "bottom-full mb-0.5" : "top-full mt-0.5"}`}
         >
-          {types.map(({ name, programme, choose }) => (
-            <button
-              key={name}
-              type="button"
-              aria-pressed={programme === isProgramme}
-              onClick={() => {
-                setOpen(false);
-                if (programme !== isProgramme) choose();
-              }}
-              className={`flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2.5 text-left text-sm hover:bg-stone-100 ${programme === isProgramme ? "bg-stone-100 font-medium" : ""}`}
-            >
-              <TypeIcon programme={programme} />
-              {name}
-            </button>
-          ))}
+          {choice("programme", <><TypeIcon programme />{strings.plan.typeProgramme}</>, isProgramme, onProgramme)}
+          {choice("task", <><TypeIcon programme={false} />{strings.plan.typeTask}</>, !isProgramme && !parent, () => onTask(null))}
+          {isProgramme ? (
+            <div className="mt-1 border-t border-stone-100 pt-1">
+              {choice("add", <><PlusIcon />{strings.plan.addTask}</>, false, onAddTask)}
+            </div>
+          ) : (
+            programme.length > 0 && (
+              <div className="mt-1 border-t border-stone-100 pt-1">
+                <p className="px-2.5 pt-1.5 pb-1 text-xs font-medium text-stone-500">{strings.plan.taskUnder}</p>
+                {programme.map((point) =>
+                  choice(
+                    point.id,
+                    <>
+                      <span className="shrink-0 font-semibold text-mint tabular-nums">{point.time}</span>
+                      <span className="min-w-0 truncate">{point.text}</span>
+                    </>,
+                    parent?.id === point.id,
+                    () => onTask(point.id),
+                  ),
+                )}
+              </div>
+            )
+          )}
         </div>
       )}
+    </div>
+  );
+}
+
+function PlusIcon() {
+  return (
+    <svg aria-hidden viewBox="0 0 20 20" strokeLinecap="round" className="size-4.5 shrink-0 fill-none stroke-current stroke-[1.6]">
+      <path d="M10 4v12M4 10h12" />
+    </svg>
+  );
+}
+
+/** Tasks written under a point in the programme: Enter adds one and is ready for the next. */
+function NewTask({ label, onAdd, onClose }: { label: string; onAdd: (text: string) => void; onClose: () => void }) {
+  const [text, setText] = useState("");
+  function add() {
+    if (text.trim()) onAdd(text.trim());
+    setText("");
+  }
+  return (
+    <div className="pr-4 pb-3 pl-12">
+      <input
+        value={text}
+        autoFocus
+        onChange={(event) => setText(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            if (text.trim()) add();
+            else onClose();
+          }
+          if (event.key === "Escape") onClose();
+        }}
+        onBlur={() => {
+          add();
+          onClose();
+        }}
+        maxLength={MAX_ITEM_LENGTH}
+        enterKeyHint="done"
+        autoComplete="off"
+        placeholder={strings.plan.newTask}
+        aria-label={label}
+        className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-base"
+      />
     </div>
   );
 }

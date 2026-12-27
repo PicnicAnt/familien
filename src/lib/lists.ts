@@ -158,6 +158,7 @@ export async function queryListItems(listId: string): Promise<ListItemDto[]> {
       reservedAt: todoItems.reservedAt,
       time: todoItems.time,
       note: todoItems.note,
+      parentId: todoItems.parentId,
       responsible: todoItems.responsible,
       shoppingItemId: todoItems.shoppingItemId,
     })

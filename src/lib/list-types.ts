@@ -27,6 +27,8 @@ export type ListItemDto = {
   time: string | null;
   /** Plans: a few more words about it. */
   note: string | null;
+  /** Plans: the point in the programme this task belongs to, or null when it stands by itself. */
+  parentId: string | null;
   /** Plans: the names of those who do it. */
   responsible: string[];
   /** Plans: it is on the shopping list too. */

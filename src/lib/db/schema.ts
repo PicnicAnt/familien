@@ -117,6 +117,8 @@ export const todoItems = pgTable(
     time: text("time"),
     /** Plans: a few more words about it, under its text. */
     note: text("note"),
+    /** Plans: the point in the programme this task belongs to. Null: it stands by itself. */
+    parentId: uuid("parent_id").references((): AnyPgColumn => todoItems.id, { onDelete: "set null" }),
     /** Plans: the names of those who do it: family members, or friends without access to the app. */
     responsible: text("responsible").array().notNull().default([]),
     /** Plans: the item on the shopping list this task was put there as. They are ticked together. */
@@ -125,6 +127,7 @@ export const todoItems = pgTable(
   (table) => [
     index("todo_items_list_id_idx").on(table.listId),
     index("todo_items_shopping_item_id_idx").on(table.shoppingItemId),
+    index("todo_items_parent_id_idx").on(table.parentId),
   ],
 );
 

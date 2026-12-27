@@ -32,14 +32,25 @@ export function splitTime(raw: string): { text: string; time: string | null } {
 const NIGHT_ENDS = "05:00";
 const timeRank = (time: string) => (time < NIGHT_ENDS ? `1${time}` : `0${time}`);
 
-/** The programme (points with a time, in the order they happen) and the tasks, open and done. */
-export function splitPlan<T extends { time: string | null; isDone: boolean }>(items: T[]) {
+/**
+ * The programme (points with a time, in the order they happen), the tasks that belong to each of
+ * its points, and the tasks by themselves, open and done. A task whose point has left the
+ * programme stands by itself.
+ */
+export function splitPlan<T extends { id: string; time: string | null; isDone: boolean; parentId: string | null }>(items: T[]) {
+  const programme = items
+    .filter((item) => item.time !== null)
+    .sort((a, b) => timeRank(a.time!).localeCompare(timeRank(b.time!)));
+  const under = new Map<string, T[]>(programme.map((point) => [point.id, []]));
+  const alone: T[] = [];
+  for (const task of items) {
+    if (task.time === null) (under.get(task.parentId ?? "") ?? alone).push(task);
+  }
   return {
-    programme: items
-      .filter((item) => item.time !== null)
-      .sort((a, b) => timeRank(a.time!).localeCompare(timeRank(b.time!))),
-    openTasks: items.filter((item) => item.time === null && !item.isDone),
-    doneTasks: items.filter((item) => item.time === null && item.isDone),
+    programme,
+    under,
+    openTasks: alone.filter((task) => !task.isDone),
+    doneTasks: alone.filter((task) => task.isDone),
   };
 }
 

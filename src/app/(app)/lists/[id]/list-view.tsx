@@ -303,7 +303,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
             const again = { text: textAddedAgain(type, match, item.text), isDone: false, sortOrder: match.isDone ? next++ : match.sortOrder };
             result = result.map((existing) => (existing.id === match.id ? { ...existing, ...again } : existing));
           } else {
-            result.push({ ...item, emoji: emojiOf(item.text), isDone: false, sortOrder: next++, linkCertified: null, linkRating: null, linkReviews: null, linkPriceOre: null, linkPriceSource: null, reservation: null, time: null, note: null, responsible: [], onShoppingList: false });
+            result.push({ ...item, emoji: emojiOf(item.text), isDone: false, sortOrder: next++, linkCertified: null, linkRating: null, linkReviews: null, linkPriceOre: null, linkPriceSource: null, reservation: null, time: null, note: null, parentId: null, responsible: [], onShoppingList: false });
           }
         }
         return sortItems(result);
@@ -343,7 +343,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
             match.isDone = false;
             continue;
           }
-          result.push({ ...item, link: null, emoji: emojiOf(item.text), isDone: false, sortOrder: next++, linkCertified: null, linkRating: null, linkReviews: null, linkPriceOre: null, linkPriceSource: null, reservation: null, time: null, note: null, responsible: [], onShoppingList: false });
+          result.push({ ...item, link: null, emoji: emojiOf(item.text), isDone: false, sortOrder: next++, linkCertified: null, linkRating: null, linkReviews: null, linkPriceOre: null, linkPriceSource: null, reservation: null, time: null, note: null, parentId: null, responsible: [], onShoppingList: false });
         }
         return sortItems(result);
       },

@@ -28,7 +28,7 @@ export function SharedPlanView({
       item.id === change.id ? { ...item, responsible: change.name ? [change.name] : [], takenByMe: change.name !== null } : item,
     ),
   );
-  const { programme, openTasks, doneTasks } = splitPlan(shownItems);
+  const { programme, under, openTasks, doneTasks } = splitPlan(shownItems);
   const [takingId, setTakingId] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [, startTransition] = useTransition();
@@ -49,6 +49,68 @@ export function SharedPlanView({
     saveName(visitor);
     run({ id: item.id, name: visitor }, () => takeTask(token, item.id, visitor));
   }
+
+  /** A task, with a button to take it when nobody has. */
+  const openTask = (item: PublicItem) => (
+    <>
+      <div className="flex min-h-10 items-center justify-between gap-2">
+        <span className="min-w-0 flex-1">
+          <TitleAndNames text={item.text} names={item.responsible} />
+          <Note note={item.note} />
+        </span>
+        {item.takenByMe ? (
+          <button
+            type="button"
+            onClick={() => run({ id: item.id, name: null }, () => giveBackTask(token, item.id))}
+            aria-label={strings.plan.giveBack(item.text)}
+            className="min-h-10 shrink-0 rounded-lg px-2 text-sm text-stone-500 underline hover:text-stone-900"
+          >
+            {strings.shared.undo}
+          </button>
+        ) : (
+          item.responsible.length === 0 &&
+          takingId !== item.id && (
+            <button
+              type="button"
+              onClick={() => {
+                setFailed(false);
+                setTakingId(item.id);
+              }}
+              aria-label={strings.plan.takeTask(item.text)}
+              className="shrink-0 rounded-xl bg-stone-900 px-3 py-2 text-sm font-medium text-white hover:bg-stone-700"
+            >
+              {strings.plan.take}
+            </button>
+          )
+        )}
+      </div>
+      {takingId === item.id && item.responsible.length === 0 && (
+        <form action={(formData) => take(item, formData)} className="mt-2 flex flex-wrap gap-2">
+          <input
+            name="name"
+            required
+            autoFocus
+            maxLength={MAX_RESERVER_NAME_LENGTH}
+            defaultValue={savedName()}
+            placeholder={strings.shared.yourName}
+            aria-label={strings.shared.yourName}
+            autoComplete="name"
+            className="min-w-0 flex-1 basis-40 rounded-xl border border-stone-300 bg-white px-3 py-2 text-base"
+          />
+          <button type="submit" className="rounded-xl bg-stone-900 px-4 py-2 font-medium text-white">
+            {strings.plan.take}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTakingId(null)}
+            className="rounded-xl px-3 py-2 text-stone-600 hover:bg-stone-100"
+          >
+            {strings.shared.cancel}
+          </button>
+        </form>
+      )}
+    </>
+  );
 
   return (
     <div className="space-y-4">
@@ -76,10 +138,26 @@ export function SharedPlanView({
             {programme.map((item) => (
               <li key={item.id} className="flex gap-3 px-5 py-3">
                 <span className="w-12 shrink-0 font-semibold text-mint tabular-nums">{item.time}</span>
-                <span className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1">
                   <TitleAndNames text={item.text} names={item.responsible} />
                   <Note note={item.note} />
-                </span>
+                  {under.get(item.id)!.length > 0 && (
+                    <ul aria-label={strings.plan.tasksFor(item.text)} className="mt-2 space-y-1 border-l border-stone-200 pl-3">
+                      {under.get(item.id)!.map((task) => (
+                        <li key={task.id}>
+                          {task.isDone ? (
+                            <>
+                              <TitleAndNames text={task.text} names={task.responsible} done />
+                              <Note note={task.note} />
+                            </>
+                          ) : (
+                            openTask(task)
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               </li>
             ))}
           </ul>
@@ -94,62 +172,7 @@ export function SharedPlanView({
           <ul className="divide-y divide-stone-100 pb-1">
             {openTasks.map((item) => (
               <li key={item.id} className="px-5 py-3">
-                <div className="flex min-h-10 items-center justify-between gap-2">
-                  <span className="min-w-0 flex-1">
-                    <TitleAndNames text={item.text} names={item.responsible} />
-                    <Note note={item.note} />
-                  </span>
-                  {item.takenByMe ? (
-                    <button
-                      type="button"
-                      onClick={() => run({ id: item.id, name: null }, () => giveBackTask(token, item.id))}
-                      aria-label={strings.plan.giveBack(item.text)}
-                      className="min-h-10 shrink-0 rounded-lg px-2 text-sm text-stone-500 underline hover:text-stone-900"
-                    >
-                      {strings.shared.undo}
-                    </button>
-                  ) : (
-                    item.responsible.length === 0 &&
-                    takingId !== item.id && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFailed(false);
-                          setTakingId(item.id);
-                        }}
-                        aria-label={strings.plan.takeTask(item.text)}
-                        className="shrink-0 rounded-xl bg-stone-900 px-3 py-2 text-sm font-medium text-white hover:bg-stone-700"
-                      >
-                        {strings.plan.take}
-                      </button>
-                    )
-                  )}
-                </div>
-                {takingId === item.id && item.responsible.length === 0 && (
-                  <form action={(formData) => take(item, formData)} className="mt-2 flex flex-wrap gap-2">
-                    <input
-                      name="name"
-                      required
-                      autoFocus
-                      maxLength={MAX_RESERVER_NAME_LENGTH}
-                      defaultValue={savedName()}
-                      placeholder={strings.shared.yourName}
-                      aria-label={strings.shared.yourName}
-                      autoComplete="name"
-                      className="min-w-0 flex-1 basis-40 rounded-xl border border-stone-300 bg-white px-3 py-2 text-base"
-                    />
-                    <button type="submit" className="rounded-xl bg-stone-900 px-4 py-2 font-medium text-white">
-                      {strings.plan.take}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTakingId(null)}
-                      className="rounded-xl px-3 py-2 text-stone-600 hover:bg-stone-100"
-                    >
-                      {strings.shared.cancel}
-                    </button>
-                  </form>
-                )}
+                {openTask(item)}
               </li>
             ))}
           </ul>

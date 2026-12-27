@@ -292,7 +292,7 @@ export const OTHER_FLOWS: FlowDoc[] = [
       "På indkøb og inventar bliver mængden læst ud af teksten, både “Mælk 3l” og “3 l mælk”, og vist for sig selv. Varen huskes uden mængden, så forslag, stjerner, afdelinger og tilbud er de samme, uanset hvor meget der skal købes.",
       "“Mangler vi?” foreslår varer ud fra, hvor ofte og hvornår I plejer at købe dem.",
       "En liste kan deles med et link, som andre kan se uden at logge ind. På en delt ønskeseddel kan de reservere ønsker, og i en delt plan kan de skrive sig på opgaver.",
-      "En plan er til en begivenhed, fx nytår. Punkter med et tidspunkt er programmet, resten er opgaver, der kan krydses af. Tider før kl. 5 hører til natten efter og står sidst i programmet. Hvert punkt kan have en eller flere ansvarlige, både familiemedlemmer og andre navne, som ikke behøver adgang til appen, og en lille beskrivelse, som også vises i den delte plan. Alt rettes direkte i rækken med et tryk og gemmes med det samme. Ikonet til venstre skifter mellem program og opgave.",
+      "En plan er til en begivenhed, fx nytår. Punkter med et tidspunkt er programmet, resten er opgaver, der kan krydses af. Tider før kl. 5 hører til natten efter og står sidst i programmet. Hvert punkt kan have en eller flere ansvarlige, både familiemedlemmer og andre navne, som ikke behøver adgang til appen, og en lille beskrivelse, som også vises i den delte plan. Alt rettes direkte i rækken med et tryk og gemmes med det samme. Ikonet til venstre skifter mellem program og opgave. En opgave kan ligge under et punkt i programmet og bliver så stående der, også når den er krydset af. Slettes punktet, bliver dets opgaver stående for sig selv.",
       "Planer med en dato vises på Overblik de sidste 14 dage før.",
     ],
   },

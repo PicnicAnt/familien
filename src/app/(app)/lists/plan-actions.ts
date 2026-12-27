@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { changed } from "@/lib/cache-tags";
@@ -28,6 +28,8 @@ const point = z.object({
     .max(MAX_NOTE_LENGTH)
     .nullable()
     .transform((value) => value || null),
+  /** The point in the programme a task belongs to. */
+  parentId: uuid.nullable(),
   responsible: z
     .array(z.string().transform(cleanName).pipe(z.string().min(1).max(MAX_RESERVER_NAME_LENGTH)))
     .max(MAX_RESPONSIBLE)
@@ -35,6 +37,16 @@ const point = z.object({
 });
 
 export type PlanPoint = z.input<typeof point>;
+
+/** A task can only be under a point in the same plan's programme, which is never under another itself. */
+async function validParent(listId: string, { time, parentId }: { time: string | null; parentId: string | null }): Promise<string | null> {
+  if (time || !parentId) return null;
+  const [parent] = await db
+    .select({ id: todoItems.id })
+    .from(todoItems)
+    .where(and(eq(todoItems.id, parentId), eq(todoItems.listId, listId), isNotNull(todoItems.time)));
+  return parent?.id ?? null;
+}
 
 async function withPlan(
   listId: string,
@@ -54,16 +66,17 @@ export async function addPlanItems(listId: string, items: (PlanPoint & { id: str
   const points = z.array(point.extend({ id: uuid })).min(1).max(100).parse(items);
   return withPlan(listId, async (list, userId) => {
     const first = await nextSortOrder(list);
+    const parents = await Promise.all(points.map((item) => validParent(list, item)));
     await db
       .insert(todoItems)
-      .values(points.map((item, index) => ({ ...item, listId: list, createdBy: userId, sortOrder: first + index })))
+      .values(points.map((item, index) => ({ ...item, parentId: parents[index], listId: list, createdBy: userId, sortOrder: first + index })))
       .onConflictDoNothing({ target: todoItems.id });
   });
 }
 
 export async function updatePlanItem(listId: string, itemId: string, input: PlanPoint): Promise<ListItemDto[]> {
   const id = uuid.parse(itemId);
-  const { text, time, note, responsible } = point.parse(input);
+  const { text, time, note, parentId, responsible } = point.parse(input);
   return withPlan(listId, async (list) => {
     const where = and(eq(todoItems.id, id), eq(todoItems.listId, list));
     const [before] = await db.select({ responsible: todoItems.responsible }).from(todoItems).where(where);
@@ -76,6 +89,7 @@ export async function updatePlanItem(listId: string, itemId: string, input: Plan
         text,
         time,
         note,
+        parentId: await validParent(list, { time, parentId }),
         responsible,
         ...(samePeople ? {} : { reservedGuest: null }),
         // The programme isn't ticked off.

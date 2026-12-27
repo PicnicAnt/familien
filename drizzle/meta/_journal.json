@@ -281,6 +281,13 @@
       "when": 1798390816522,
       "tag": "0039_shop_certified",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798406183758,
+      "tag": "0040_plan_parent",
+      "breakpoints": true
     }
   ]
 }
