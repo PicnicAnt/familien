@@ -13,7 +13,9 @@ export type ListItemDto = {
   sortOrder: number;
   /** Wish lists: where it can be bought. */
   link: string | null;
-  /** The shop's TrustScore and Trustpilot page, when "Find side" chose the link. */
+  /** Whether the link's shop has the e-mærke; null until it is looked up. */
+  linkCertified: boolean | null;
+  /** The shop's stars from customers at e-mærket, when it collects them there, and its certificate page. */
   linkRating: number | null;
   linkReviews: string | null;
   /** The price at that shop (øre) and the price comparison page it is from, when "Find side" found one. */
@@ -60,8 +62,6 @@ export const MAX_WISH_LENGTH = MAX_ITEM_LENGTH + 1 + MAX_LINK_LENGTH;
  * base64 characters (about 650 kB), under the 1 MB limit for a server action's request.
  */
 export const MAX_PHOTO_BASE64 = 900_000;
-/** "Find side" only picks shops with at least this TrustScore on Trustpilot. */
-export const MIN_SHOP_RATING = 3.5;
 
 /**
  * An http(s) link from what was typed ("saxo.com/bog" gets https://), normalised,
@@ -90,6 +90,15 @@ export function linkDomain(link: string): string {
     return link;
   }
 }
+
+/** Danish price comparison sites "Find side" reads prices from. */
+const COMPARISON_SITES = /(^|\.)(prisjagt\.dk|pricerunner\.dk|pricerunner\.com)$/i;
+
+/** Whether a link is to a shop, and not to a price comparison (which has no e-mærke or reviews to show). */
+export const isShopLink = (link: string) => !COMPARISON_SITES.test(linkDomain(link));
+
+/** The shop's reviews on Trustpilot. Only linked to: the app never reads them itself. */
+export const trustpilotUrl = (link: string) => `https://dk.trustpilot.com/review/${encodeURIComponent(linkDomain(link))}`;
 
 /** Takes a link out of an added wish: "Lego https://lego.com/x" → "Lego" and the link. */
 export function splitLink(raw: string): { text: string; link: string | null } {

@@ -129,6 +129,7 @@ export async function queryListItems(listId: string): Promise<ListItemDto[]> {
       isDone: todoItems.isDone,
       sortOrder: todoItems.sortOrder,
       link: todoItems.link,
+      linkCertified: todoItems.linkCertified,
       linkRating: todoItems.linkRating,
       linkReviews: todoItems.linkReviews,
       linkPriceOre: todoItems.linkPriceOre,

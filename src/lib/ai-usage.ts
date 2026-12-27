@@ -15,6 +15,7 @@ export const AI_FEATURES = {
   "find-ingredients": "Find ingredienser",
   "find-recipe": "Find opskrift",
   "link-price": "Pris på link (ønskeseddel)",
+  /** No longer used (shops are looked up at e-mærket without Claude); names its earlier use. */
   "shop-rating": "Trustpilot-score (ønskeseddel)",
   "dinner-offers": "Tilbud til aftensmad (sortering)",
   "voice-recipe": "Ret opskrift med tale",

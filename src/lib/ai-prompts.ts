@@ -14,7 +14,7 @@ import { PROMPT as VOICE_RECIPE } from "@/lib/recipe-voice";
 import { MATCH_PROMPT } from "@/lib/recipes";
 import { DRAWING_PROMPT } from "@/lib/recipe-drawing";
 import { SYSTEM_PROMPT as SCAN_WISHES } from "@/lib/wish-photo-reader";
-import { RATING_PROMPT, SYSTEM_PROMPT as FIND_SHOP } from "@/lib/wish-shop-finder";
+import { SYSTEM_PROMPT as FIND_SHOP } from "@/lib/wish-shop-finder";
 
 export type AiPrompt = {
   /** Which call it is, when a feature makes more than one. */
@@ -48,7 +48,6 @@ export const AI_PROMPTS: Partial<Record<AiFeature, AiPrompt[]>> = {
   "dinner-offers": [{ text: DINNER_OFFERS, sentWith: "Ugens tilbud, nummereret." }],
   "find-shop": [{ text: FIND_SHOP, sentWith: "Ønsket og et eventuelt link." }],
   "link-price": [{ text: LINK_PRICE, sentWith: "Teksten fra butikkens side." }],
-  "shop-rating": [{ text: RATING_PROMPT, sentWith: "Adressen på butikkens Trustpilot-side." }],
   "scan-wishes": [{ text: SCAN_WISHES, sentWith: "Billedet." }],
   "scan-inventory": [{ text: SCAN_INVENTORY, sentWith: "Billedet." }],
   "scan-plan": [{ text: SCAN_PLAN, sentWith: "Billedet, dagens dato, familiens navne og de navne, der allerede står i planen." }],

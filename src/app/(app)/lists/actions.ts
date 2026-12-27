@@ -1,7 +1,7 @@
 "use server";
 
 import { changed } from "@/lib/cache-tags";
-import { and, eq, ilike, inArray, isNotNull, isNull, max, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, max, sql } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
@@ -14,6 +14,8 @@ import {
   LIST_TYPE_ICON,
   MAX_ITEM_LENGTH,
   MAX_LINK_LENGTH,
+  isShopLink,
+  linkDomain,
   parseLink,
   MAX_LIST_NAME_LENGTH,
   type ListItemDto,
@@ -21,7 +23,8 @@ import {
 import { insertItems, isGroceryList, isShoppingList, knownEmojis, nextSortOrder } from "@/lib/list-mutations";
 import { listExists, queryListItems } from "@/lib/lists";
 import { getOfferMatches } from "@/lib/offer-matching";
-import { findWishShop, isShopLink, lookUpRating, rememberedRating, wasRatingChecked } from "@/lib/wish-shop-finder";
+import { lookUpShop, rememberedShop, type ShopTrust } from "@/lib/emaerket";
+import { findWishShop } from "@/lib/wish-shop-finder";
 import { readPagePrice } from "@/lib/page-price";
 import type { MatchedOffer } from "@/lib/stores";
 import { requireUser } from "@/lib/session";
@@ -73,14 +76,14 @@ export async function addItems(
     // Links are only for wishes.
     const keepLinks = (await listTypeOf(id)) === "wishlist";
     await insertItems(id, parsed.map((item) => ({ ...item, link: keepLinks ? item.link : null })), userId);
-    // A wish written with its link gets the shop's Trustpilot score when we have it already.
+    // A wish written with its link gets the shop's e-mærke when we know it already.
     for (const item of parsed) {
       if (!keepLinks || !item.link) continue;
-      const known = await rememberedRating(item.link);
+      const known = await rememberedShop(item.link);
       if (!known) continue;
       await db
         .update(todoItems)
-        .set({ linkRating: known.rating, linkReviews: known.reviewsUrl })
+        .set(trustColumns(known))
         .where(and(eq(todoItems.id, item.id), eq(todoItems.listId, id), eq(todoItems.link, item.link)));
     }
   });
@@ -92,15 +95,14 @@ export async function setItemLink(listId: string, itemId: string, link: string |
   const value = link === null ? null : wishLink.parse(link);
   return withList(listId, async (list) => {
     if ((await listTypeOf(list)) !== "wishlist") throw new Error("Links are only for wish lists");
-    // A link set by hand gets the shop's Trustpilot score when we have it already; else it is
-    // looked up after (lookUpLinkRatings), like its price (lookUpLinkPrice), so saving stays quick.
-    const known = value ? await rememberedRating(value) : null;
+    // A link set by hand gets the shop's e-mærke when we know it already; else it is
+    // looked up after (lookUpLinkShops), like its price (lookUpLinkPrice), so saving stays quick.
+    const known = value ? await rememberedShop(value) : null;
     await db
       .update(todoItems)
       .set({
         link: value,
-        linkRating: known?.rating ?? null,
-        linkReviews: known?.reviewsUrl ?? null,
+        ...trustColumns(known),
         linkPriceOre: null,
         linkPriceSource: null,
       })
@@ -136,55 +138,63 @@ export async function lookUpLinkPrice(listId: string, itemId: string, link: stri
   }
 }
 
-/** Shops looked up on Trustpilot in one go; the rest follow the next time the list is opened. */
-const MAX_RATING_LOOKUPS = 8;
+/** Shops looked up at e-mærket in one go; the rest follow the next time the list is opened. */
+const MAX_SHOP_LOOKUPS = 8;
+
+/** What is saved on a wish about its link's shop. */
+const trustColumns = (trust: ShopTrust | null) => ({
+  linkCertified: trust?.certified ?? null,
+  linkRating: trust?.rating ?? null,
+  linkReviews: trust?.certificateUrl ?? null,
+});
 
 /**
- * Finds the Trustpilot score for the open wishes whose shop has none yet (or only PriceRunner's
- * own rating), and saves it. Null when there was nothing new.
+ * Looks up whether the open wishes' shops have the e-mærke, and saves it. Shops already saved are
+ * included: one can lose its certificate, and asking again costs nothing until what we remember
+ * is old. Null when there was nothing new.
  */
-export async function lookUpLinkRatings(listId: string): Promise<ListItemDto[] | null> {
+export async function lookUpLinkShops(listId: string): Promise<ListItemDto[] | null> {
   try {
     await requireUser();
     const list = uuid.parse(listId);
     if ((await listTypeOf(list)) !== "wishlist") return null;
     const wishes = await db
-      .select({ link: todoItems.link })
+      .select({ link: todoItems.link, linkCertified: todoItems.linkCertified, linkRating: todoItems.linkRating, linkReviews: todoItems.linkReviews })
       .from(todoItems)
-      .where(
-        and(
-          eq(todoItems.listId, list),
-          eq(todoItems.isDone, false),
-          isNotNull(todoItems.link),
-          or(isNull(todoItems.linkRating), ilike(todoItems.linkReviews, "%pricerunner.%")),
-        ),
-      );
+      .where(and(eq(todoItems.listId, list), eq(todoItems.isDone, false), isNotNull(todoItems.link)));
     // One lookup per shop, however many wishes link to it.
-    const shops = new Map<string, string[]>();
-    for (const link of new Set(wishes.map((wish) => wish.link!))) {
-      if (!isShopLink(link)) continue;
-      const host = new URL(link).hostname;
-      shops.set(host, [...(shops.get(host) ?? []), link]);
-    }
-    // Shops looked up lately cost nothing, so they don't take the places of those still missing.
-    const checked: string[][] = [];
-    const missing: string[][] = [];
-    for (const links of shops.values()) ((await wasRatingChecked(links[0])) ? checked : missing).push(links);
-    const found = await Promise.all(
-      [...checked, ...missing.slice(0, MAX_RATING_LOOKUPS)].map(async (links) => ({ links, score: await lookUpRating(links[0]) })),
+    const shops = Map.groupBy(
+      wishes.filter((wish) => isShopLink(wish.link!)),
+      (wish) => linkDomain(wish.link!),
     );
-    if (!found.some(({ score }) => score)) return null;
+    let lookups = 0;
+    const found = await Promise.all(
+      [...shops.values()].map(async (group) => {
+        const link = group[0].link!;
+        const known = await rememberedShop(link);
+        if (!known && ++lookups > MAX_SHOP_LOOKUPS) return null;
+        const trust = known ?? (await lookUpShop(link));
+        if (!trust) return null;
+        const columns = trustColumns(trust);
+        const stale = group.filter(
+          (wish) =>
+            wish.linkCertified !== columns.linkCertified || wish.linkRating !== columns.linkRating || wish.linkReviews !== columns.linkReviews,
+        );
+        return stale.length > 0 ? { links: stale.map((wish) => wish.link!), columns } : null;
+      }),
+    );
+    const updates = found.filter((entry) => entry !== null);
+    if (updates.length === 0) return null;
     return await withList(listId, async (id) => {
-      for (const { links, score } of found) {
-        if (!score) continue;
+      for (const { links, columns } of updates) {
         await db
           .update(todoItems)
-          .set({ linkRating: score.rating, linkReviews: score.reviewsUrl })
+          .set(columns)
           .where(and(eq(todoItems.listId, id), inArray(todoItems.link, links)));
       }
     });
   } catch (error) {
-    console.error("Looking up the shops' ratings failed:", error);
+    console.error("Looking up the shops failed:", error);
     return null;
   }
 }
@@ -196,7 +206,7 @@ export type FindWishLinkResult =
 
 /**
  * "Find side": Claude looks the wish up on PriceRunner and sets the wish's link to the cheapest
- * well-rated shop (with its rating and price), else the product's PriceRunner page, else
+ * shop with the e-mærke (else the cheapest), with its price, else the product's PriceRunner page, else
  * PriceRunner's search for the wish (see findWishShop). A wish that already has a link gets
  * another one. `token` lets the app stop it (cancelAiWork):
  * then the link is left as it was.
@@ -228,8 +238,7 @@ export async function findWishLink(listId: string, itemId: string, token?: strin
         .update(todoItems)
         .set({
           link: shop.url,
-          linkRating: shop.rating,
-          linkReviews: shop.reviewsUrl,
+          ...trustColumns(shop.trust),
           linkPriceOre: shop.priceOre,
           linkPriceSource: shop.priceSource,
         })

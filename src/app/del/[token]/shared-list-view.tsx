@@ -104,6 +104,7 @@ export function SharedListView({
                   <div className={`mt-1 ${isWishlist ? "" : "pl-9"}`}>
                     <WishLink
                       link={item.link}
+                      certified={item.linkCertified}
                       rating={item.linkRating}
                       reviews={item.linkReviews}
                       priceOre={item.linkPriceOre}

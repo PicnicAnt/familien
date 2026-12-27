@@ -3,18 +3,21 @@
 import { useRef, useState, type ReactNode } from "react";
 import { cancelAiWork } from "@/lib/ai-cancel";
 import { formatPrice } from "@/lib/stores";
-import { MAX_LINK_LENGTH, linkDomain, newId, parseLink } from "@/lib/list-types";
+import { MAX_LINK_LENGTH, isShopLink, linkDomain, newId, parseLink, trustpilotUrl } from "@/lib/list-types";
 import { strings } from "@/lib/strings";
 
-/** Where a wish can be bought: the shop's domain, opening in a new tab, and its rating if known. */
+/** Where a wish can be bought: the shop's domain, opening in a new tab, whether it has the e-mærke, and its reviews on Trustpilot. */
 export function WishLink({
   link,
+  certified = null,
   rating = null,
   reviews = null,
   priceOre = null,
   priceSource = null,
 }: {
   link: string;
+  /** Whether the shop has the e-mærke (null: not known yet), its stars there, and its certificate page. */
+  certified?: boolean | null;
   rating?: number | null;
   reviews?: string | null;
   /** The price at the shop (øre), and the price comparison page it was the cheapest on. */
@@ -24,7 +27,7 @@ export function WishLink({
   const domain = linkDomain(link);
   return (
     <span className="inline-flex max-w-full flex-wrap items-center gap-2">
-      {/* One tag: the shop's link, and its rating beside it inside the tag. */}
+      {/* One tag: the shop's link, its e-mærke and its reviews. */}
       <span className="inline-flex max-w-full items-center overflow-hidden rounded-full bg-lilac/15 text-xs font-medium text-lilac ring-1 ring-lilac/30">
       <a
         href={link}
@@ -42,7 +45,20 @@ export function WishLink({
         </svg>
         <span className="truncate">{domain}</span>
       </a>
-      {rating !== null && <StarRating rating={rating} reviews={reviews} />}
+      {isShopLink(link) && (
+        <>
+          {certified !== null && <Certificate certified={certified} rating={rating} page={reviews} />}
+          <a
+            href={trustpilotUrl(link)}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={strings.lists.trustpilotFor(domain)}
+            className={`${PART} hover:bg-lilac/25`}
+          >
+            Trustpilot
+          </a>
+        </>
+      )}
       </span>
       {priceOre !== null && <LinkPrice priceOre={priceOre} source={priceSource} />}
     </span>
@@ -74,45 +90,28 @@ function LinkPrice({ priceOre, source }: { priceOre: number; source: string | nu
   );
 }
 
-/** The shop's rating ("★ 4,4") inside the link tag, linking to where it is from (Trustpilot or PriceRunner). */
-function StarRating({
-  rating,
-  reviews,
-}: {
-  rating: number;
-  reviews: string | null;
-}) {
-  const source = reviews && /pricerunner\./i.test(reviews) ? "PriceRunner" : "Trustpilot";
-  const label = strings.lists.shopRating(source, rating.toLocaleString("da-DK", { minimumFractionDigits: 1 }));
-  const stars = (
-    <>
-      <span aria-hidden className="text-[#ffd166]">★</span>
-      <span aria-hidden className="tabular-nums">
-        {rating.toLocaleString("da-DK", { minimumFractionDigits: 1 })}
+const PART = "inline-flex shrink-0 items-center gap-1 border-l border-lilac/30 py-0.5 pr-2 pl-1.5";
+
+/** Whether the shop has the e-mærke, with its stars there if any ("✓ e-mærket ★ 4,9"), linking to its certificate. */
+function Certificate({ certified, rating, page }: { certified: boolean; rating: number | null; page: string | null }) {
+  if (!certified || !page) {
+    return (
+      <span title={strings.lists.notCertifiedHint} className={`${PART} text-stone-500`}>
+        {strings.lists.notCertified}
       </span>
-    </>
-  );
-  const className = "inline-flex shrink-0 items-center gap-0.5 border-l border-lilac/30 py-0.5 pr-2 pl-1.5";
-  return reviews ? (
-    <a
-      href={reviews}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={label}
-      title={label}
-      className={`${className} hover:bg-lilac/25`}
-    >
-      {stars}
+    );
+  }
+  const stars = rating?.toLocaleString("da-DK", { minimumFractionDigits: 1 });
+  const label = strings.lists.certifiedLabel(stars ?? null);
+  return (
+    <a href={page} target="_blank" rel="noopener noreferrer" aria-label={label} title={label} className={`${PART} hover:bg-lilac/25`}>
+      <span aria-hidden>✓ {strings.lists.certified}</span>
+      {stars && (
+        <span aria-hidden className="tabular-nums">
+          <span className="text-[#ffd166]">★</span> {stars}
+        </span>
+      )}
     </a>
-  ) : (
-    <span
-      role="img"
-      aria-label={label}
-      title={label}
-      className={className}
-    >
-      {stars}
-    </span>
   );
 }
 
@@ -124,6 +123,7 @@ function StarRating({
  */
 export function useWishLinkEditor({
   link,
+  certified,
   rating,
   reviews,
   priceOre,
@@ -133,13 +133,14 @@ export function useWishLinkEditor({
   onFind,
 }: {
   link: string | null;
+  certified: boolean | null;
   rating: number | null;
   reviews: string | null;
   priceOre: number | null;
   priceSource: string | null;
   itemText: string;
   onSave?: (link: string | null) => void;
-  /** "Find side": Claude looks for a shop with good Trustpilot reviews. `token` lets it be stopped. */
+  /** "Find side": Claude looks for the cheapest good shop. `token` lets it be stopped. */
   onFind?: (token: string) => Promise<"ok" | "vague" | "none" | "error" | "stopped">;
 }): { findButton: ReactNode; linkButton: ReactNode; body: ReactNode } {
   const [isEditing, setIsEditing] = useState(false);
@@ -184,8 +185,8 @@ export function useWishLinkEditor({
     }
     setIsEditing(false);
     setInvalid(false);
-    // The same link again still looks up a missing score or price.
-    if (value !== link || rating === null || priceOre === null) onSave?.(value);
+    // The same link again still looks up a missing e-mærke or price.
+    if (value !== link || certified === null || priceOre === null) onSave?.(value);
   }
 
   if (!onSave || !onFind) return { findButton: null, linkButton: null, body: null };
@@ -269,7 +270,7 @@ export function useWishLinkEditor({
     link || findMessage ? (
       <div className="-mt-1 flex min-h-7 flex-wrap items-center gap-1.5 pb-2">
         {link && (
-          <WishLink link={link} rating={rating} reviews={reviews} priceOre={priceOre} priceSource={priceSource} />
+          <WishLink link={link} certified={certified} rating={rating} reviews={reviews} priceOre={priceOre} priceSource={priceSource} />
         )}
         {findMessage && (
           <p role="alert" className="w-full text-xs text-amber-900">

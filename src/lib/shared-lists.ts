@@ -37,6 +37,7 @@ export async function getSharedList(token: string) {
       emoji: todoItems.emoji,
       isDone: todoItems.isDone,
       link: todoItems.link,
+      linkCertified: todoItems.linkCertified,
       linkRating: todoItems.linkRating,
       linkReviews: todoItems.linkReviews,
       linkPriceOre: todoItems.linkPriceOre,
@@ -61,7 +62,8 @@ export type PublicItem = {
   isDone: boolean;
   /** Where the wish can be bought. */
   link: string | null;
-  /** The shop's TrustScore and Trustpilot page, when "Find side" chose the link. */
+  /** Whether the shop has the e-mærke, its stars there and its certificate page (see ListItemDto). */
+  linkCertified: boolean | null;
   linkRating: number | null;
   linkReviews: string | null;
   linkPriceOre: number | null;
@@ -87,6 +89,7 @@ export function toPublicItems(
     emoji: item.emoji,
     isDone: item.isDone,
     link: item.link,
+    linkCertified: item.linkCertified,
     linkRating: item.linkRating,
     linkReviews: item.linkReviews,
     linkPriceOre: item.linkPriceOre,

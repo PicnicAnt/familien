@@ -48,6 +48,7 @@ import {
   type ListType,
   type ReservationDto,
   type SuggestionDto,
+  isShopLink,
 } from "@/lib/list-types";
 import { strings } from "@/lib/strings";
 import {
@@ -63,7 +64,7 @@ import {
   setItemLink,
   findWishLink,
   lookUpLinkPrice,
-  lookUpLinkRatings,
+  lookUpLinkShops,
   updateItemText,
 } from "../actions";
 import { WishLink, useWishLinkEditor } from "@/components/wish-link";
@@ -245,23 +246,23 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
     };
   }, [refetch]);
 
-  /** Trustpilot scores for wishes whose shop has none yet: a few seconds the first time a shop is seen. */
-  const lookUpRatings = useCallback(async () => {
-    const fresh = await lookUpLinkRatings(listId).catch(() => null);
+  /** Whether the wishes' shops have the e-mærke: a second or so the first time a shop is seen. */
+  const lookUpShops = useCallback(async () => {
+    const fresh = await lookUpLinkShops(listId).catch(() => null);
     if (!fresh) return;
     if (pendingRef.current === 0 && !isBusy()) setItems(fresh);
     else await refetch();
   }, [listId, refetch]);
 
-  // Once when the list opens, for links added before their shop was looked up.
-  const ratingsChecked = useRef(false);
+  // Once when the list opens: for links whose shop isn't looked up yet, or was long ago.
+  const shopsChecked = useRef(false);
   useEffect(() => {
-    if (ratingsChecked.current || type !== "wishlist") return;
-    ratingsChecked.current = true;
-    if (initialItems.some((item) => !item.isDone && item.link && (item.linkRating === null || /pricerunner\./i.test(item.linkReviews ?? "")))) {
-      void lookUpRatings();
+    if (shopsChecked.current || type !== "wishlist") return;
+    shopsChecked.current = true;
+    if (initialItems.some((item) => !item.isDone && item.link && isShopLink(item.link))) {
+      void lookUpShops();
     }
-  }, [type, initialItems, lookUpRatings]);
+  }, [type, initialItems, lookUpShops]);
 
   /** Applies a change locally right away, then saves it and takes the server's version. */
   async function mutate(
@@ -302,14 +303,14 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
               existing.id === match.id ? { ...existing, isDone: false, sortOrder: next++ } : existing,
             );
           } else {
-            result.push({ ...item, emoji: emojiOf(item.text), isDone: false, sortOrder: next++, linkRating: null, linkReviews: null, linkPriceOre: null, linkPriceSource: null, reservation: null, time: null, note: null, responsible: [], onShoppingList: false });
+            result.push({ ...item, emoji: emojiOf(item.text), isDone: false, sortOrder: next++, linkCertified: null, linkRating: null, linkReviews: null, linkPriceOre: null, linkPriceSource: null, reservation: null, time: null, note: null, responsible: [], onShoppingList: false });
           }
         }
         return sortItems(result);
       },
       () => addItems(listId, newItems),
     ).then(() => {
-      if (newItems.some((item) => item.link)) void lookUpRatings();
+      if (newItems.some((item) => item.link)) void lookUpShops();
       for (const item of newItems) if (item.link) void lookUpPrice(item.id, item.link);
     });
   }
@@ -341,7 +342,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
             match.isDone = false;
             continue;
           }
-          result.push({ ...item, link: null, emoji: emojiOf(item.text), isDone: false, sortOrder: next++, linkRating: null, linkReviews: null, linkPriceOre: null, linkPriceSource: null, reservation: null, time: null, note: null, responsible: [], onShoppingList: false });
+          result.push({ ...item, link: null, emoji: emojiOf(item.text), isDone: false, sortOrder: next++, linkCertified: null, linkRating: null, linkReviews: null, linkPriceOre: null, linkPriceSource: null, reservation: null, time: null, note: null, responsible: [], onShoppingList: false });
         }
         return sortItems(result);
       },
@@ -464,11 +465,11 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
 
   function changeLink(item: ListItemDto, link: string | null) {
     void mutate(
-      (current) => current.map((existing) => (existing.id === item.id ? { ...existing, link, linkRating: null, linkReviews: null, linkPriceOre: null, linkPriceSource: null } : existing)),
+      (current) => current.map((existing) => (existing.id === item.id ? { ...existing, link, linkCertified: null, linkRating: null, linkReviews: null, linkPriceOre: null, linkPriceSource: null } : existing)),
       () => setItemLink(listId, item.id, link),
     ).then(() => {
       if (!link) return;
-      void lookUpRatings();
+      void lookUpShops();
       void lookUpPrice(item.id, link);
     });
   }
@@ -1065,6 +1066,7 @@ function ItemRow({
 }) {
   const wish = useWishLinkEditor({
     link: item.link,
+    certified: item.linkCertified,
     rating: item.linkRating,
     reviews: item.linkReviews,
     priceOre: item.linkPriceOre,
@@ -1171,6 +1173,7 @@ function ItemRow({
               <div className="-mt-1 pb-2">
                 <WishLink
                   link={item.link}
+                  certified={item.linkCertified}
                   rating={item.linkRating}
                   reviews={item.linkReviews}
                   priceOre={item.linkPriceOre}

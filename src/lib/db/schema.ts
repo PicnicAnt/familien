@@ -98,9 +98,11 @@ export const todoItems = pgTable(
     sortOrder: integer("sort_order").notNull().default(0),
     /** Wish lists: where the wish can be bought (http(s) URL). */
     link: text("link"),
-    /** The shop's TrustScore on Trustpilot (or PriceRunner's shop rating, when "Find side" found no TrustScore). */
+    /** Whether the shop has the e-mærke; null until it is looked up. */
+    linkCertified: boolean("link_certified"),
+    /** The shop's stars from customers at e-mærket (only shops that collect reviews there). */
     linkRating: real("link_rating"),
-    /** The page the rating was read from. */
+    /** The shop's certificate page at e-mærket; null without the e-mærke. */
     linkReviews: text("link_reviews"),
     /** The price at that shop, in øre, from the price comparison "Find side" used (Prisjagt/PriceRunner). */
     linkPriceOre: integer("link_price_ore"),
@@ -265,15 +267,17 @@ export const aiCancellations = pgTable("ai_cancellations", {
 });
 
 /**
- * Shops' TrustScores read from their Trustpilot pages for wishes' links. Kept so the next lookup
- * can skip Trustpilot for shops it already knows (scores older than 30 days are looked up again).
- * No rating: Trustpilot had no page or score for the shop when it was checked.
+ * What e-mærket says of the shops wishes link to. Kept so a shop is asked for at most every
+ * 30 days, also when it isn't certified.
  */
 export const shopRatings = pgTable("shop_ratings", {
   /** The shop's domain without "www.", e.g. "proshop.dk". */
   domain: text("domain").primaryKey(),
+  /** Null: not looked up at e-mærket yet (rows from when the scores were Trustpilot's). */
+  certified: boolean("certified"),
+  /** Stars from customers at e-mærket, when the shop collects them there. */
   rating: real("rating"),
-  /** The Trustpilot page it was read from. */
+  /** The shop's certificate page. */
   reviewsUrl: text("reviews_url"),
   checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
 });

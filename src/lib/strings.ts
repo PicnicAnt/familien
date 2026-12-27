@@ -624,13 +624,18 @@ export const strings = {
     findShop: "Find side",
     findingShop: "Finder side…",
     findShopFor: (text: string) => `Find en side, hvor ${text} kan købes`,
-    findShopNone: "Fandt ingen butik med mindst 3,5 stjerner. Prøv igen, eller tilføj et link selv.",
+    findShopNone: "Fandt ikke en anden butik. Prøv igen, eller tilføj et link selv.",
     linkPriceOnPage: (price: string) => `${price} på butikkens side`,
-    linkPrice: (price: string, site: string) => `${price} hos butikken: billigst blandt butikker med mindst 3,5 stjerner, ifølge ${site}`,
+    linkPrice: (price: string, site: string) => `${price} hos butikken, ifølge ${site}`,
     findShopError: "Kunne ikke finde en side lige nu. Prøv igen senere.",
     findShopVague:
       "Ønsket passer på flere varer, så linket viser PriceRunners søgning. Skriv mærke, model eller størrelse, og tryk Find side igen for en bestemt butik.",
-    shopRating: (source: string, rating: string) => `${source}: ${rating} ud af 5 stjerner`,
+    certified: "e-mærket",
+    notCertified: "ikke e-mærket",
+    notCertifiedHint: "Butikken har ikke e-mærket. Den kan sagtens være god; se dens anmeldelser på Trustpilot.",
+    certifiedLabel: (rating: string | null) =>
+      `Butikken er godkendt af e-mærket${rating ? `, og kunderne giver den ${rating} ud af 5 stjerner` : ""}. Se certifikatet`,
+    trustpilotFor: (domain: string) => `Se anmeldelser af ${domain} på Trustpilot`,
     takePhoto: "Scan",
     photoReading: "Læser billedet…",
     photoAdded: (count: number) =>

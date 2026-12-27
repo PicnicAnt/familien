@@ -127,6 +127,7 @@ export function PlanView({
           isDone: false,
           sortOrder: current.length + index,
           link: null,
+          linkCertified: null,
           linkRating: null,
           linkReviews: null,
           linkPriceOre: null,
