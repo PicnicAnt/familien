@@ -77,9 +77,8 @@ export function SharedPlanView({
               <li key={item.id} className="flex gap-3 px-5 py-3">
                 <span className="w-12 shrink-0 font-semibold text-mint tabular-nums">{item.time}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="block break-words">{item.text}</span>
+                  <TitleAndNames text={item.text} names={item.responsible} />
                   <Note note={item.note} />
-                  <Names names={item.responsible} />
                 </span>
               </li>
             ))}
@@ -97,9 +96,8 @@ export function SharedPlanView({
               <li key={item.id} className="px-5 py-3">
                 <div className="flex min-h-10 items-center justify-between gap-2">
                   <span className="min-w-0 flex-1">
-                    <span className="block break-words">{item.text}</span>
+                    <TitleAndNames text={item.text} names={item.responsible} />
                     <Note note={item.note} />
-                    <Names names={item.responsible} />
                   </span>
                   {item.takenByMe ? (
                     <button
@@ -166,9 +164,8 @@ export function SharedPlanView({
           <ul className="divide-y divide-stone-100 border-t border-stone-100">
             {doneTasks.map((item) => (
               <li key={item.id} className="px-5 py-3">
-                <span className="block break-words text-stone-400 line-through">{item.text}</span>
+                <TitleAndNames text={item.text} names={item.responsible} done />
                 <Note note={item.note} />
-                <Names names={item.responsible} />
               </li>
             ))}
           </ul>
@@ -178,9 +175,14 @@ export function SharedPlanView({
   );
 }
 
-function Names({ names }: { names: string[] }) {
-  if (names.length === 0) return null;
-  return <span className="block text-sm break-words text-lilac">{names.join(", ")}</span>;
+/** Who does it stands to the right of the title when both fit on a line, else below it. */
+function TitleAndNames({ text, names, done = false }: { text: string; names: string[]; done?: boolean }) {
+  return (
+    <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+      <span className={`max-w-full min-w-0 break-words ${done ? "text-stone-400 line-through" : ""}`}>{text}</span>
+      {names.length > 0 && <span className="max-w-full min-w-0 text-sm break-words text-lilac">{names.join(", ")}</span>}
+    </span>
+  );
 }
 
 function Note({ note }: { note: string | null }) {

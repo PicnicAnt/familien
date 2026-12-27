@@ -418,9 +418,10 @@ function PointRow({
   onEdit: () => void;
 }) {
   return (
-    <div className="flex min-h-13 items-center gap-1 px-2">
+    // The time stands on the title's line, also when a description or names follow below it.
+    <div className={`flex min-h-13 gap-1 px-2 ${item.time ? "items-start py-1" : "items-center"}`}>
       {item.time ? (
-        <span className="w-14 shrink-0 pl-3 font-semibold text-mint tabular-nums">{item.time}</span>
+        <span className="w-14 shrink-0 py-2.5 pl-3 font-semibold text-mint tabular-nums">{item.time}</span>
       ) : (
         <button
           type="button"
@@ -449,18 +450,21 @@ function PointRow({
         aria-label={strings.lists.editItem(item.text)}
         className="min-w-0 flex-1 py-2.5 pr-3 pl-1 text-left"
       >
-        <span className={`block break-words ${item.isDone ? "text-stone-400 line-through" : ""}`}>{item.text}</span>
-        {item.note && <span className="block text-sm break-words whitespace-pre-line text-stone-600">{item.note}</span>}
-        <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-stone-500 empty:hidden">
-          {item.responsible.map((name) => (
-            <span key={name} className="flex min-w-0 items-center gap-1.5">
-              <Avatar name={name} color={colors.get(name) ?? FRIEND_COLOR} size="sm" />
-              <span className="min-w-0 break-words">{name}</span>
-            </span>
-          ))}
-          {item.responsible.length === 0 && !item.time && !item.isDone && <span className="italic">{strings.plan.nobody}</span>}
-          {item.onShoppingList && !item.isDone && <span className="text-lilac">{strings.plan.onShoppingList}</span>}
+        {/* Who does it stands to the right of the title when both fit on a line, else below it. */}
+        <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
+          <span className={`max-w-full min-w-0 break-words ${item.isDone ? "text-stone-400 line-through" : ""}`}>{item.text}</span>
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-stone-500 empty:hidden">
+            {item.responsible.map((name) => (
+              <span key={name} className="flex min-w-0 items-center gap-1.5">
+                <Avatar name={name} color={colors.get(name) ?? FRIEND_COLOR} size="sm" />
+                <span className="min-w-0 break-words">{name}</span>
+              </span>
+            ))}
+            {item.responsible.length === 0 && !item.time && !item.isDone && <span className="italic">{strings.plan.nobody}</span>}
+            {item.onShoppingList && !item.isDone && <span className="text-lilac">{strings.plan.onShoppingList}</span>}
+          </span>
         </span>
+        {item.note && <span className="block text-sm break-words whitespace-pre-line text-stone-600">{item.note}</span>}
       </button>
     </div>
   );
