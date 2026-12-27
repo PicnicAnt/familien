@@ -731,6 +731,8 @@ export const strings = {
     countdown: (days: number) =>
       days === 0 ? "i dag" : days === 1 ? "i morgen" : days === -1 ? "i går" : days > 0 ? `om ${days} dage` : `for ${-days} dage siden`,
     text: "Punkt",
+    note: "Beskrivelse (valgfri)",
+    notePlaceholder: "Fx hvad der skal med, eller hvor det er",
     time: "Tidspunkt (valgfrit)",
     noTime: "Uden tidspunkt",
     who: "Hvem gør det?",

@@ -44,6 +44,7 @@ export async function getSharedList(token: string) {
       reservedBy: todoItems.reservedBy,
       reservedGuest: todoItems.reservedGuest,
       time: todoItems.time,
+      note: todoItems.note,
       responsible: todoItems.responsible,
     })
     .from(todoItems)
@@ -68,8 +69,9 @@ export type PublicItem = {
   reserved: boolean;
   /** The name this visitor reserved it under; null if someone else did, or nobody. */
   myReservation: string | null;
-  /** Plans: when it happens, who does it, and whether this visitor took it. */
+  /** Plans: when it happens, more about it, who does it, and whether this visitor took it. */
   time: string | null;
+  note: string | null;
   responsible: string[];
   takenByMe: boolean;
 };
@@ -92,6 +94,7 @@ export function toPublicItems(
     reserved: item.reservedBy !== null,
     myReservation: guestHash !== null && item.reservedGuest === guestHash ? item.reservedBy : null,
     time: item.time,
+    note: item.note,
     responsible: item.responsible,
     takenByMe: guestHash !== null && item.reservedGuest === guestHash && item.responsible.length > 0,
   }));

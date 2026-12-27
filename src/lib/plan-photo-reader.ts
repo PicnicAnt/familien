@@ -3,7 +3,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { recordAiUsage } from "@/lib/ai-usage";
 import { getClaude } from "@/lib/claude";
-import { MAX_ITEM_LENGTH } from "@/lib/list-types";
+import { MAX_ITEM_LENGTH, MAX_NOTE_LENGTH } from "@/lib/list-types";
 import { cleanName, MAX_RESPONSIBLE } from "@/lib/plans";
 
 const MODEL = "claude-opus-5-5";
@@ -21,6 +21,8 @@ const PlanSchema = z.object({
       text: z.string(),
       /** "18:00" when a time is written at it, else null. */
       time: z.string().nullable(),
+      /** An extra explanation written at it, else null. */
+      note: z.string().nullable(),
       /** The names written at it. */
       responsible: z.array(z.string()),
       /** Ticked off or crossed out on the paper. */
@@ -34,6 +36,7 @@ export const SYSTEM_PROMPT = `Du læser et foto af en plan for en begivenhed (fx
 Skriv hvert punkt af i samme rækkefølge som på papiret:
 - text: hvad der sker eller skal gøres, med stort begyndelsesbogstav og uden tidspunkt og navne. Ret tydelige stavefejl. Står punktet under en overskrift som "Indkøb" eller "Køb", så skriv det som "Køb …" (fx "Køb bordbomber").
 - time: tidspunktet som TT:MM med 24 timer, hvis det står ved punktet ("kl. 18" bliver "18:00", "halv 7" om aftenen bliver "18:30"). Midnat er "00:00". Ved et tidsrum bruges starten. Ellers null.
+- note: en ekstra forklaring, der står ved punktet, fx i parentes eller på linjen under ("Middag (husk den vegetariske til Ida)" bliver text "Middag" og note "Husk den vegetariske til Ida"). Gentag ikke tekst, tidspunkt eller ansvarlige. Ellers null.
 - responsible: navnene på dem, der står ved punktet. Brug stavemåden fra de kendte navne, når det tydeligt er samme person, også ved forkortelser og forbogstaver, der kun passer på én. Andre navne skrives, som de står. Står et navn som overskrift over flere punkter, gælder det dem alle. "Alle" er ikke et navn. Står der ingen, er listen tom.
 - done: true, hvis punktet er krydset af eller streget over.
 - Udelad overskrifter, tegninger og gæstelister. Opfind ikke punkter, og gæt ikke ord, du ikke kan læse.
@@ -41,7 +44,7 @@ Skriv hvert punkt af i samme rækkefølge som på papiret:
 date: planens dag som ÅÅÅÅ-MM-DD, hvis den står der ("nytårsaften" er 31. december). Mangler årstallet, så brug næste gang dagen kommer. Ellers null.
 isPlan: false, hvis billedet ikke viser en plan, et program eller en liste over opgaver. Så er points tom.`;
 
-export type ReadPoint = { text: string; time: string | null; responsible: string[]; done: boolean };
+export type ReadPoint = { text: string; time: string | null; note: string | null; responsible: string[]; done: boolean };
 
 /**
  * Reads a plan on a photo (base64 JPEG): its points and, when written, its day. No points when the
@@ -81,6 +84,7 @@ export async function readPlanPhoto(
         return {
           text: point.text.replace(/\s+/g, " ").trim().slice(0, MAX_ITEM_LENGTH),
           time,
+          note: point.note?.trim().slice(0, MAX_NOTE_LENGTH) || null,
           responsible: [...new Set(point.responsible.map(cleanName).filter(Boolean))].slice(0, MAX_RESPONSIBLE),
           // The programme isn't ticked off.
           done: point.done && time === null,

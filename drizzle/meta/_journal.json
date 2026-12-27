@@ -267,6 +267,13 @@
       "when": 1798385041516,
       "tag": "0037_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798385840923,
+      "tag": "0038_plan_note",
+      "breakpoints": true
     }
   ]
 }

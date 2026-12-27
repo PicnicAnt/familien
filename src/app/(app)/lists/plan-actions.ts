@@ -6,7 +6,7 @@ import { z } from "zod";
 import { changed } from "@/lib/cache-tags";
 import { db, schema } from "@/lib/db";
 import { getMainShoppingListId, insertItems, nextSortOrder } from "@/lib/list-mutations";
-import { MAX_ITEM_LENGTH, MAX_RESERVER_NAME_LENGTH, newId, type ListItemDto } from "@/lib/list-types";
+import { MAX_ITEM_LENGTH, MAX_NOTE_LENGTH, MAX_RESERVER_NAME_LENGTH, newId, type ListItemDto } from "@/lib/list-types";
 import { queryListItems } from "@/lib/lists";
 import { cleanName, MAX_RESPONSIBLE, shoppingText } from "@/lib/plans";
 import { requireUser } from "@/lib/session";
@@ -22,6 +22,12 @@ const point = z.object({
     .string()
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
     .nullable(),
+  note: z
+    .string()
+    .trim()
+    .max(MAX_NOTE_LENGTH)
+    .nullable()
+    .transform((value) => value || null),
   responsible: z
     .array(z.string().transform(cleanName).pipe(z.string().min(1).max(MAX_RESERVER_NAME_LENGTH)))
     .max(MAX_RESPONSIBLE)
@@ -57,7 +63,7 @@ export async function addPlanItems(listId: string, items: (PlanPoint & { id: str
 
 export async function updatePlanItem(listId: string, itemId: string, input: PlanPoint): Promise<ListItemDto[]> {
   const id = uuid.parse(itemId);
-  const { text, time, responsible } = point.parse(input);
+  const { text, time, note, responsible } = point.parse(input);
   return withPlan(listId, async (list) => {
     const where = and(eq(todoItems.id, id), eq(todoItems.listId, list));
     const [before] = await db.select({ responsible: todoItems.responsible }).from(todoItems).where(where);
@@ -69,6 +75,7 @@ export async function updatePlanItem(listId: string, itemId: string, input: Plan
       .set({
         text,
         time,
+        note,
         responsible,
         ...(samePeople ? {} : { reservedGuest: null }),
         // The programme isn't ticked off.

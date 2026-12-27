@@ -207,7 +207,7 @@ export const AI_FLOWS: AiFlowDoc[] = [
     model: "Opus 5.5",
     steps: [
       "Billedet sendes til Claude, som først vurderer, om det viser en plan, et program eller en liste over opgaver.",
-      "Punkterne læses af med rettet stavning. Et punkt med et tidspunkt kommer i programmet, resten er opgaver. Det, der står under en overskrift som “Indkøb”, bliver til “Køb …”. Højst 60 punkter.",
+      "Punkterne læses af med rettet stavning. Et punkt med et tidspunkt kommer i programmet, resten er opgaver. Det, der står under en overskrift som “Indkøb”, bliver til “Køb …”. En forklaring ved et punkt, fx i parentes, bliver dets beskrivelse. Højst 60 punkter.",
       "Navne ved et punkt bliver dets ansvarlige. Claude kender familiens navne og dem, der allerede står i planen, så “Em.” kan blive til Emilie. Andre navne skrives, som de står.",
       "Opgaver, der er krydset af eller streget over på papiret, er også krydset af i planen.",
       "Punkter, der allerede står i planen med samme tekst og tidspunkt, springes over, så det samme papir kan scannes igen.",
@@ -305,7 +305,7 @@ export const OTHER_FLOWS: FlowDoc[] = [
       "Indkøbslister, huskelister og ønskesedler. En vare, der skrives igen, genbruges i stedet for at blive lagt ind to gange.",
       "“Mangler vi?” foreslår varer ud fra, hvor ofte og hvornår I plejer at købe dem.",
       "En liste kan deles med et link, som andre kan se uden at logge ind. På en delt ønskeseddel kan de reservere ønsker, og i en delt plan kan de skrive sig på opgaver.",
-      "En plan er til en begivenhed, fx nytår. Punkter med et tidspunkt er programmet, resten er opgaver, der kan krydses af. Tider før kl. 5 hører til natten efter og står sidst i programmet. Hvert punkt kan have en eller flere ansvarlige, både familiemedlemmer og andre navne, som ikke behøver adgang til appen.",
+      "En plan er til en begivenhed, fx nytår. Punkter med et tidspunkt er programmet, resten er opgaver, der kan krydses af. Tider før kl. 5 hører til natten efter og står sidst i programmet. Hvert punkt kan have en eller flere ansvarlige, både familiemedlemmer og andre navne, som ikke behøver adgang til appen, og en lille beskrivelse, som også vises i den delte plan.",
       "En opgave i en plan kan lægges på indkøbslisten (den øverste). De to hænger sammen, så opgaven bliver krydset af, når varen bliver det. Planer med en dato vises på Overblik de sidste 14 dage før.",
     ],
   },

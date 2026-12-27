@@ -78,6 +78,7 @@ export function SharedPlanView({
                 <span className="w-12 shrink-0 font-semibold text-mint tabular-nums">{item.time}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block break-words">{item.text}</span>
+                  <Note note={item.note} />
                   <Names names={item.responsible} />
                 </span>
               </li>
@@ -97,6 +98,7 @@ export function SharedPlanView({
                 <div className="flex min-h-10 items-center justify-between gap-2">
                   <span className="min-w-0 flex-1">
                     <span className="block break-words">{item.text}</span>
+                    <Note note={item.note} />
                     <Names names={item.responsible} />
                   </span>
                   {item.takenByMe ? (
@@ -165,6 +167,7 @@ export function SharedPlanView({
             {doneTasks.map((item) => (
               <li key={item.id} className="px-5 py-3">
                 <span className="block break-words text-stone-400 line-through">{item.text}</span>
+                <Note note={item.note} />
                 <Names names={item.responsible} />
               </li>
             ))}
@@ -178,4 +181,9 @@ export function SharedPlanView({
 function Names({ names }: { names: string[] }) {
   if (names.length === 0) return null;
   return <span className="block text-sm break-words text-lilac">{names.join(", ")}</span>;
+}
+
+function Note({ note }: { note: string | null }) {
+  if (!note) return null;
+  return <span className="block text-sm break-words whitespace-pre-line text-stone-600">{note}</span>;
 }

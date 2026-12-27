@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { Avatar } from "@/components/avatar";
 import { Fold } from "@/components/fold";
-import { MAX_ITEM_LENGTH, MAX_RESERVER_NAME_LENGTH, newId, splitItemText, type ListItemDto } from "@/lib/list-types";
+import { MAX_ITEM_LENGTH, MAX_NOTE_LENGTH, MAX_RESERVER_NAME_LENGTH, newId, splitItemText, type ListItemDto } from "@/lib/list-types";
 import { cleanName, formatPlanDate, MAX_RESPONSIBLE, planCountdown, splitPlan, splitTime } from "@/lib/plans";
 import { strings } from "@/lib/strings";
 import { deleteItem, setItemDone } from "../actions";
@@ -116,7 +116,7 @@ export function PlanView({
   function add(texts: string[]) {
     // While one person's points are shown, a new one is theirs, so it doesn't vanish at once.
     const responsible = filter.kind === "person" ? [filter.name] : [];
-    const points = texts.map((text) => ({ id: newId(), ...splitTime(text), responsible }));
+    const points = texts.map((text) => ({ id: newId(), ...splitTime(text), note: null, responsible }));
     if (points.length === 0) return;
     void mutate(
       (current) => [
@@ -449,6 +449,7 @@ function PointRow({
         className="min-w-0 flex-1 py-2.5 pr-3 pl-1 text-left"
       >
         <span className={`block break-words ${item.isDone ? "text-stone-400 line-through" : ""}`}>{item.text}</span>
+        {item.note && <span className="block text-sm break-words whitespace-pre-line text-stone-600">{item.note}</span>}
         <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-stone-500 empty:hidden">
           {item.responsible.map((name) => (
             <span key={name} className="flex min-w-0 items-center gap-1.5">
@@ -487,6 +488,7 @@ function PointEditor({
 }) {
   const [text, setText] = useState(item.text);
   const [time, setTime] = useState(item.time ?? "");
+  const [note, setNote] = useState(item.note ?? "");
   const [responsible, setResponsible] = useState(item.responsible);
   /** Names written here, which stay to be tapped until the point is saved. */
   const [added, setAdded] = useState<string[]>([]);
@@ -513,7 +515,7 @@ function PointEditor({
       onSubmit={(event) => {
         event.preventDefault();
         // A name written but not added yet counts too.
-        onSave({ text: text.trim() || item.text, time: time || null, responsible: withName(responsible).slice(0, MAX_RESPONSIBLE) });
+        onSave({ text: text.trim() || item.text, time: time || null, note: note.trim() || null, responsible: withName(responsible).slice(0, MAX_RESPONSIBLE) });
       }}
       onKeyDown={(event) => event.key === "Escape" && onCancel()}
       className="space-y-4 bg-[rgba(255,255,255,0.04)] px-5 py-4"
@@ -525,6 +527,21 @@ function PointEditor({
         aria-label={strings.plan.text}
         className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-base"
       />
+
+      <div>
+        <label htmlFor={`note-${item.id}`} className="block text-sm font-medium">
+          {strings.plan.note}
+        </label>
+        <textarea
+          id={`note-${item.id}`}
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+          maxLength={MAX_NOTE_LENGTH}
+          rows={2}
+          placeholder={strings.plan.notePlaceholder}
+          className="mt-1 field-sizing-content w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-base"
+        />
+      </div>
 
       <div>
         <label htmlFor={`time-${item.id}`} className="block text-sm font-medium">

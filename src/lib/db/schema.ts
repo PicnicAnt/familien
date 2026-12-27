@@ -113,6 +113,8 @@ export const todoItems = pgTable(
     reservedGuest: text("reserved_guest"),
     /** Plans: when it happens ("18:00"), which makes it part of the programme. Null: a task. */
     time: text("time"),
+    /** Plans: a few more words about it, under its text. */
+    note: text("note"),
     /** Plans: the names of those who do it: family members, or friends without access to the app. */
     responsible: text("responsible").array().notNull().default([]),
     /** Plans: the item on the shopping list this task was put there as. They are ticked together. */

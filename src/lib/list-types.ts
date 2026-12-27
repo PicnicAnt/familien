@@ -23,6 +23,8 @@ export type ListItemDto = {
   reservation: ReservationDto | null;
   /** Plans: "18:00" (part of the programme), or null (a task). */
   time: string | null;
+  /** Plans: a few more words about it. */
+  note: string | null;
   /** Plans: the names of those who do it. */
   responsible: string[];
   /** Plans: it is on the shopping list too. */
@@ -45,6 +47,8 @@ export type SuggestionDto = {
 };
 
 export const MAX_ITEM_LENGTH = 200;
+/** A plan point's description. */
+export const MAX_NOTE_LENGTH = 500;
 export const MAX_LIST_NAME_LENGTH = 60;
 export const MAX_RESERVER_NAME_LENGTH = 40;
 /** Shops' links with tracking codes can be long. */
