@@ -13,8 +13,9 @@ export type ReleaseNote = {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-27",
-    summary: "Vinden kan simuleres",
+    summary: "Dokumentation af alle eksterne tjenester og pakker, og vinden kan simuleres",
     items: [
+      "Dokumentation har fået to nye afsnit. Eksterne afhængigheder er alle tjenester, appen bruger (fx databasen, vejret og tilbuddene), hvad de får at vide, hvad de koster, og hvad der sker, hvis de er nede. Pakker er den færdige kode, appen er bygget med. Hver del af dokumentationen linker til dem, den benytter, og omvendt. Login og adgang samt Drift og udgivelse er også beskrevet, og listerne over filer i bunden af hvert afsnit er væk.",
       "Under Simulér vejr og tid i vejrudsigten kan du trække i vinden og se, hvordan himlen, bladene i græsset og vindens navn ved temperaturen følger med.",
     ],
   },

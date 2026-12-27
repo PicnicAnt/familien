@@ -1,4 +1,5 @@
 import type { AiFeature } from "@/lib/ai-usage";
+import type { DependencyId } from "@/lib/docs-dependencies";
 
 /**
  * The documentation page's content: how the app's main flows work, above all the ones that ask
@@ -15,16 +16,17 @@ export type AiFlowDoc = {
   tools?: string;
   steps: string[];
   saved?: string;
-  /** Code that does the work, for whoever reads the source. */
-  code: string;
+  /** Services and packages it needs besides Claude (docs-dependencies.ts). */
+  uses?: DependencyId[];
   notInUse?: boolean;
 };
 
-export type FlowDoc = { id: string; title: string; text: string[]; code?: string };
+export type FlowDoc = { id: string; title: string; text: string[]; uses?: DependencyId[] };
 
 export const AI_FLOWS: AiFlowDoc[] = [
   {
     feature: "suggest-meals",
+    uses: ["tjek"],
     title: "Foreslå retter",
     where: "Madplan",
     trigger: "du trykker “Foreslå retter” for ugen, “Foreslå ret” på en tom dag eller “Automatisk” ved en valgt opskrift.",
@@ -39,10 +41,10 @@ export const AI_FLOWS: AiFlowDoc[] = [
       "Forslagene vises på dagen (en sammenfoldet dag viser “✨ 5 forslag – vælg en”), og intet gemmes, før du trykker på et. Så gemmes retten, og dens opskrift findes med det samme (se “Find opskrift”); ingredienserne kommer fra den. Imens står der “Finder opskrift…”.",
     ],
     saved: "Den ret, du vælger, og bagefter opskriftens ingredienser.",
-    code: "src/lib/meal-planner.ts, src/app/(app)/meals/actions.ts",
   },
   {
     feature: "find-recipe",
+    uses: ["websider", "tjek"],
     title: "Find opskrift",
     where: "Madplanen (“Find opskrift” ved en ret uden opskrift, og af sig selv, når du har valgt et af Claudes forslag), og Opskrifter, når du kommer fra søgeknappen i rettens felt på madplanen (eller trykker Enter i feltet)",
     trigger: "du trykker “Find opskrift” ved en ret på madplanen, “Tøm køleskabet” ved en dag uden opskrift, globussen (“Find opskrift på nettet”) i søgefeltet på Opskrifter, eller indsætter et link til en opskrift i søgefeltet på Opskrifter.",
@@ -61,7 +63,6 @@ export const AI_FLOWS: AiFlowDoc[] = [
       "Står der et link i søgefeltet, bliver globussen til et link-ikon: et tryk eller Enter gemmer sidens opskrift på samme måde, uden websøgning (kun Haikus tilpasning, under en halv cent). Et link, der allerede er gemt, gemmes ikke igen. Har siden ingen læsbar opskrift, står der det.",
     ],
     saved: "Opskriften (link, trin, ingredienser) gemmes altid under Opskrifter, og dagen linker til den. Haiku skriver to beskrivelser: dagens, som gerne nævner ugens tilbud, og opskriftens egen uden tilbud. En opskrift, madplanen selv har fundet, og som ingen har rettet eller givet stjerner, erstattes, når der findes en ny til samme ret, medmindre en anden kommende dag bruger den.",
-    code: "src/lib/recipe-finder.ts, src/lib/recipes.ts (matchSavedRecipe), src/app/(app)/recipes/actions.ts (findRecipesOnWeb, addRecipeFromWeb)",
   },
   {
     feature: "recipe-drawing",
@@ -75,10 +76,10 @@ export const AI_FLOWS: AiFlowDoc[] = [
       "Det koster omkring 0,04 cent pr. opskrift.",
     ],
     saved: "Tegningen (stierne) på opskriften.",
-    code: "src/lib/recipe-drawing.ts, src/app/(app)/recipes/recipe-list.tsx",
   },
   {
     feature: "voice-recipe",
+    uses: ["talegenkendelse"],
     title: "Ret opskrift med tale",
     where: "Opskrifter og Lav mad: mikrofonen ved rettens navn, og “Ret med tale”, når du opretter eller redigerer",
     trigger: "du trykker “Ret med tale” og siger, hvad der skal ændres (eller skriver det).",
@@ -92,10 +93,10 @@ export const AI_FLOWS: AiFlowDoc[] = [
       "Nye eller omdøbte ingredienser får en emoji, når opskriften gemmes, på samme måde som varer på indkøbslisten (kendte navne fra databasen, nye fra “Sortér efter butik og emojis”).",
     ],
     saved: "Intet, før du gemmer. Derefter opskriften under Opskrifter.",
-    code: "src/lib/recipe-voice.ts, src/app/(app)/recipes/recipe-form.tsx, src/app/(app)/recipes/voice-button.tsx",
   },
   {
     feature: "voice-list",
+    uses: ["talegenkendelse"],
     title: "Ret liste med tale",
     where: "Lister: mikrofonen i rækken af knapper under feltet, hvor man tilføjer",
     trigger: "du trykker på mikrofonen og siger, hvad der skal ændres, fx “tilføj mælk og to pakker smør, og fjern bananerne”.",
@@ -107,10 +108,10 @@ export const AI_FLOWS: AiFlowDoc[] = [
       "Nye punkter får emoji, som når man skriver dem (kendte navne fra databasen).",
     ],
     saved: "Intet, før du trykker “Gem”. Derefter punkterne på listen.",
-    code: "src/lib/list-voice.ts, src/app/(app)/lists/[id]/list-voice.tsx, src/app/(app)/lists/actions.ts (planListVoiceChange, applyListVoiceChange)",
   },
   {
     feature: "dinner-offers",
+    uses: ["tjek"],
     title: "Tilbud til aftensmad (sortering)",
     where: "bag Foreslå retter og Find opskrift",
     trigger: "nye tilbud skal bruges til madplanen første gang.",
@@ -121,10 +122,10 @@ export const AI_FLOWS: AiFlowDoc[] = [
       "Det gør promptene til madplanen meget kortere og derfor billigere.",
     ],
     saved: "Et ja/nej på hvert tilbud.",
-    code: "src/lib/dinner-offers.ts",
   },
   {
     feature: "find-shop",
+    uses: ["pricerunner", "trustpilot", "websider"],
     title: "Find side",
     where: "Ønskeseddel, knappen til venstre for ønsket",
     trigger: "du trykker på knappen.",
@@ -138,10 +139,10 @@ export const AI_FLOWS: AiFlowDoc[] = [
       "Systemteksten genbruges fra cache (prompt caching), så den kun betales fuldt én gang ad gangen.",
     ],
     saved: "Link, pris og Trustpilot-score på ønsket. Alle Trustpilot-scorer, der blev læst, gemmes til næste gang.",
-    code: "src/lib/wish-shop-finder.ts",
   },
   {
     feature: "link-price",
+    uses: ["websider"],
     title: "Pris på link",
     where: "Ønskeseddel",
     trigger: "du selv indtaster eller retter et link, eller skriver et ønske med link (“Lego https://…”).",
@@ -153,10 +154,10 @@ export const AI_FLOWS: AiFlowDoc[] = [
       "En pris fra Claude bruges kun, hvis den faktisk står på siden.",
     ],
     saved: "Prisen på ønsket.",
-    code: "src/lib/page-price.ts, src/app/(app)/lists/actions.ts (setItemLink, lookUpLinkPrice)",
   },
   {
     feature: "shop-rating",
+    uses: ["trustpilot"],
     title: "Trustpilot-score",
     where: "Ønskeseddel",
     trigger: "et ønske har et link til en butik uden Trustpilot-score: når linket sættes ind, når ønskesedlen åbnes, og når “Find side” vælger en butik.",
@@ -169,7 +170,6 @@ export const AI_FLOWS: AiFlowDoc[] = [
       "Findes butikken ikke på Trustpilot, huskes det også i 30 dage, så der ikke spørges igen, hver gang listen åbnes.",
     ],
     saved: "Scoren på ønsket og på butikken.",
-    code: "src/lib/wish-shop-finder.ts (lookUpRating), src/app/(app)/lists/actions.ts (lookUpLinkRatings)",
   },
   {
     feature: "scan-wishes",
@@ -183,7 +183,6 @@ export const AI_FLOWS: AiFlowDoc[] = [
       "Ønskerne tilføjes listen.",
     ],
     saved: "Ønskerne. Billedet gemmes ikke.",
-    code: "src/lib/wish-photo-reader.ts",
   },
   {
     feature: "scan-inventory",
@@ -199,7 +198,6 @@ export const AI_FLOWS: AiFlowDoc[] = [
       "Madplanen bruger listen: ingredienser, I har (samme navn, ental/flertal, eller fx “Hvidløg” ved “2 fed hvidløg”), er mærket “Har vi” og ikke valgt til indkøbslisten.",
     ],
     saved: "Varerne. Billedet gemmes ikke.",
-    code: "src/lib/inventory-photo-reader.ts, src/lib/inventory-match.ts",
   },
   {
     feature: "sort-items",
@@ -213,10 +211,10 @@ export const AI_FLOWS: AiFlowDoc[] = [
       "Varerne sorteres i butikkens rækkefølge, og nye varer med samme navn får emojien med det samme.",
     ],
     saved: "Afdeling og emoji pr. varenavn, til alle lister.",
-    code: "src/lib/categorize.ts",
   },
   {
     feature: "offer-matching",
+    uses: ["tjek"],
     title: "Tilbud til listen",
     where: "Indkøbslister",
     trigger: "du trykker “Vis tilbud”.",
@@ -227,10 +225,10 @@ export const AI_FLOWS: AiFlowDoc[] = [
       "Appen foreslår butikken med den største anslåede besparelse (på en lang liste evt. to butikker), og du kan vælge en anden i menuen.",
     ],
     saved: "Hvilke tilbud der passer til hvert varenavn.",
-    code: "src/lib/offer-matching.ts, src/lib/store-recommendation.ts",
   },
   {
     feature: "offer-prices",
+    uses: ["tjek"],
     title: "Normalpriser på tilbud",
     where: "Tilbud",
     trigger: "du åbner Tilbud, og der er tilbud uden normalpris.",
@@ -242,54 +240,71 @@ export const AI_FLOWS: AiFlowDoc[] = [
       "Anslåede besparelser står med regnbuetekst: “spar ca. x kr.”.",
     ],
     saved: "Den anslåede normalpris på tilbuddet.",
-    code: "src/lib/offer-prices.ts",
   },
   {
     feature: "find-ingredients",
+    uses: ["tjek"],
     title: "Find ingredienser",
     where: "Madplan (tidligere)",
     trigger: "bruges ikke længere. Find opskrift henter ingredienserne fra opskriften i stedet.",
     model: "Sonnet 5.5",
     steps: ["Fandt ingredienser til en ret, I selv havde skrevet, knyttet til ugens tilbud."],
-    code: "src/lib/meal-planner.ts (findIngredients)",
     notInUse: true,
   },
 ];
 
 export const OTHER_FLOWS: FlowDoc[] = [
   {
+    id: "login",
+    uses: ["google-login", "next-auth"],
+    title: "Login og adgang",
+    text: [
+      "Alle logger ind med Google. Appen slår e-mailen op i sin egen liste over, hvem der har adgang, og alle andre bliver afvist.",
+      "Admins giver og fjerner adgang under Indstillinger, Adgang. Kun delte lister kan ses uden login.",
+    ],
+  },
+  {
+    id: "drift",
+    uses: ["vercel", "neon", "github", "google-fonts", "drizzle-kit"],
+    title: "Drift og udgivelse",
+    text: [
+      "Koden ligger på GitHub. Hver ændring får Vercel til at bygge en ny udgave: først opdateres databasen hos Neon, så bygges siderne, og efter et par minutter er den nye udgave i luften.",
+      "Under udvikling kører appen på egen computer med en lokal database i stedet for Neon.",
+    ],
+  },
+  {
     id: "tilbud",
+    uses: ["tjek"],
     title: "Tilbud",
     text: [
       "Ugens tilbud hentes fra Tjek, som står bag eTilbudsavis. Det er et uofficielt API, så fejler det, bruges de sidste tilbud, vi har.",
       "Tilbuddene hentes igen, når de er over 12 timer gamle. Efter en fejl ventes en halv time.",
     ],
-    code: "src/lib/offers.ts",
   },
   {
     id: "lister",
+    uses: ["dnd-kit"],
     title: "Lister og deling",
     text: [
       "Indkøbslister, huskelister og ønskesedler. En vare, der skrives igen, genbruges i stedet for at blive lagt ind to gange.",
       "“Mangler vi?” foreslår varer ud fra, hvor ofte og hvornår I plejer at købe dem.",
       "En liste kan deles med et link, som andre kan se uden at logge ind. På en delt ønskeseddel kan de reservere ønsker.",
     ],
-    code: "src/lib/list-mutations.ts, src/lib/restock.ts, src/lib/shared-lists.ts",
   },
   {
     id: "kalender",
+    uses: ["google-kalender", "google-auth"],
     title: "Kalender",
     text: ["Familiens fælles Google-kalender vises i appen, og dagens aftaler står også på madplanen."],
-    code: "src/lib/calendar.ts",
   },
   {
     id: "timer",
+    uses: ["minutkald", "push", "web-push"],
     title: "Timere i Lav mad",
     text: [
       "En tid i et trin får en timer. Når den startes, gemmes sluttidspunktet på serveren, og telefonen bliver bedt om lov til notifikationer.",
       "En ekstern tjeneste kalder appen hvert minut. Den sender en push-besked præcis, når en timer er gået, så telefonen ringer, selvom skærmen er slukket. Pause og nulstil fjerner beskeden igen.",
     ],
-    code: "src/app/(app)/meals/[date]/cook/step-timer.tsx, src/lib/push.ts, public/sw.js",
   },
   {
     id: "skema",
@@ -301,26 +316,25 @@ export const OTHER_FLOWS: FlowDoc[] = [
       "Over hovedet stiger små tegn op efter, hvor skemaet har dem: $ på arbejde, bogstaver i skolen og hjerter i børnehaven.",
       "Skabelonerne (arbejde med bil eller bus, børnehave, 0. og 5. klasse) er et sted at starte, med søvn i. Ret tider og fag til det rigtige skema.",
     ],
-    code: "src/lib/schedule.ts, src/app/(app)/family/schedule-editor.tsx, src/components/meadow.tsx",
   },
   {
     id: "himmel",
+    uses: ["open-meteo"],
     title: "Himmel og vejr",
     text: [
       "Himlen følger tiden på dagen og vejret i Aabybro fra Open-Meteo, med en svag farve efter temperaturen. Vinden kan ses på himlen: jo mere det blæser, jo flere og hurtigere hvide vindstød, jo hurtigere skyer, og jo mere skrå regn og sne. Vindens navn ved temperaturen følger Beaufort-skalaen fra 0 (stille) til 12 (orkan); alle trin står herunder. Bladene i græsset ligger stille i svag vind og hvirvler afsted fra 4 m/s.",
       "Tryk på vejret på Overblik for at folde vejrudsigten ud. Den viser resten af i dag som en temperaturkurve, farvet efter vejret (gul er sol, grå er skyer, blå er regn, hvid er sne), med vinden som en stiplet linje nederst (højere og fra grøn over gul og orange til rød fra 14 m/s, jo mere det blæser), og de næste 6 dage som en kurve af samme slags, hvor hver dag har sin højeste og laveste temperatur, vejr og nedbør, også med vinden som stiplet linje. Hold fingeren på en kurve for at læse et bestemt tidspunkt. Den hentes sammen med vejret, højst hver halve time, og viser altid det rigtige vejr, også når noget andet simuleres.",
       "Nederst i vejrudsigten kan Simulér vejr og tid foldes ud for at prøve et andet klokkeslæt og en anden ugedag, andet vejr, en anden temperatur og en anden vind. Klokkeslættet og dagen styrer også, hvad familien laver efter deres skema.",
     ],
-    code: "src/components/sky.tsx, src/components/forecast.tsx, src/lib/sky.ts",
   },
   {
     id: "forbrug",
+    uses: ["claude"],
     title: "Forbrug",
     text: [
       "Hvert kald til Claude logges med funktion, model og tokens, og prisen regnes ud fra listepriserne. Fejlede kald er ikke med.",
       "Anthropic giver ikke saldoen til appen, så den indtastes fra Anthropic Console. Derefter regnes det brugte fra.",
     ],
-    code: "src/lib/ai-usage.ts",
   },
 ];
 

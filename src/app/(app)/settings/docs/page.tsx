@@ -4,6 +4,16 @@ import { AI_PROMPTS, type AiPrompt } from "@/lib/ai-prompts";
 import { getUsageOverview } from "@/lib/ai-usage";
 import Link from "next/link";
 import { AI_FLOWS, OTHER_FLOWS, SITEMAP, type AiFlowDoc, type SitemapPage } from "@/lib/docs";
+import {
+  DEPENDENCY_COUNTS,
+  DEPENDENCY_NAMES,
+  PACKAGE_GROUPS,
+  packageVersion,
+  SERVICE_GROUPS,
+  UNDESCRIBED_PACKAGES,
+  type PackageDoc,
+  type ServiceDoc,
+} from "@/lib/docs-dependencies";
 import { ALL_TABLES, DATA_MODEL, describeTable } from "@/lib/docs-data-model";
 import { requireUser } from "@/lib/session";
 import { BEAUFORT_FROM, windColor } from "@/lib/sky";
@@ -36,13 +46,23 @@ export default function DocsPage() {
             ))}
           </div>
           {flow.id === "himmel" && <BeaufortScale />}
-          {flow.code && <Code paths={flow.code} />}
+          {flow.uses && <Uses ids={flow.uses} />}
         </Section>
       ))}
+      <Section
+        id="afhaengigheder"
+        title={t.dependenciesTitle}
+        icon={OTHER_ICONS.afhaengigheder}
+        note={t.dependenciesNote(DEPENDENCY_COUNTS.services)}
+      >
+        <Services />
+      </Section>
+      <Section id="pakker" title={t.packagesTitle} icon={OTHER_ICONS.pakker} note={t.packagesNote(DEPENDENCY_COUNTS.packages)}>
+        <Packages />
+      </Section>
       <Section id="sitemap" title={t.sitemapTitle} icon={OTHER_ICONS.sitemap} note={t.sitemapNote}>
         <p className="text-[0.95rem] leading-relaxed text-stone-700">{t.sitemapIntro}</p>
         <Sitemap pages={SITEMAP} />
-        <Code paths="src/app" />
       </Section>
       <Section id="datamodel" title={t.dataModelTitle} icon={OTHER_ICONS.datamodel} note={t.dataModelNote(ALL_TABLES.length)}>
         <DataModel />
@@ -69,7 +89,8 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <details id={id} name="docs" className={`group scroll-mt-4 ${dim ? "opacity-70" : ""}`}>
+    // The browser opens it by itself for a link to something inside, before React has started.
+    <details suppressHydrationWarning id={id} name="docs" className={`group scroll-mt-4 ${dim ? "opacity-70" : ""}`}>
       <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-5 py-3 select-none hover:bg-stone-100/40 [&::-webkit-details-marker]:hidden">
         <span aria-hidden className="flex size-5 shrink-0 items-center justify-center text-stone-600">
           {icon}
@@ -106,6 +127,27 @@ function Line({ children }: { children: ReactNode }) {
 
 /** The other flows' icons: the menu's own where there is one. */
 const OTHER_ICONS: Record<string, ReactNode> = {
+  login: (
+    <Line>
+      <circle cx="8" cy="15" r="4" />
+      <path d="M11 12l9-9M16 7l3 3" />
+    </Line>
+  ),
+  drift: (
+    <Line>
+      <path d="M7 18a4.5 4.5 0 01-.5-9A6 6 0 0118 10.5a3.8 3.8 0 01-.5 7.5M12 20v-8M9 15l3-3 3 3" />
+    </Line>
+  ),
+  pakker: (
+    <Line>
+      <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9" />
+    </Line>
+  ),
+  afhaengigheder: (
+    <Line>
+      <path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 01-12 0zM12 17v4" />
+    </Line>
+  ),
   timer: (
     <Line>
       <circle cx="12" cy="14" r="7" />
@@ -198,7 +240,7 @@ function AiFlow({ flow }: { flow: AiFlowDoc }) {
       {AI_PROMPTS[flow.feature]?.map((prompt) => (
         <Prompt key={prompt.label ?? flow.feature} prompt={prompt} />
       ))}
-      <Code paths={flow.code} />
+      <Uses ids={["claude", ...(flow.uses ?? [])]} />
     </Section>
   );
 }
@@ -267,8 +309,113 @@ function BeaufortScale() {
   );
 }
 
-function Code({ paths }: { paths: string }) {
-  return <p className="mt-3 font-mono text-[11px] break-words text-stone-500">{paths}</p>;
+/** Links to other parts of the page, as small chips after a label. */
+function Chips({ label, links }: { label: string; links: { id: string; text: string }[] }) {
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
+      <span className="text-stone-500">{label}</span>
+      {links.map((link) => (
+        <a key={link.id} href={`#${link.id}`} className="rounded-full bg-stone-100 px-2.5 py-1 font-medium text-lilac hover:underline">
+          {link.text}
+        </a>
+      ))}
+    </div>
+  );
+}
+
+/** The services and packages a part of the app needs. */
+function Uses({ ids }: { ids: string[] }) {
+  return <Chips label={t.uses} links={ids.map((id) => ({ id, text: DEPENDENCY_NAMES.get(id) ?? id }))} />;
+}
+
+/** The parts of the app that name the dependency in `uses`; those not in use are left out. */
+function UsedBy({ id, everywhere }: { id: string; everywhere?: string }) {
+  if (everywhere) {
+    return (
+      <p className="mt-3 text-xs text-stone-500">
+        {t.usedBy} <span className="font-medium text-stone-700">{everywhere}</span>
+      </p>
+    );
+  }
+  const links = [
+    ...AI_FLOWS.filter((flow) => !flow.notInUse && (id === "claude" || flow.uses?.some((used) => used === id))).map((flow) => ({
+      id: flow.feature as string,
+      text: flow.title,
+    })),
+    ...OTHER_FLOWS.filter((flow) => flow.uses?.some((used) => used === id)).map((flow) => ({ id: flow.id, text: flow.title })),
+  ];
+  return links.length > 0 ? <Chips label={t.usedBy} links={links} /> : null;
+}
+
+/** Every outside service, each with links to the parts that use it. */
+function Services() {
+  return (
+    <div className="space-y-5">
+      <p className="text-[0.95rem] leading-relaxed text-stone-700">{t.dependenciesIntro}</p>
+      {SERVICE_GROUPS.map(({ group, services }) => (
+        <section key={group} className="space-y-3">
+          <h3 className="text-sm font-semibold tracking-wide text-stone-500 uppercase">{group}</h3>
+          {services.map((service: ServiceDoc) => (
+            <div key={service.id} id={service.id} className="scroll-mt-4 rounded-xl bg-stone-100/60 p-3.5 ring-1 ring-stone-200">
+              {service.url ? (
+                <a href={service.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-lilac hover:underline">
+                  {service.name}
+                </a>
+              ) : (
+                <p className="font-semibold text-stone-900">{service.name}</p>
+              )}
+              <p className="mt-0.5 text-sm leading-snug text-stone-700">{service.text}</p>
+              <dl className="mt-2.5 space-y-1.5 text-sm leading-snug">
+                {[
+                  [t.dependencySends, service.sends],
+                  [t.dependencyAccess, service.access],
+                  [t.dependencyDown, service.down],
+                ].map(([label, value]) => (
+                  <div key={label}>
+                    <dt className="text-xs text-stone-500">{label}</dt>
+                    <dd className="text-stone-800">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <UsedBy id={service.id} everywhere={service.everywhere} />
+            </div>
+          ))}
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/** Every npm package, each with links to the parts that use it. */
+function Packages() {
+  return (
+    <div className="space-y-5">
+      <p className="text-[0.95rem] leading-relaxed text-stone-700">{t.packagesIntro}</p>
+      {UNDESCRIBED_PACKAGES.length > 0 && (
+        <p className="text-sm text-amber-600">{t.packagesMissing(UNDESCRIBED_PACKAGES.join(", "))}</p>
+      )}
+      {PACKAGE_GROUPS.map(({ group, packages }) => (
+        <section key={group}>
+          <h3 className="text-sm font-semibold tracking-wide text-stone-500 uppercase">{group}</h3>
+          <ul className="mt-1 divide-y divide-stone-200/70">
+            {packages.map((entry: PackageDoc) => (
+              <li key={entry.id} id={entry.id} className="scroll-mt-4 py-3">
+                <p className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-xs">
+                  {entry.names.map((name) => (
+                    <span key={name} className="text-stone-500">
+                      <span className="font-semibold text-stone-900">{name}</span> {packageVersion(name)}
+                    </span>
+                  ))}
+                </p>
+                <p className="mt-1 text-sm leading-snug text-stone-600">{entry.text}</p>
+                <UsedBy id={entry.id} everywhere={entry.everywhere} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
 }
 
 /** The pages as a tree: each one under the page it is reached from. */
@@ -331,7 +478,6 @@ function DataModel() {
           })}
         </section>
       ))}
-      <Code paths="src/lib/db/schema.ts, drizzle/" />
     </div>
   );
 }
