@@ -4,26 +4,30 @@ import { useRef, useState } from "react";
 import { cancelAiWork } from "@/lib/ai-cancel";
 import { MAX_PHOTO_BASE64, newId, type ListItemDto } from "@/lib/list-types";
 import { strings } from "@/lib/strings";
-import { addWishesFromPhoto } from "../wish-photo-actions";
+import { addPlanFromPhoto, addWishesFromPhoto } from "../wish-photo-actions";
+
+const TEXTS = {
+  wishlist: { added: strings.lists.photoAdded, none: strings.lists.photoNone },
+  inventory: { added: strings.lists.inventoryPhotoAdded, none: strings.lists.inventoryPhotoNone },
+  plan: { added: strings.plan.photoAdded, none: strings.plan.photoNone },
+};
 
 /**
- * "Tag billede": takes a photo of a wish list (the camera on a phone, a file elsewhere), and
- * Claude reads the wishes and adds them. The photo is scaled down here first. While Claude
+ * "Scan": takes a photo of a wish list, a plan on paper or the fridge (the camera on a phone, a
+ * file elsewhere), and Claude reads what is on it and adds it. The photo is scaled down here first. While Claude
  * reads, a tap on the button stops it.
  */
 export function WishPhotoButton({
   listId,
-  inventory = false,
+  type,
   onAdded,
 }: {
   listId: string;
-  /** An inventory list: the photo is of the fridge or a cupboard, and groceries are read. */
-  inventory?: boolean;
+  /** What the photo is of: a wish list, the fridge or a cupboard (inventory), or a plan. */
+  type: keyof typeof TEXTS;
   onAdded: (items: ListItemDto[]) => void;
 }) {
-  const texts = inventory
-    ? { added: strings.lists.inventoryPhotoAdded, none: strings.lists.inventoryPhotoNone }
-    : { added: strings.lists.photoAdded, none: strings.lists.photoNone };
+  const texts = TEXTS[type];
   const inputRef = useRef<HTMLInputElement>(null);
   const tokenRef = useRef<string | null>(null);
   const [isReading, setIsReading] = useState(false);
@@ -45,7 +49,7 @@ export function WishPhotoButton({
     setMessage(null);
     try {
       const photo = await toJpegBase64(file);
-      const result = await addWishesFromPhoto(listId, photo, token);
+      const result = await (type === "plan" ? addPlanFromPhoto : addWishesFromPhoto)(listId, photo, token);
       if (tokenRef.current !== token) return;
       if (result.ok) {
         onAdded(result.items);

@@ -719,6 +719,9 @@ export const strings = {
     addPlaceholder: "Tilføj punkt…",
     addHint: "Skriv tidspunktet først, hvis det hører til programmet, fx “18:00 Middag”. Tryk på et punkt for at vælge, hvem der gør det.",
     filterLabel: "Vis punkter for",
+    photoAdded: (count: number) =>
+      count === 0 ? "Alle punkterne på billedet står allerede i planen." : count === 1 ? "1 punkt er lagt i planen." : `${count} punkter er lagt i planen.`,
+    photoNone: "Kunne ikke finde en plan på billedet. Prøv et skarpere billede.",
     everyone: "Alle",
     nobody: "Ingen endnu",
     date: "Dato",

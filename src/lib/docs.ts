@@ -200,6 +200,22 @@ export const AI_FLOWS: AiFlowDoc[] = [
     saved: "Varerne. Billedet gemmes ikke.",
   },
   {
+    feature: "scan-plan",
+    title: "Scan (plan)",
+    where: "Plan",
+    trigger: "du tager eller vælger et billede af en plan på papir.",
+    model: "Opus 5.5",
+    steps: [
+      "Billedet sendes til Claude, som først vurderer, om det viser en plan, et program eller en liste over opgaver.",
+      "Punkterne læses af med rettet stavning. Et punkt med et tidspunkt kommer i programmet, resten er opgaver. Det, der står under en overskrift som “Indkøb”, bliver til “Køb …”. Højst 60 punkter.",
+      "Navne ved et punkt bliver dets ansvarlige. Claude kender familiens navne og dem, der allerede står i planen, så “Em.” kan blive til Emilie. Andre navne skrives, som de står.",
+      "Opgaver, der er krydset af eller streget over på papiret, er også krydset af i planen.",
+      "Punkter, der allerede står i planen med samme tekst og tidspunkt, springes over, så det samme papir kan scannes igen.",
+      "Står datoen på papiret, bliver den planens dato, hvis planen ikke har en.",
+    ],
+    saved: "Punkterne og datoen. Billedet gemmes ikke.",
+  },
+  {
     feature: "sort-items",
     title: "Sortér efter butik og emojis",
     where: "Indkøbslister og Inventar",

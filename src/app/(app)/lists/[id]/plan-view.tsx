@@ -10,6 +10,7 @@ import { strings } from "@/lib/strings";
 import { deleteItem, setItemDone } from "../actions";
 import { addPlanItems, putOnShoppingList, setPlanDate, updatePlanItem, type PlanPoint } from "../plan-actions";
 import { CopyShareLink } from "./list-share-settings";
+import { WishPhotoButton } from "./wish-photo-button";
 
 const POLL_INTERVAL_MS = 5000;
 
@@ -202,8 +203,18 @@ export function PlanView({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-start gap-2">
         <PlanDate listId={listId} eventDate={eventDate} today={today} />
+        <WishPhotoButton
+          listId={listId}
+          type="plan"
+          onAdded={(fresh) => {
+            if (pendingRef.current === 0) {
+              versionRef.current++;
+              setItems(fresh);
+            } else void refetch();
+          }}
+        />
         {shareToken && <CopyShareLink token={shareToken} />}
       </div>
 

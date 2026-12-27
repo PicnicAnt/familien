@@ -7,6 +7,7 @@ import { PROMPT as VOICE_LIST } from "@/lib/list-voice";
 import { INGREDIENT_RULES, SYSTEM_PROMPT as SUGGEST_MEALS } from "@/lib/meal-planner";
 import { SYSTEM_PROMPT as OFFER_MATCHING } from "@/lib/offer-matching";
 import { SYSTEM_PROMPT as OFFER_PRICES } from "@/lib/offer-prices";
+import { SYSTEM_PROMPT as SCAN_PLAN } from "@/lib/plan-photo-reader";
 import { PROMPT as LINK_PRICE } from "@/lib/page-price";
 import { ADAPT_PROMPT, SEARCH_PROMPT } from "@/lib/recipe-finder";
 import { PROMPT as VOICE_RECIPE } from "@/lib/recipe-voice";
@@ -50,6 +51,7 @@ export const AI_PROMPTS: Partial<Record<AiFeature, AiPrompt[]>> = {
   "shop-rating": [{ text: RATING_PROMPT, sentWith: "Adressen på butikkens Trustpilot-side." }],
   "scan-wishes": [{ text: SCAN_WISHES, sentWith: "Billedet." }],
   "scan-inventory": [{ text: SCAN_INVENTORY, sentWith: "Billedet." }],
+  "scan-plan": [{ text: SCAN_PLAN, sentWith: "Billedet, dagens dato, familiens navne og de navne, der allerede står i planen." }],
   "sort-items": [{ text: SORT_ITEMS, sentWith: "De varer, appen ikke kender i forvejen." }],
   "offer-matching": [{ text: OFFER_MATCHING, sentWith: "Ugens tilbud og varerne på indkøbslisten." }],
   "offer-prices": [{ text: OFFER_PRICES, sentWith: "Tilbuddene uden kendt normalpris." }],

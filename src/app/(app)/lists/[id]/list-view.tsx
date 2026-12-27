@@ -754,7 +754,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
         <div className={BUTTON_ROW}>
           <WishPhotoButton
             listId={listId}
-            inventory
+            type="inventory"
             onAdded={(fresh) => {
               if (pendingRef.current === 0 && !isBusy()) setItems(fresh);
               else void refetch();
@@ -768,6 +768,7 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
         <div className={BUTTON_ROW}>
           <WishPhotoButton
             listId={listId}
+            type="wishlist"
             onAdded={(fresh) => {
               if (pendingRef.current === 0 && !isBusy()) setItems(fresh);
               else void refetch();

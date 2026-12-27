@@ -1,13 +1,17 @@
 "use server";
 
 import { and, eq, inArray } from "drizzle-orm";
+import { refresh } from "next/cache";
 import { z } from "zod";
 import { changed } from "@/lib/cache-tags";
 import { db, schema } from "@/lib/db";
 import { aiToken, wasCancelled } from "@/lib/ai-work";
 import { MAX_PHOTO_BASE64, type ListItemDto, newId } from "@/lib/list-types";
-import { insertItems } from "@/lib/list-mutations";
+import { insertItems, nextSortOrder } from "@/lib/list-mutations";
 import { queryListItems } from "@/lib/lists";
+import { todayIso } from "@/lib/dates";
+import { getFamilyMembers } from "@/lib/family";
+import { readPlanPhoto } from "@/lib/plan-photo-reader";
 import { requireUser } from "@/lib/session";
 import { getItemInfo } from "@/lib/categorize";
 import { categoryKey } from "@/lib/grocery-sections";
@@ -88,6 +92,60 @@ export async function addWishesFromPhoto(
     };
   } catch (error) {
     console.error("Reading a wish photo failed:", error);
+    return { ok: false, reason: "error" };
+  }
+}
+
+/**
+ * "Scan" on a plan: Claude reads a plan written on paper, and its points are added with their time
+ * and who does them. Points already there are skipped, so the same paper can be scanned again.
+ * The day is taken from the paper only when the plan has none.
+ */
+export async function addPlanFromPhoto(listId: string, photo: string, token?: string): Promise<WishPhotoResult> {
+  const user = await requireUser();
+  const id = z.uuid().parse(listId);
+  const image = jpegBase64.parse(photo);
+  const workToken = aiToken.parse(token);
+
+  const [list] = await db.select({ type: todoLists.type, eventDate: todoLists.eventDate }).from(todoLists).where(eq(todoLists.id, id));
+  if (list?.type !== "plan") throw new Error("Not a plan");
+
+  try {
+    const [family, before] = await Promise.all([getFamilyMembers(), queryListItems(id)]);
+    const names = [...new Set([...family.map((member) => member.name), ...before.flatMap((item) => item.responsible)])];
+    const plan = await readPlanPhoto(image, { names, today: todayIso() });
+    if (await wasCancelled(workToken)) return { ok: false, reason: "stopped" };
+    if (plan.points.length === 0) return { ok: false, reason: "none" };
+
+    const keyOf = (point: { text: string; time: string | null }) => `${point.time ?? ""} ${point.text.toLocaleLowerCase("da-DK")}`;
+    // Read again: someone may have added points while Claude was reading.
+    const known = new Set((await queryListItems(id)).map(keyOf));
+    const added = plan.points.filter((point) => {
+      const key = keyOf(point);
+      if (known.has(key)) return false;
+      known.add(key);
+      return true;
+    });
+    if (added.length > 0) {
+      const first = await nextSortOrder(id);
+      await db.insert(todoItems).values(
+        added.map(({ done, ...point }, index) => ({
+          ...point,
+          listId: id,
+          createdBy: user.id,
+          sortOrder: first + index,
+          isDone: done,
+          completedAt: done ? new Date() : null,
+        })),
+      );
+    }
+    if (plan.date && !list.eventDate) await db.update(todoLists).set({ eventDate: plan.date }).where(eq(todoLists.id, id));
+    changed("lists");
+    // The day at the top of the page comes with the page itself.
+    refresh();
+    return { ok: true, added: added.length, items: await queryListItems(id) };
+  } catch (error) {
+    console.error("Reading a plan photo failed:", error);
     return { ok: false, reason: "error" };
   }
 }
