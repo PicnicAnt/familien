@@ -175,12 +175,12 @@ export function SharedPlanView({
   );
 }
 
-/** Who does it stands to the right of the title when both fit on a line, else below it. */
+/** Who does it always stands to the right; a title without room for itself wraps. */
 function TitleAndNames({ text, names, done = false }: { text: string; names: string[]; done?: boolean }) {
   return (
-    <span className="flex flex-wrap items-baseline justify-between gap-x-3">
-      <span className={`max-w-full min-w-0 break-words ${done ? "text-stone-400 line-through" : ""}`}>{text}</span>
-      {names.length > 0 && <span className="max-w-full min-w-0 text-sm break-words text-lilac">{names.join(", ")}</span>}
+    <span className="flex items-baseline justify-between gap-x-3">
+      <span className={`min-w-0 break-words ${done ? "text-stone-400 line-through" : ""}`}>{text}</span>
+      {names.length > 0 && <span className="max-w-1/2 shrink-0 text-right text-sm break-words text-lilac">{names.join(", ")}</span>}
     </span>
   );
 }

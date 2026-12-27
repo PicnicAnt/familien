@@ -5,10 +5,10 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { changed } from "@/lib/cache-tags";
 import { db, schema } from "@/lib/db";
-import { getMainShoppingListId, insertItems, nextSortOrder } from "@/lib/list-mutations";
-import { MAX_ITEM_LENGTH, MAX_NOTE_LENGTH, MAX_RESERVER_NAME_LENGTH, newId, type ListItemDto } from "@/lib/list-types";
+import { nextSortOrder } from "@/lib/list-mutations";
+import { MAX_ITEM_LENGTH, MAX_NOTE_LENGTH, MAX_RESERVER_NAME_LENGTH, type ListItemDto } from "@/lib/list-types";
 import { queryListItems } from "@/lib/lists";
-import { cleanName, MAX_RESPONSIBLE, shoppingText } from "@/lib/plans";
+import { cleanName, MAX_RESPONSIBLE } from "@/lib/plans";
 import { requireUser } from "@/lib/session";
 
 const { todoItems, todoLists } = schema;
@@ -93,20 +93,3 @@ export async function setPlanDate(listId: string, date: string | null): Promise<
   refresh();
 }
 
-/**
- * Puts a task on the family's shopping list too ("Køb bordbomber" as "Bordbomber"). The two are
- * joined: ticking it in the shop ticks it here (tickPlanCopies). Null when there is no shopping list.
- */
-export async function putOnShoppingList(listId: string, itemId: string): Promise<ListItemDto[] | null> {
-  const user = await requireUser();
-  const id = uuid.parse(itemId);
-  const shopping = await getMainShoppingListId();
-  if (!shopping) return null;
-  return withPlan(listId, async (list) => {
-    const where = and(eq(todoItems.id, id), eq(todoItems.listId, list));
-    const [item] = await db.select({ text: todoItems.text }).from(todoItems).where(where);
-    if (!item) return;
-    const [shoppingItemId] = await insertItems(shopping, [{ id: newId(), text: shoppingText(item.text) }], user.id);
-    await db.update(todoItems).set({ shoppingItemId }).where(where);
-  });
-}

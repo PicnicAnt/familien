@@ -51,8 +51,21 @@ export function planCountdown(date: string, today: string): string {
   return strings.plan.countdown(Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000));
 }
 
-/** "Køb bordbomber" is "Bordbomber" on the shopping list. */
-export function shoppingText(task: string): string {
-  const text = task.replace(/^(husk at )?(ind)?køb(e)?( ind)?:?\s+(?=\S)/i, "");
-  return text.charAt(0).toLocaleUpperCase("da-DK") + text.slice(1);
+/** Colours for people outside the family: none is close to the family's own blue, purple and pinks. */
+export const FRIEND_COLORS = ["#ea580c", "#16a34a", "#ca8a04", "#0d9488", "#92400e", "#84cc16", "#06b6d4"];
+
+/**
+ * The known colours, and one for each other name. It follows from the name, so a friend keeps it
+ * from plan to plan; if two would get the same, the later takes the next free one.
+ */
+export function withFriendColors(known: ReadonlyMap<string, string>, names: string[]): Map<string, string> {
+  const colors = new Map(known);
+  for (const name of names) {
+    if (colors.has(name)) continue;
+    const taken = new Set(colors.values());
+    const start = [...name].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)!) % 9973, 0) % FRIEND_COLORS.length;
+    const inOrder = [...FRIEND_COLORS.slice(start), ...FRIEND_COLORS.slice(0, start)];
+    colors.set(name, inOrder.find((color) => !taken.has(color)) ?? inOrder[0]);
+  }
+  return colors;
 }

@@ -6,7 +6,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode, useCallbac
 import { ServingsStepper, useServings } from "@/components/servings-stepper";
 import { parseServings, scaleAmount } from "@/lib/servings";
 import { cancelAiWork } from "@/lib/ai-cancel";
-import { Avatar } from "@/components/avatar";
+import { AvatarStack, PeoplePicker } from "@/components/people-picker";
 import { addDaysIso, formatWeekday } from "@/lib/dates";
 import type { DayEvent } from "@/lib/day-events";
 import {
@@ -1191,11 +1191,6 @@ function HomePicker({
   absentIds: string[];
   onToggle: (memberId: string) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  // Opens upwards when there is no room below, above the tab bar at the bottom of the screen.
-  const [up, setUp] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const menuId = useId();
   const home = family.filter((member) => !absentIds.includes(member.id));
   const summary =
     home.length === family.length
@@ -1204,80 +1199,24 @@ function HomePicker({
         ? strings.meals.nobody
         : home.map((member) => member.name).join(", ");
 
-  // Closes on a tap outside or Escape.
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (event: PointerEvent) => {
-      if (!ref.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("pointerdown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
   return (
-    <div ref={ref} className="relative flex shrink-0 items-center">
-      <button
-        type="button"
-        onClick={(event) => {
-          const below = window.innerHeight - event.currentTarget.getBoundingClientRect().bottom;
-          setUp(below < family.length * 48 + 110);
-          setOpen((value) => !value);
-        }}
-        aria-expanded={open}
-        aria-controls={menuId}
-        aria-label={`${strings.meals.home}: ${summary}`}
-        className="flex min-h-9 items-center gap-1.5 rounded-full py-1 pr-2.5 pl-1.5 text-sm font-medium ring-1 ring-[rgba(255,255,255,0.12)] hover:ring-lilac/60"
-      >
-        {home.length === 0 ? (
-          <span className="px-1.5">{summary}</span>
-        ) : (
-          <span className="flex -space-x-2">
-            {home.map((member) => (
-              <span key={member.id} className="rounded-full ring-2 ring-night">
-                <Avatar name={member.name} color={member.color} size="sm" />
-              </span>
-            ))}
-          </span>
-        )}
-        <svg aria-hidden viewBox="0 0 20 20" className={`size-3.5 fill-none stroke-current stroke-2 opacity-60 transition ${open ? "rotate-180" : ""}`}>
-          <path d="M5 8l5 5 5-5" />
-        </svg>
-      </button>
-      {open && (
-        <div
-          id={menuId}
-          role="group"
-          aria-label={strings.meals.home}
-          className={`absolute right-0 z-20 min-w-48 rounded-2xl bg-night p-1.5 shadow-xl ring-1 ring-[rgba(255,255,255,0.14)] ${up ? "bottom-full mb-1.5" : "top-full mt-1.5"}`}
-        >
-          {family.map((member) => {
-            const isHome = !absentIds.includes(member.id);
-            return (
-              <label
-                key={member.id}
-                className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl px-2.5 text-sm hover:bg-stone-100"
-              >
-                <input
-                  type="checkbox"
-                  checked={isHome}
-                  onChange={() => onToggle(member.id)}
-                  className="size-4.5 accent-lilac"
-                />
-                <Avatar name={member.name} color={isHome ? member.color : "#5b6787"} size="sm" />
-                <span className={isHome ? "" : "text-stone-500"}>{member.name}</span>
-              </label>
-            );
-          })}
-        </div>
+    <PeoplePicker
+      people={family}
+      chosenIds={home.map((member) => member.id)}
+      onToggle={onToggle}
+      label={`${strings.meals.home}: ${summary}`}
+      menuLabel={strings.meals.home}
+      className="flex min-h-9 items-center gap-1.5 rounded-full py-1 pr-2.5 pl-1.5 text-sm font-medium ring-1 ring-[rgba(255,255,255,0.12)] hover:ring-lilac/60"
+    >
+      {(open) => (
+        <>
+          {home.length === 0 ? <span className="px-1.5">{summary}</span> : <AvatarStack people={home} />}
+          <svg aria-hidden viewBox="0 0 20 20" className={`size-3.5 fill-none stroke-current stroke-2 opacity-60 transition ${open ? "rotate-180" : ""}`}>
+            <path d="M5 8l5 5 5-5" />
+          </svg>
+        </>
       )}
-    </div>
+    </PeoplePicker>
   );
 }
 

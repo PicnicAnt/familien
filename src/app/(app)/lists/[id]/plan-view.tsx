@@ -4,11 +4,13 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { Avatar } from "@/components/avatar";
 import { Fold } from "@/components/fold";
+import { AvatarStack, PeoplePicker } from "@/components/people-picker";
+import { useDismiss } from "@/components/use-dismiss";
 import { MAX_ITEM_LENGTH, MAX_NOTE_LENGTH, MAX_RESERVER_NAME_LENGTH, newId, splitItemText, type ListItemDto } from "@/lib/list-types";
-import { cleanName, formatPlanDate, MAX_RESPONSIBLE, planCountdown, splitPlan, splitTime } from "@/lib/plans";
+import { cleanName, FRIEND_COLORS, formatPlanDate, MAX_RESPONSIBLE, planCountdown, splitPlan, splitTime, withFriendColors } from "@/lib/plans";
 import { strings } from "@/lib/strings";
 import { deleteItem, setItemDone } from "../actions";
-import { addPlanItems, putOnShoppingList, setPlanDate, updatePlanItem, type PlanPoint } from "../plan-actions";
+import { addPlanItems, setPlanDate, updatePlanItem, type PlanPoint } from "../plan-actions";
 import { CopyShareLink } from "./list-share-settings";
 import { WishPhotoButton } from "./wish-photo-button";
 
@@ -21,7 +23,7 @@ type Filter = { kind: "all" } | { kind: "nobody" } | { kind: "person"; name: str
 
 /**
  * A plan for an occasion: its day, a programme (points with a time) and tasks, each with who does
- * it. Tapping a point opens it for editing. Kept up to date with other phones like the lists.
+ * it. Everything about a point is changed in its place, with a tap on it, and is saved at once. Kept up to date with other phones like the lists.
  */
 export function PlanView({
   listId,
@@ -42,7 +44,7 @@ export function PlanView({
   const [items, setItems] = useState(initialItems);
   const [draft, setDraft] = useState("");
   const [filter, setFilter] = useState<Filter>({ kind: "all" });
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [folded, setFolded] = useState({ programme: false, tasks: false });
   const [showDone, setShowDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -97,16 +99,16 @@ export function PlanView({
 
   const { programme, openTasks, doneTasks } = splitPlan(items);
   const toDo = [...programme, ...openTasks];
-  const colors = new Map(members.map((member) => [member.name, member.color]));
+  const familyColors = new Map(members.map((member) => [member.name, member.color]));
   // The family first, then everyone else the plan mentions.
-  const others = [...new Set(items.flatMap((item) => item.responsible))].filter((name) => !colors.has(name)).sort((a, b) => a.localeCompare(b, "da"));
+  const others = [...new Set(items.flatMap((item) => item.responsible))].filter((name) => !familyColors.has(name)).sort((a, b) => a.localeCompare(b, "da"));
+  const colors = withFriendColors(familyColors, others);
   const people = [...members.map((member) => member.name), ...others];
   const countOf = (name: string) => toDo.filter((item) => item.responsible.includes(name)).length;
   const unassigned = openTasks.filter((item) => item.responsible.length === 0).length;
   const involved = people.filter((name) => countOf(name) > 0 || (filter.kind === "person" && filter.name === name));
 
   const shown = (item: ListItemDto) =>
-    item.id === editingId ||
     filter.kind === "all" ||
     (filter.kind === "nobody" ? item.time === null && item.responsible.length === 0 : item.responsible.includes(filter.name));
   const shownProgramme = programme.filter(shown);
@@ -118,6 +120,11 @@ export function PlanView({
     const responsible = filter.kind === "person" ? [filter.name] : [];
     const points = texts.map((text) => ({ id: newId(), ...splitTime(text), note: null, responsible }));
     if (points.length === 0) return;
+    // What was just written should be seen.
+    setFolded((current) => ({
+      programme: current.programme && points.every((point) => point.time === null),
+      tasks: current.tasks && points.every((point) => point.time !== null),
+    }));
     void mutate(
       (current) => [
         ...current,
@@ -155,7 +162,6 @@ export function PlanView({
   }
 
   function save(item: ListItemDto, point: PlanPoint) {
-    setEditingId(null);
     void mutate(
       (current) => current.map((existing) => (existing.id === item.id ? { ...existing, ...point } : existing)),
       () => updatePlanItem(listId, item.id, point),
@@ -163,44 +169,22 @@ export function PlanView({
   }
 
   function remove(item: ListItemDto) {
-    setEditingId(null);
+    if (!window.confirm(strings.plan.confirmRemove(item.text))) return;
     void mutate(
       (current) => current.filter((existing) => existing.id !== item.id),
       () => deleteItem(listId, item.id),
     );
   }
 
-  function toShopping(item: ListItemDto) {
-    let missing = false;
-    void mutate(
-      (current) => current.map((existing) => (existing.id === item.id ? { ...existing, onShoppingList: true } : existing)),
-      async () => {
-        const fresh = await putOnShoppingList(listId, item.id);
-        missing = fresh === null;
-        return fresh ?? items;
-      },
-    ).then(() => {
-      if (missing) setError(strings.overview.noShoppingList);
-    });
-  }
-
-  const row = (item: ListItemDto) => (
-    <li key={item.id}>
-      {editingId === item.id ? (
-        <PointEditor
-          item={item}
-          people={people}
-          colors={colors}
-          onSave={(point) => save(item, point)}
-          onCancel={() => setEditingId(null)}
-          onDelete={() => remove(item)}
-          onShopping={() => toShopping(item)}
-        />
-      ) : (
-        <PointRow item={item} colors={colors} onToggle={() => toggle(item)} onEdit={() => setEditingId(item.id)} />
-      )}
-    </li>
-  );
+  const row = (item: ListItemDto) => {
+    const change = (changes: Partial<PlanPoint>) =>
+      save(item, { text: item.text, time: item.time, note: item.note, responsible: item.responsible, ...changes });
+    return (
+      <li key={item.id}>
+        <PointRow item={item} people={people} colors={colors} onToggle={() => toggle(item)} onChange={change} onDelete={() => remove(item)} />
+      </li>
+    );
+  };
 
   return (
     <div className="space-y-4">
@@ -277,10 +261,23 @@ export function PlanView({
       )}
 
       {shownProgramme.length > 0 && (
-        <PlanSection title={strings.plan.programme}>{shownProgramme.map(row)}</PlanSection>
+        <PlanSection
+          title={strings.plan.programme}
+          count={shownProgramme.length}
+          open={!folded.programme}
+          onToggle={() => setFolded((current) => ({ ...current, programme: !current.programme }))}
+        >
+          {shownProgramme.map(row)}
+        </PlanSection>
       )}
 
-      <PlanSection title={strings.plan.tasks} empty={shownTasks.length === 0 ? strings.plan.noTasks : undefined}>
+      <PlanSection
+        title={strings.plan.tasks}
+        count={shownTasks.length}
+        open={!folded.tasks}
+        onToggle={() => setFolded((current) => ({ ...current, tasks: !current.tasks }))}
+        empty={shownTasks.length === 0 ? strings.plan.noTasks : undefined}
+      >
         {shownTasks.map(row)}
       </PlanSection>
 
@@ -304,19 +301,63 @@ export function PlanView({
           </Fold>
         </section>
       )}
+
+      {/* The family knows its own circles; with others in the plan, everyone in it is named. */}
+      {others.length > 0 && (
+        <ul aria-label={strings.plan.legend} className="sky-chip flex flex-wrap gap-x-4 gap-y-2 rounded-2xl px-5 py-3 text-sm">
+          {people
+            .filter((name) => items.some((item) => item.responsible.includes(name)))
+            .map((name) => (
+              <li key={name} className="flex min-w-0 items-center gap-1.5">
+                <Avatar name={name} color={colors.get(name) ?? FRIEND_COLORS[0]} size="sm" />
+                <span className="min-w-0 break-words">{name}</span>
+              </li>
+            ))}
+        </ul>
+      )}
     </div>
   );
 }
 
-function PlanSection({ title, empty, children }: { title: string; empty?: string; children: React.ReactNode }) {
+/** A part of the plan under a heading that folds it away; folded, it says how many points it has. */
+function PlanSection({
+  title,
+  count,
+  open,
+  onToggle,
+  empty,
+  children,
+}: {
+  title: string;
+  count: number;
+  open: boolean;
+  onToggle: () => void;
+  empty?: string;
+  children: React.ReactNode;
+}) {
   return (
     <section className="rounded-2xl bg-white shadow-sm ring-1 ring-stone-200">
-      <h2 className="px-5 pt-4 pb-1 font-semibold">{title}</h2>
-      {empty ? (
-        <p className="px-5 pt-1 pb-5 text-sm text-stone-500">{empty}</p>
-      ) : (
-        <ul className="divide-y divide-stone-100 pb-1">{children}</ul>
-      )}
+      <h2>
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          className="flex min-h-12 w-full items-center gap-2 px-5 text-left font-semibold"
+        >
+          {title}
+          {!open && <span className="text-sm font-medium text-stone-500 tabular-nums">{count}</span>}
+          <svg aria-hidden viewBox="0 0 20 20" className={`ml-auto size-4 fill-none stroke-current stroke-2 text-stone-600 transition ${open ? "rotate-180" : ""}`}>
+            <path d="M5 7.5l5 5 5-5" />
+          </svg>
+        </button>
+      </h2>
+      <Fold open={open}>
+        {empty ? (
+          <p className="px-5 pt-1 pb-5 text-sm text-stone-500">{empty}</p>
+        ) : (
+          <ul className="divide-y divide-stone-100 pb-1">{children}</ul>
+        )}
+      </Fold>
     </section>
   );
 }
@@ -408,20 +449,58 @@ function PlanDate({ listId, eventDate, today }: { listId: string; eventDate: str
 
 function PointRow({
   item,
+  people,
   colors,
   onToggle,
-  onEdit,
+  onChange,
+  onDelete,
 }: {
   item: ListItemDto;
+  people: string[];
   colors: Map<string, string>;
   onToggle: () => void;
-  onEdit: () => void;
+  onChange: (changes: Partial<PlanPoint>) => void;
+  onDelete: () => void;
 }) {
+  const [renaming, setRenaming] = useState(false);
+  const [settingTime, setSettingTime] = useState(false);
+  const [noting, setNoting] = useState(false);
+
+  function rename(text: string) {
+    setRenaming(false);
+    const title = text.replace(/\s+/g, " ").trim();
+    if (title && title !== item.text) onChange({ text: title });
+  }
+
+  function describe(text: string) {
+    setNoting(false);
+    const note = text.trim() || null;
+    if (note !== item.note) onChange({ note });
+  }
+
   return (
-    // The time stands on the title's line, also when a description or names follow below it.
-    <div className={`flex min-h-13 gap-1 px-2 ${item.time ? "items-start py-1" : "items-center"}`}>
-      {item.time ? (
-        <span className="w-14 shrink-0 py-2.5 pl-3 font-semibold text-mint tabular-nums">{item.time}</span>
+    // The time stands on the title's line, also when a description follows below it.
+    <div className="flex min-h-13 items-start gap-1 px-2 py-1">
+      <TypePicker
+        text={item.text}
+        isProgramme={item.time !== null}
+        // What is in the programme has a time, so becoming part of it is choosing one.
+        onProgramme={() => setSettingTime(true)}
+        onTask={() => onChange({ time: null })}
+      />
+      {settingTime ? (
+        <QuickTime
+          time={item.time ?? ""}
+          label={strings.plan.editTime(item.text, item.time ?? strings.plan.noTime)}
+          onDone={(time) => {
+            setSettingTime(false);
+            if (time && time !== item.time) onChange({ time });
+          }}
+        />
+      ) : item.time ? (
+        <button type="button" onClick={() => setSettingTime(true)} aria-label={strings.plan.editTime(item.text, item.time)} className="w-12 shrink-0 py-2.5 text-left font-semibold text-mint tabular-nums">
+          {item.time}
+        </button>
       ) : (
         <button
           type="button"
@@ -429,7 +508,7 @@ function PointRow({
           aria-checked={item.isDone}
           aria-label={item.isDone ? strings.lists.markOpen(item.text) : strings.lists.markDone(item.text)}
           onClick={onToggle}
-          className="flex size-11 shrink-0 items-center justify-center"
+          className="flex min-h-11 w-12 shrink-0 items-center justify-center"
         >
           <span
             className={`flex size-6 items-center justify-center rounded-full border-2 transition ${
@@ -444,199 +523,254 @@ function PointRow({
           </span>
         </button>
       )}
-      <button
-        type="button"
-        onClick={onEdit}
-        aria-label={strings.lists.editItem(item.text)}
-        className="min-w-0 flex-1 py-2.5 pr-3 pl-1 text-left"
-      >
-        {/* Who does it stands to the right of the title when both fit on a line, else below it. */}
-        <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
-          <span className={`max-w-full min-w-0 break-words ${item.isDone ? "text-stone-400 line-through" : ""}`}>{item.text}</span>
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-stone-500 empty:hidden">
-            {item.responsible.map((name) => (
-              <span key={name} className="flex min-w-0 items-center gap-1.5">
-                <Avatar name={name} color={colors.get(name) ?? FRIEND_COLOR} size="sm" />
-                <span className="min-w-0 break-words">{name}</span>
-              </span>
-            ))}
-            {item.responsible.length === 0 && !item.time && !item.isDone && <span className="italic">{strings.plan.nobody}</span>}
-            {item.onShoppingList && !item.isDone && <span className="text-lilac">{strings.plan.onShoppingList}</span>}
-          </span>
-        </span>
-        {item.note && <span className="block text-sm break-words whitespace-pre-line text-stone-600">{item.note}</span>}
-      </button>
+      <div className="min-w-0 flex-1 pr-2 pb-2.5 pl-1">
+        <div className="flex items-start justify-between gap-3">
+          {renaming ? (
+            // Exactly as big as the title it stands in for: its frame reaches out into the space around.
+            <textarea
+              defaultValue={item.text}
+              autoFocus
+              rows={1}
+              maxLength={MAX_ITEM_LENGTH}
+              enterKeyHint="done"
+              autoComplete="off"
+              aria-label={strings.plan.text}
+              onFocus={(event) => event.currentTarget.setSelectionRange(item.text.length, item.text.length)}
+              onBlur={(event) => rename(event.currentTarget.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  rename(event.currentTarget.value);
+                }
+                if (event.key === "Escape") setRenaming(false);
+              }}
+              className="-mx-[9px] mt-1.5 -mb-1 block field-sizing-content min-w-0 flex-1 resize-none overflow-hidden rounded-lg border border-stone-300 bg-white px-2 py-[3px] text-base break-words"
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => setRenaming(true)}
+              aria-label={strings.lists.editItem(item.text)}
+              className={`min-w-0 pt-2.5 text-left break-words ${item.isDone ? "text-stone-400 line-through" : ""}`}
+            >
+              {item.text}
+            </button>
+          )}
+          <div className={`flex shrink-0 ${renaming ? "" : "grow"}`}>
+            {/* The bare part of the line is for the description. */}
+            <button type="button" onClick={() => setNoting(true)} aria-label={strings.plan.editNote(item.text)} className="grow" />
+            {(item.responsible.length > 0 || !item.isDone) && (
+              <ResponsiblePicker
+                text={item.text}
+                people={people}
+                responsible={item.responsible}
+                colors={colors}
+                onChange={(responsible) => onChange({ responsible })}
+                className={`flex items-start pt-2.5 pl-1 ${item.isDone ? "opacity-60" : ""}`}
+              />
+            )}
+            <button type="button" onClick={onDelete} aria-label={strings.plan.remove(item.text)} className="-mr-2 flex items-start pt-2.5 pr-2 pl-2.5">
+              <svg aria-hidden viewBox="0 0 20 20" strokeLinecap="round" strokeLinejoin="round" className="my-1 size-4 fill-none stroke-current stroke-[1.6] text-stone-500">
+                <path d="M3.5 5.5h13M8 5.5V3.3h4v2.2M5.2 5.5l.8 11.2h8l.8-11.2M8.4 8.8v4.8M11.6 8.8v4.8" />
+              </svg>
+            </button>
+          </div>
+        </div>
+        {item.onShoppingList && !item.isDone && <span className="block text-sm text-lilac">{strings.plan.onShoppingList}</span>}
+        {noting ? (
+          // As big as the description it stands in for, like the title's.
+          <textarea
+            defaultValue={item.note ?? ""}
+            autoFocus
+            rows={1}
+            maxLength={MAX_NOTE_LENGTH}
+            placeholder={strings.plan.notePlaceholder}
+            aria-label={strings.plan.editNote(item.text)}
+            onFocus={(event) => event.currentTarget.setSelectionRange(event.currentTarget.value.length, event.currentTarget.value.length)}
+            onBlur={(event) => describe(event.currentTarget.value)}
+            onKeyDown={(event) => event.key === "Escape" && setNoting(false)}
+            className="-mx-[9px] -my-1 block field-sizing-content w-[calc(100%+18px)] resize-none overflow-hidden rounded-lg border border-stone-300 bg-white px-2 py-[3px] text-sm break-words"
+          />
+        ) : (
+          item.note && (
+            <button
+              type="button"
+              onClick={() => setNoting(true)}
+              className="block w-full text-left text-sm break-words whitespace-pre-line text-stone-600"
+            >
+              {item.note}
+            </button>
+          )
+        )}
+      </div>
     </div>
   );
 }
 
-/** Friends have no colour of their own. */
-const FRIEND_COLOR = "#94a3b8";
-
-/** A point opened for editing: its text, time and who does it. Nothing is saved before "Gem". */
-function PointEditor({
-  item,
+/** Who does a point: a tap on them opens the same menu as in the meal plan, where others can be written too. */
+function ResponsiblePicker({
+  text,
   people,
+  responsible,
   colors,
-  onSave,
-  onCancel,
-  onDelete,
-  onShopping,
+  onChange,
+  className,
 }: {
-  item: ListItemDto;
+  text: string;
   people: string[];
+  responsible: string[];
   colors: Map<string, string>;
-  onSave: (point: PlanPoint) => void;
-  onCancel: () => void;
-  onDelete: () => void;
-  onShopping: () => void;
+  onChange: (responsible: string[]) => void;
+  className: string;
 }) {
-  const [text, setText] = useState(item.text);
-  const [time, setTime] = useState(item.time ?? "");
-  const [note, setNote] = useState(item.note ?? "");
-  const [responsible, setResponsible] = useState(item.responsible);
-  /** Names written here, which stay to be tapped until the point is saved. */
+  /** Names written here stay in the menu, also when they are ticked off again. */
   const [added, setAdded] = useState<string[]>([]);
-  const [name, setName] = useState("");
-  const choices = [...new Set([...people, ...item.responsible, ...added])];
-
-  /** The written name, spelled as the one already there when it is the same ("casper" is "Casper"). */
-  function withName(current: string[]): string[] {
-    const typed = cleanName(name);
-    if (!typed) return current;
-    const known = choices.find((choice) => choice.toLocaleLowerCase("da-DK") === typed.toLocaleLowerCase("da-DK")) ?? typed;
-    return current.includes(known) ? current : [...current, known];
-  }
-
-  function addName() {
-    const next = withName(responsible);
-    setAdded((current) => [...current, ...next]);
-    setResponsible(next);
-    setName("");
-  }
+  const names = [...new Set([...people, ...responsible, ...added])];
+  const allColors = withFriendColors(colors, names);
+  const persons = names.map((name) => ({ id: name, name, color: allColors.get(name) ?? FRIEND_COLORS[0] }));
+  const change = (next: string[]) => onChange(next.slice(0, MAX_RESPONSIBLE));
 
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        // A name written but not added yet counts too.
-        onSave({ text: text.trim() || item.text, time: time || null, note: note.trim() || null, responsible: withName(responsible).slice(0, MAX_RESPONSIBLE) });
+    <PeoplePicker
+      people={persons}
+      chosenIds={responsible}
+      onToggle={(name) => change(responsible.includes(name) ? responsible.filter((other) => other !== name) : [...responsible, name])}
+      onAdd={(written) => {
+        const typed = cleanName(written);
+        if (!typed) return;
+        // Spelled as the one already there when it is the same ("casper" is "Casper").
+        const name = names.find((known) => known.toLocaleLowerCase("da-DK") === typed.toLocaleLowerCase("da-DK")) ?? typed;
+        setAdded((current) => [...current, name]);
+        if (!responsible.includes(name)) change([...responsible, name]);
       }}
-      onKeyDown={(event) => event.key === "Escape" && onCancel()}
-      className="space-y-4 bg-[rgba(255,255,255,0.04)] px-5 py-4"
+      maxNameLength={MAX_RESERVER_NAME_LENGTH}
+      label={strings.plan.choosePeople(text, responsible.join(", ") || strings.plan.nobody)}
+      menuLabel={strings.plan.who}
+      className={className}
     >
-      <input
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        maxLength={MAX_ITEM_LENGTH}
-        aria-label={strings.plan.text}
-        className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-base"
-      />
-
-      <div>
-        <label htmlFor={`note-${item.id}`} className="block text-sm font-medium">
-          {strings.plan.note}
-        </label>
-        <textarea
-          id={`note-${item.id}`}
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-          maxLength={MAX_NOTE_LENGTH}
-          rows={2}
-          placeholder={strings.plan.notePlaceholder}
-          className="mt-1 field-sizing-content w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-base"
-        />
-      </div>
-
-      <div>
-        <label htmlFor={`time-${item.id}`} className="block text-sm font-medium">
-          {strings.plan.time}
-        </label>
-        <div className="mt-1 flex items-center gap-2">
-          <input
-            id={`time-${item.id}`}
-            type="time"
-            value={time}
-            onChange={(event) => setTime(event.target.value)}
-            className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-base"
-          />
-          {time && (
-            <button type="button" onClick={() => setTime("")} className="rounded-lg px-3 py-2 text-sm text-stone-600 hover:bg-stone-100">
-              {strings.plan.noTime}
-            </button>
-          )}
-        </div>
-      </div>
-
-      <fieldset>
-        <legend className="text-sm font-medium">{strings.plan.who}</legend>
-        <div className="mt-1.5 flex flex-wrap gap-2">
-          {choices.map((choice) => {
-            const chosen = responsible.includes(choice);
-            return (
-              <button
-                key={choice}
-                type="button"
-                aria-pressed={chosen}
-                onClick={() => setResponsible(chosen ? responsible.filter((other) => other !== choice) : [...responsible, choice])}
-                className={`flex min-h-10 max-w-full items-center gap-2 rounded-full py-1 pr-3.5 pl-1.5 text-sm font-medium ${
-                  chosen ? "bg-stone-900 text-white" : "bg-stone-100 hover:bg-stone-200"
-                }`}
-              >
-                <Avatar name={choice} color={colors.get(choice) ?? FRIEND_COLOR} />
-                <span className="min-w-0 truncate">{choice}</span>
-              </button>
-            );
-          })}
-        </div>
-        <div className="mt-2 flex gap-2">
-          <input
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key !== "Enter" || !name.trim()) return;
-              event.preventDefault();
-              addName();
-            }}
-            maxLength={MAX_RESERVER_NAME_LENGTH}
-            autoComplete="off"
-            placeholder={strings.plan.otherPerson}
-            aria-label={strings.plan.otherPerson}
-            className="min-w-0 flex-1 rounded-xl border border-stone-300 bg-white px-3 py-2 text-base"
-          />
-          <button
-            type="button"
-            onClick={addName}
-            disabled={!name.trim()}
-            className="shrink-0 rounded-xl bg-stone-100 px-4 py-2 text-sm font-medium hover:bg-stone-200 disabled:opacity-50"
-          >
-            {strings.lists.addButton}
-          </button>
-        </div>
-      </fieldset>
-
-      {!item.time && !item.isDone && (
-        <button
-          type="button"
-          onClick={onShopping}
-          disabled={item.onShoppingList}
-          className="sky-chip min-h-10 rounded-lg px-3 py-2 text-sm font-medium disabled:opacity-60"
-        >
-          {item.onShoppingList ? strings.plan.onShoppingList : strings.plan.toShoppingList}
-        </button>
-      )}
-
-      <div className="flex items-center gap-2">
-        <button type="submit" className="rounded-xl bg-stone-900 px-5 py-2.5 font-medium text-white hover:bg-stone-700">
-          {strings.plan.save}
-        </button>
-        <button type="button" onClick={onCancel} className="rounded-xl px-3 py-2.5 text-stone-600 hover:bg-stone-100">
-          {strings.shared.cancel}
-        </button>
-        <button type="button" onClick={onDelete} className="ml-auto rounded-xl px-3 py-2.5 text-sm text-red-700 hover:bg-red-50">
-          {strings.plan.remove}
-        </button>
-      </div>
-    </form>
+      {() =>
+        responsible.length > 0 ? (
+          <AvatarStack people={persons.filter((person) => responsible.includes(person.id))} className="py-0.5" />
+        ) : (
+          <svg aria-hidden viewBox="0 0 20 20" strokeLinecap="round" className="my-0.5 size-5 fill-none stroke-current stroke-[1.5] text-stone-500">
+            <path d="M8 9.6a3 3 0 100-6 3 3 0 000 6zM2.6 16.4c.5-2.8 2.6-4.3 5.4-4.3s4.900 1.500 5.400 4.300M15.500 6.500v5M13 9h5" />
+          </svg>
+        )
+      }
+    </PeoplePicker>
   );
 }
+
+/** What a point is, as an icon: a tap opens a small menu to make it the other. */
+function TypePicker({
+  text,
+  isProgramme,
+  onProgramme,
+  onTask,
+}: {
+  text: string;
+  isProgramme: boolean;
+  onProgramme: () => void;
+  onTask: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [up, setUp] = useState(false);
+  const menu = useRef<HTMLDivElement>(null);
+  useDismiss(open, menu, () => setOpen(false));
+  const types = [
+    { name: strings.plan.typeProgramme, programme: true, choose: onProgramme },
+    { name: strings.plan.typeTask, programme: false, choose: onTask },
+  ];
+
+  return (
+    <div ref={menu} className="relative shrink-0">
+      <button
+        type="button"
+        onClick={(event) => {
+          setUp(window.innerHeight - event.currentTarget.getBoundingClientRect().bottom < 210);
+          setOpen((value) => !value);
+        }}
+        aria-expanded={open}
+        aria-label={strings.plan.changeType(text, isProgramme ? strings.plan.typeProgramme : strings.plan.typeTask)}
+        className="flex min-h-11 w-8 items-center justify-center"
+      >
+        <TypeIcon programme={isProgramme} />
+      </button>
+      {open && (
+        <div
+          role="group"
+          aria-label={strings.plan.type}
+          className={`absolute left-0 z-20 min-w-48 rounded-2xl bg-night p-1.5 shadow-xl ring-1 ring-[rgba(255,255,255,0.14)] ${up ? "bottom-full mb-0.5" : "top-full mt-0.5"}`}
+        >
+          {types.map(({ name, programme, choose }) => (
+            <button
+              key={name}
+              type="button"
+              aria-pressed={programme === isProgramme}
+              onClick={() => {
+                setOpen(false);
+                if (programme !== isProgramme) choose();
+              }}
+              className={`flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2.5 text-left text-sm hover:bg-stone-100 ${programme === isProgramme ? "bg-stone-100 font-medium" : ""}`}
+            >
+              <TypeIcon programme={programme} />
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A clock for the programme, a clipboard for a task. */
+function TypeIcon({ programme }: { programme: boolean }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 20 20"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={`size-4.5 shrink-0 fill-none stroke-current stroke-[1.6] ${programme ? "text-mint" : "text-lilac"}`}
+    >
+      {programme ? (
+        <path d="M10 2.8a7.2 7.2 0 100 14.4 7.2 7.2 0 000-14.4zM10 6v4l2.6 1.8" />
+      ) : (
+        <path d="M7.5 3.8H5.2v13.4h9.6V3.8h-2.3M7.5 2.6h5v2.6h-5zM7.6 11l1.7 1.7 3.2-3.4" />
+      )}
+    </svg>
+  );
+}
+
+/** The time of a point, changed in its place: the device's own clock opens at once. */
+function QuickTime({ time, label, onDone }: { time: string; label: string; onDone: (time: string) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    input.current?.focus();
+    try {
+      input.current?.showPicker();
+    } catch {
+      // The browser doesn't open it by itself: the field can still be written in.
+    }
+  }, []);
+
+  return (
+    <input
+      ref={input}
+      type="time"
+      defaultValue={time}
+      aria-label={label}
+      // Android's clock gives one answer, when it is confirmed. Elsewhere it changes with each digit.
+      onChange={(event) => {
+        if (/Android/.test(navigator.userAgent)) onDone(event.currentTarget.value);
+      }}
+      onBlur={(event) => onDone(event.currentTarget.value)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") onDone(event.currentTarget.value);
+        if (event.key === "Escape") onDone(time);
+      }}
+      className="mt-1.5 -mr-[3px] -ml-[5px] h-8 w-14 shrink-0 rounded-lg border border-stone-300 bg-white px-1 text-base font-semibold text-mint tabular-nums [&::-webkit-calendar-picker-indicator]:hidden"
+    />
+  );
+}
+
