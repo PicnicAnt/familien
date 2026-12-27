@@ -1,3 +1,4 @@
+import { GROCERY_SECTIONS, GROCERY_SECTION_LABELS } from "@/lib/grocery-sections";
 import type { AiFeature } from "@/lib/ai-usage";
 import type { DependencyId } from "@/lib/docs-dependencies";
 
@@ -208,6 +209,7 @@ export const AI_FLOWS: AiFlowDoc[] = [
     steps: [
       "Hver vare får en afdeling i butikken og en emoji. Afdelingerne er små nok til, at ting fra samme hylde står samlet, fx mayonnaise og remoulade, mens æg har deres egen.",
       "Kun varer, appen ikke har set før, sendes til Claude. Resten kendes fra databasen.",
+      `Rækkefølgen er: ${GROCERY_SECTIONS.map((section) => GROCERY_SECTION_LABELS[section].replace(/ \(.*/, "")).join(" → ")}. Inden for en afdeling beholder varerne den rækkefølge, de havde.`,
       "Varerne sorteres i butikkens rækkefølge, og nye varer med samme navn får emojien med det samme.",
     ],
     saved: "Afdeling og emoji pr. varenavn, til alle lister.",
