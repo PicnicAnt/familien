@@ -13,8 +13,9 @@ export type ReleaseNote = {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     date: "2026-12-28",
-    summary: "Opgaver under et programpunkt fylder mindre i planer",
+    summary: "Opgaver under et programpunkt fylder mindre i planer, og madplanen viser, hvor opskrifterne er fra",
     items: [
+      "Madplan: under rettens navn står nu et lille mærke med, hvor opskriften er fra, fx “valdemarsro.dk”, eller “Egen opskrift”, hvis I selv har skrevet den.",
       "Planer: opgaver under et punkt i programmet står nu med lille skrift på linje med punktets beskrivelse. Tryk på det lille ikon til venstre for at markere en opgave som udført, så bliver den streget over. Hold ikonet nede for at flytte opgaven til et andet punkt eller gøre den selvstændig igen.",
     ],
   },

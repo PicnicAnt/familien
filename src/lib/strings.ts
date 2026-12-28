@@ -193,6 +193,7 @@ export const strings = {
   meals: {
     title: "Madplan",
     preferencesLink: "Medlemmer",
+    recipeFromLabel: "Opskrift fra",
     suggestEmpty: "Foreslå retter",
     suggesting: "Foreslår retter… (op til et minut)",
     suggestError: "Kunne ikke lave forslag lige nu. Prøv igen senere.",

@@ -3,9 +3,11 @@ import Link from "next/link";
 import { Fresh } from "@/components/fresh";
 import { pageToday } from "@/lib/clock";
 import { getFamilyMembers } from "@/lib/family";
-import { PLAN_DAYS } from "@/lib/meal-types";
+import { isOwnRecipe, PLAN_DAYS } from "@/lib/meal-types";
 import { getCachedMealPlan } from "@/lib/meals";
 import { getInventory } from "@/lib/lists";
+import { linkDomain } from "@/lib/list-types";
+import { getRecipes } from "@/lib/recipes";
 import { strings } from "@/lib/strings";
 import { MealPlanner } from "./meal-planner";
 import { Suspense } from "react";
@@ -26,11 +28,12 @@ export default function MealsPage() {
 async function MealsContent() {
   await requireUser();
   const today = await pageToday();
-  const [family, plan, calendar, inventory] = await Promise.all([
+  const [family, plan, calendar, inventory, recipes] = await Promise.all([
     getFamilyMembers(),
     getCachedMealPlan(today, PLAN_DAYS),
     getCalendarEvents(),
     getInventory(),
+    getRecipes(),
   ]);
   // The calendar beside each day, to see who is home and how busy the day is. None if it can't be read.
   const events =
@@ -39,6 +42,14 @@ async function MealsContent() {
           plan.map((day) => day.date),
           family.map((member) => member.name.split(" ")[0]),
         ) : {};
+
+  // Where each planned recipe is from: a day links to the saved recipe, which knows its web page.
+  const planned = new Set(plan.map((day) => day.recipe?.url));
+  const recipeSources = Object.fromEntries(
+    recipes
+      .filter((recipe) => planned.has(`/recipes/${recipe.id}`))
+      .map(({ id, recipe }) => [`/recipes/${id}`, recipe && !isOwnRecipe(recipe.url) ? linkDomain(recipe.url) : strings.meals.ownRecipe]),
+  );
 
   return (
     <div className="space-y-4">
@@ -73,6 +84,7 @@ async function MealsContent() {
         family={family.map((member) => ({ id: member.id, name: member.name, color: member.color }))}
         inventory={inventory.items}
         inventoryListId={inventory.listId}
+        recipeSources={recipeSources}
       />
     </div>
   );

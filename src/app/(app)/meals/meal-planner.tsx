@@ -48,6 +48,7 @@ export function MealPlanner({
   family,
   inventory: inventoryItems,
   inventoryListId,
+  recipeSources,
 }: {
   today: string;
   initialDays: MealDayDto[];
@@ -58,6 +59,8 @@ export function MealPlanner({
   inventory: string[];
   /** The inventory list the ingredients link to; none yet: the lists page, to make one. */
   inventoryListId: string | null;
+  /** Where the planned recipes are from ("valdemarsro.dk"), by the address the day links to. */
+  recipeSources: Record<string, string>;
 }) {
   const inventory = useMemo(() => inventoryWords(inventoryItems), [inventoryItems]);
   const [days, setDays] = useState(initialDays);
@@ -382,6 +385,7 @@ export function MealPlanner({
               inventory={inventory}
               inventoryHref={inventoryListId ? `/lists/${inventoryListId}` : "/lists"}
               day={day}
+              recipeSource={(day.recipe && recipeSources[day.recipe.url]) ?? null}
               label={dayLabel(day.date, today)}
               defaultOpen={day.date === today}
               events={events[day.date] ?? []}
@@ -467,6 +471,7 @@ function DayCard({
   inventory,
   inventoryHref,
   day,
+  recipeSource,
   label,
   defaultOpen,
   events,
@@ -493,6 +498,8 @@ function DayCard({
   inventory: string[][];
   inventoryHref: string;
   day: MealDayDto;
+  /** Where the recipe is from; null: not known (yet). */
+  recipeSource: string | null;
   label: string;
   /** Today opens; the other days show only their dish until tapped. */
   defaultOpen: boolean;
@@ -649,12 +656,18 @@ function DayCard({
                 )}
               </div>
             </div>
-            {day.description && (
+            {(recipeSource || day.description) && (
               // The line runs down from the middle of the recipe icon (10 px in); the text starts where the
               // dish's name does (28 px in).
-              <p className={`${day.recipe ? "mr-3 ml-[21px]" : "ml-[9px]"} -mt-0.5 border-l-2 border-lilac/40 pt-0.5 pb-3 pl-[17px] text-[0.9rem] leading-relaxed text-stone-500 italic`}>
-                {day.description}
-              </p>
+              <div className={`${day.recipe ? "mr-3 ml-[21px]" : "ml-[9px]"} -mt-0.5 space-y-1.5 border-l-2 border-lilac/40 pt-0.5 pb-3 pl-[17px]`}>
+                {recipeSource && (
+                  <p className="w-fit max-w-full truncate rounded-md bg-lilac/10 px-2 py-0.5 text-xs font-medium text-lilac ring-1 ring-lilac/20">
+                    <span className="sr-only">{strings.meals.recipeFromLabel} </span>
+                    {recipeSource}
+                  </p>
+                )}
+                {day.description && <p className="text-[0.9rem] leading-relaxed text-stone-500 italic">{day.description}</p>}
+              </div>
             )}
           </div>
 
@@ -1030,8 +1043,6 @@ function IngredientList({
     </Foldable>
   );
 }
-
-/** "valdemarsro.dk" for a recipe's address. */
 
 function CheckIcon() {
   return (
