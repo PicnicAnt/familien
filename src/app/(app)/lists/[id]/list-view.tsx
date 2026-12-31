@@ -31,8 +31,8 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { AmountTag } from "@/components/amount-tag";
-import { isGroceryType, itemKey, listItemKey, splitAmount, textAddedAgain } from "@/lib/item-amount";
+import { AmountTag, MaybeTag } from "@/components/amount-tag";
+import { isGroceryType, itemKey, joinItem, listItemKey, splitAmount, textAddedAgain } from "@/lib/item-amount";
 import type { RestockSuggestion } from "@/lib/restock";
 import { recommendStores, type Recommendation } from "@/lib/store-recommendation";
 import { formatKroner, offerDetail, storeName, type MatchedOffer } from "@/lib/stores";
@@ -403,9 +403,8 @@ export function ListView({ listId, type, initialItems, initialSuggestions, resto
   }
 
   function pickSuggestion(suggestion: SuggestionDto) {
-    // An amount typed with it ("3 l mæ") goes along.
-    const amount = isGroceryType(type) ? splitAmount(draft).amount : null;
-    add([amount ? `${suggestion.text} ${amount}` : suggestion.text]);
+    // An amount or "evt" typed with it ("evt 3 l mæ") goes along.
+    add([isGroceryType(type) ? joinItem({ ...splitAmount(draft), name: suggestion.text }) : suggestion.text]);
     changeDraft("");
   }
 
@@ -1079,7 +1078,7 @@ function ItemRow({
   onSaveLink?: (link: string | null) => void;
   onFindLink?: (token: string) => Promise<"ok" | "vague" | "none" | "error" | "stopped">;
 }) {
-  const { name, amount } = showAmount ? splitAmount(item.text) : { name: item.text, amount: null };
+  const { name, amount, maybe } = showAmount ? splitAmount(item.text) : { name: item.text, amount: null, maybe: false };
   const wish = useWishLinkEditor({
     link: item.link,
     certified: item.linkCertified,
@@ -1182,6 +1181,7 @@ function ItemRow({
                 </span>
               )}
             </span>
+            {maybe && <MaybeTag />}
             {amount && <AmountTag amount={amount} />}
           </button>
           {reservation && <ReservationTag reservation={reservation} />}

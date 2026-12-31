@@ -12,6 +12,13 @@ export type ReleaseNote = {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    date: "2026-12-31",
+    summary: "“evt” står for sig selv på indkøbslisten",
+    items: [
+      "Indkøb og inventar: skriver du “evt” før eller efter en vare, fx “evt mælk” eller “Mælk 3l evt”, står det nu som et lille mærke til højre for varen. Tilføjer du varen igen uden “evt”, forsvinder mærket, for så skal den købes.",
+    ],
+  },
+  {
     date: "2026-12-28",
     summary: "Opgaver under et programpunkt fylder mindre i planer, og madplanen viser, hvor opskrifterne er fra",
     items: [

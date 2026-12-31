@@ -5,7 +5,7 @@ import { MAX_RESERVER_NAME_LENGTH, type ListType } from "@/lib/list-types";
 import type { PublicItem } from "@/lib/shared-lists";
 import { isGroceryType, splitAmount } from "@/lib/item-amount";
 import { strings } from "@/lib/strings";
-import { AmountTag } from "@/components/amount-tag";
+import { AmountTag, MaybeTag } from "@/components/amount-tag";
 import { WishLink } from "@/components/wish-link";
 import { reserveWish, undoReservation } from "./actions";
 import { saveName, savedName } from "./visitor-name";
@@ -168,7 +168,7 @@ export function SharedListView({
 
 /** The item's text; on other lists than wish lists with a round tick before it (wishes are not ticked off). */
 function ItemText({ item, circle, showAmount }: { item: PublicItem; circle: boolean; showAmount: boolean }) {
-  const { name, amount } = showAmount ? splitAmount(item.text) : { name: item.text, amount: null };
+  const { name, amount, maybe } = showAmount ? splitAmount(item.text) : { name: item.text, amount: null, maybe: false };
   return (
     <span className="flex min-w-0 flex-1 items-center gap-3">
       {circle && (
@@ -194,6 +194,7 @@ function ItemText({ item, circle, showAmount }: { item: PublicItem; circle: bool
           </span>
         )}
       </span>
+      {maybe && <MaybeTag />}
       {amount && <AmountTag amount={amount} />}
     </span>
   );

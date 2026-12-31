@@ -3,7 +3,8 @@ import { MAX_ITEM_LENGTH, type ListType } from "@/lib/list-types";
 
 /**
  * Amounts in what is written on shopping and inventory lists: "Mælk 3l" and "3 l mælk" are the
- * item "Mælk" and the amount "3 l". The text is saved as it was written; this only reads it.
+ * item "Mælk" and the amount "3 l". "Evt" first or last ("evt mælk", "Mælk evt.") says it is only
+ * perhaps needed, and is read out too. The text is saved as it was written; this only reads it.
  */
 
 /** Units as they are shown, and the other ways they are written. */
@@ -69,11 +70,37 @@ const COUNT_LAST = /^(.*?\p{L}.*?)[\s,:]+\(?(?:[x×]\s*)?(\d{1,2})(?:\s*[x×])?\
 /** "Omega 3", "Bleer str. 4": here the number is part of the name. */
 const NUMBERED = /(?:^|\s)(?:str\.?|størrelse|nr\.?|no\.?|type|trin|omega|vitamin(?:\s\p{L})?)$/iu;
 
-export type ItemAmount = { name: string; amount: string | null };
+const MAYBE = String.raw`\(?(?:evt\.?|eventuelt)\)?`;
+const MAYBE_FIRST = new RegExp(String.raw`^(?:${MAYBE}[\s,:]+|evt\.)(?=.*\p{L})(.+)$`, "iu");
+const MAYBE_LAST = new RegExp(String.raw`^(.*\p{L}.*?)[\s,:]+${MAYBE}$`, "iu");
 
-/** "Mælk 3l" → "Mælk" and "3 l"; "3 æbler" → "Æbler" and "3 stk."; without an amount the text as it is. */
+export type ItemAmount = {
+  name: string;
+  amount: string | null;
+  /** Written with "evt": only perhaps needed. */
+  maybe: boolean;
+};
+
+/** Takes "evt" off the start or end of a text. */
+function splitMaybe(text: string): { text: string; maybe: boolean } {
+  const first = MAYBE_FIRST.exec(text);
+  if (first) return { text: capitalize(first[1]), maybe: true };
+  const last = MAYBE_LAST.exec(text);
+  return last ? { text: last[1], maybe: true } : { text, maybe: false };
+}
+
+/**
+ * "Mælk 3l" → "Mælk" and "3 l"; "3 æbler" → "Æbler" and "3 stk."; without an amount the text as it
+ * is. "Evt" may stand on either side of the amount: "evt 3 l mælk", "Mælk evt 3l".
+ */
 export function splitAmount(raw: string): ItemAmount {
-  const text = raw.trim().replace(/\s+/g, " ");
+  const outer = splitMaybe(raw.trim().replace(/\s+/g, " "));
+  const { name, amount } = splitMeasure(outer.text);
+  const inner = splitMaybe(name);
+  return { name: inner.text, amount, maybe: outer.maybe || inner.maybe };
+}
+
+function splitMeasure(text: string): { name: string; amount: string | null } {
   const measure = (times: string | undefined, count: string, unit: string) =>
     `${times ? `${times} × ` : ""}${count} ${SHOWN_UNIT.get(unit.toLocaleLowerCase("da-DK")) ?? unit}`;
 
@@ -98,14 +125,20 @@ export const isGroceryType = (type: ListType) => type === "shopping" || type ===
 /** What an item is known by on a list of this type: only groceries have amounts. */
 export const listItemKey = (type: ListType, text: string) => (isGroceryType(type) ? itemKey(text) : categoryKey(text));
 
+/** The text of an item from its parts, the way splitAmount reads it. */
+export const joinItem = ({ name, amount, maybe }: ItemAmount) => [name, amount, maybe && "evt."].filter(Boolean).join(" ");
+
 /**
  * The text of an item that is added again: it keeps its name and gets the new amount. Without a
  * new one, an open item keeps the amount it has, and one put back from the ticked items has none.
+ * An open item is only still "evt" when it is added as "evt" again: otherwise it is needed.
  */
 export function textAddedAgain(type: ListType, existing: { text: string; isDone: boolean }, added: string): string {
   if (!isGroceryType(type)) return existing.text;
-  const { amount } = splitAmount(added);
-  if (!amount && !existing.isDone) return existing.text;
-  const { name } = splitAmount(existing.text);
-  return (amount ? `${name} ${amount}` : name).slice(0, MAX_ITEM_LENGTH);
+  const before = splitAmount(existing.text);
+  const now = splitAmount(added);
+  const maybe = now.maybe && (existing.isDone || before.maybe);
+  if (!existing.isDone && !now.amount && maybe === before.maybe) return existing.text;
+  const amount = now.amount ?? (existing.isDone ? null : before.amount);
+  return joinItem({ name: before.name, amount, maybe }).slice(0, MAX_ITEM_LENGTH);
 }

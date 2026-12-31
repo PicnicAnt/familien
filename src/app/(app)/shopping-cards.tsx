@@ -31,11 +31,12 @@ export function ShoppingCards({ initial }: { initial: ShoppingPreview[] }) {
       {list.preview.length > 0 && (
         <Link href={`/lists/${list.id}`} className="flex flex-wrap items-center gap-1.5">
           {list.preview.map((item) => {
-            const { name, amount } = splitAmount(item.text);
+            const { name, amount, maybe } = splitAmount(item.text);
             return (
             <span key={item.id} className="rounded-full bg-stone-100/80 px-3 py-1.5 text-sm">
               {name}
               {item.emoji && <span className="ml-1">{item.emoji}</span>}
+              {maybe && <span className="ml-1.5 text-stone-500">{strings.lists.maybe}</span>}
               {amount && <span className="ml-1.5 text-lilac tabular-nums">{amount}</span>}
             </span>
             );

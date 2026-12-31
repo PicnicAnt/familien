@@ -694,6 +694,7 @@ export const strings = {
     /** Wish lists: moves a ticked wish back to the open ones. */
     putBack: (text: string) => `Læg ${text} tilbage på ønskesedlen`,
     putBackShort: "Læg tilbage",
+    maybe: "evt.",
     editItem: (text: string) => `Ret ${text}`,
     deleteItem: (text: string) => `Slet ${text}`,
     moveItem: (text: string) => `Flyt ${text}`,
